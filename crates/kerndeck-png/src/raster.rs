@@ -23,6 +23,7 @@ struct Canvas {
     scale: f32,
     pixels: Vec<u8>,
     clip_stack: Vec<(i32, i32, i32, i32)>,
+    rounded_clip: Option<(f32, f32, f32, f32, f32)>, // (cx, cy, bx, by, r) in px
     glyph_cache: HashMap<(FontSlot, u16, u16), GlyphBitmap>,
 }
 
@@ -34,8 +35,23 @@ impl Canvas {
             scale,
             pixels: vec![0u8; w * h * 4],
             clip_stack: vec![(0, 0, w as i32, h as i32)],
+            rounded_clip: None,
             glyph_cache: HashMap::new(),
         }
+    }
+
+    fn set_rounded_clip(&mut self, rect: Rect, radius: f32) {
+        let s = self.scale;
+        let rw = rect.w * s;
+        let rh = rect.h * s;
+        let rr = (radius * s).min(rw * 0.5).min(rh * 0.5).max(0.0);
+        let cx = rect.x * s + rw * 0.5;
+        let cy = rect.y * s + rh * 0.5;
+        self.rounded_clip = Some((cx, cy, rw * 0.5 - rr, rh * 0.5 - rr, rr));
+    }
+
+    fn clear_rounded_clip(&mut self) {
+        self.rounded_clip = None;
     }
 
     #[inline]
@@ -68,7 +84,18 @@ impl Canvas {
         if x < cx0 || x >= cx1 || y < cy0 || y >= cy1 {
             return;
         }
-        let sa = (col.a as f32 / 255.0) * cov.clamp(0.0, 1.0);
+        let mut eff_cov = cov.clamp(0.0, 1.0);
+        if let Some((rcx, rcy, rbx, rby, rr)) = self.rounded_clip {
+            let px = (x as f32 + 0.5 - rcx).abs() - rbx;
+            let py = (y as f32 + 0.5 - rcy).abs() - rby;
+            let sdf = px.max(0.0).hypot(py.max(0.0)) + px.max(py).min(0.0) - rr;
+            let r_cov = (0.5 - sdf).clamp(0.0, 1.0);
+            eff_cov *= r_cov;
+            if eff_cov <= 0.002 {
+                return;
+            }
+        }
+        let sa = (col.a as f32 / 255.0) * eff_cov;
         let idx = (y as usize * self.w + x as usize) * 4;
         if sa >= 0.998 {
             self.pixels[idx] = col.r;
@@ -611,6 +638,9 @@ impl Canvas {
 
     fn draw_table(&mut self, tbl: &TableCmd, fonts: &FontRegistry) {
         self.push_clip(tbl.rect);
+        if tbl.radius > 0.2 {
+            self.set_rounded_clip(tbl.rect, tbl.radius);
+        }
         let mut cy = tbl.rect.y;
         for (r_idx, (row, &rh)) in tbl.rows.iter().zip(&tbl.row_heights).enumerate() {
             let mut cx = tbl.rect.x;
@@ -646,6 +676,7 @@ impl Canvas {
                 &Stroke::solid(tbl.border_color.with_alpha(0.55), tbl.border_width * 0.8),
             );
         }
+        self.clear_rounded_clip();
         self.pop_clip();
         // Crisp rounded outer table frame
         self.draw_rect(

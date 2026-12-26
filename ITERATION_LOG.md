@@ -112,6 +112,20 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   4. Line/Area chart horizontal plot inset so `Q1'25` never crowds `0M` Y-axis label.
   5. Optical vertical centering for Donut center total & balanced row/card fills on Pages 7, 9, 12.
 
+---
+
+## v1.2.0 — Visual Craft Refinement Pass 1 (Pitch Deck Polish + Engine SDF Rounded Clips)
+- **Focus:** Resolved every single visual flaw identified in the v1.1.0 12-page visual audit and re-verified all updated PNGs via `read_file`.
+- **Key Visual & Engine Improvements:**
+  - Added exact SDF rounded-rectangle clipping to `kerndeck-png` `draw_table` — completely eliminated 2px corner artifacts on dark table headers (Pages 7 & 8).
+  - Inset card top accent bars & callout left bars cleanly inside rounded radii (Pages 2, 5, 7, 8, 9).
+  - Upgraded `tone=accent` card tag pills to high-contrast solid accent badges (`BREAKTHROUGH` on Page 2).
+  - Added `16pt` horizontal plot inset to Line/Area charts (`Q1'25` cleanly separated from `0M` on Page 6) and optical centering for Donut totals (Page 3).
+  - Added proportional vertical row breathing on tables (`<= +7.5pt/row`) for seamless column-bottom harmony (Page 7).
+  - Eliminated code wrapping on Page 4 (`kv_router.rs`), added verified ROI callouts to Case Studies (Page 9), and eliminated widow word on Page 12 with 3 luminous closing KPI cards.
+- **Verification:** `eval` = **0 defects (100/100)**; visual audit of Pages 2, 4, 6, 7, 8, 9, 12 confirmed crisp alignment and typography.
+
+
 
 
 

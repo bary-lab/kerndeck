@@ -456,7 +456,16 @@ pub fn measure_table_height(ctx: &LayoutCtx<'_>, tbl: &TableNode, avail_w: f32) 
 
 pub fn render_table(ctx: &mut LayoutCtx<'_>, tbl: &TableNode, rect: Rect, overlap_group: u32) {
     let t = ctx.theme;
-    let (col_widths, row_heights, title_h, cell_pt) = compute_table_geometry(ctx, tbl, rect.w);
+    let (col_widths, mut row_heights, title_h, cell_pt) = compute_table_geometry(ctx, tbl, rect.w);
+    // Gently breathe table row heights when extra vertical space is allocated (e.g. beside taller sibling column).
+    let raw_table_h: f32 = row_heights.iter().sum();
+    let avail_table_h = (rect.h - title_h).max(raw_table_h);
+    if avail_table_h > raw_table_h + 4.0 && !row_heights.is_empty() {
+        let extra_per_row = ((avail_table_h - raw_table_h) / row_heights.len() as f32).min(7.5);
+        for rh in &mut row_heights {
+            *rh += extra_per_row;
+        }
+    }
     let pad_x = if tbl.compact { 7.0 } else { 10.0 };
     let pad_y = if tbl.compact { 5.0 } else { 7.0 };
     let tgroup = ctx.alloc_group();
@@ -1652,10 +1661,10 @@ pub fn render_callout(ctx: &mut LayoutCtx<'_>, c: &CalloutNode, rect: Rect, over
         stroke: Some(Stroke::solid(border, 0.8)),
         shadow: None,
     });
-    // Left vertical accent bar
+    // Inset left vertical accent bar cleanly inside rounded callout frame
     ctx.commands.push(DrawCmd::Rect {
-        rect: Rect::new(rect.x, rect.y, 4.0, rect.h),
-        radius: 2.0,
+        rect: Rect::new(rect.x + 1.0, rect.y + 5.0, 3.8, (rect.h - 10.0).max(8.0)),
+        radius: 1.9,
         fill: Some(Fill::Solid(accent_fg)),
         stroke: None,
         shadow: None,

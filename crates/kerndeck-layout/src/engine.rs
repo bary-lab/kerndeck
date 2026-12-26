@@ -1563,10 +1563,11 @@ fn render_card(ctx: &mut LayoutCtx<'_>, card: &CardNode, rect: Rect, overlap_gro
         shadow,
     });
 
-    // Subtle top accent bar for `accent` or `positive`/`warning`/`danger` cards
+    // Subtle inset top accent bar for `accent` / `positive` / `warning` / `danger` cards
     if matches!(card.tone, Tone::Accent | Tone::Positive | Tone::Warning | Tone::Danger) {
+        let inset = (t.card_radius * 0.85).min(rect.w * 0.12);
         ctx.commands.push(DrawCmd::Rect {
-            rect: Rect::new(rect.x + 1.0, rect.y + 1.0, rect.w - 2.0, 3.0),
+            rect: Rect::new(rect.x + inset, rect.y + 0.8, (rect.w - inset * 2.0).max(10.0), 3.0),
             radius: 1.5,
             fill: Some(Fill::Solid(accent_fg)),
             stroke: None,
@@ -1600,12 +1601,14 @@ fn render_card(ctx: &mut LayoutCtx<'_>, card: &CardNode, rect: Rect, overlap_gro
         };
 
         if !card.tag.is_empty() {
-            let tag_bg = if card.tone == Tone::Dark {
-                accent_fg.with_alpha(0.22).blend_over(bg)
+            let (tag_bg, tag_fg) = if card.tone == Tone::Dark {
+                let tb = accent_fg.with_alpha(0.24).blend_over(bg);
+                (tb, Color::ensure_wcag_contrast(accent_fg, tb, 4.8))
+            } else if matches!(card.tone, Tone::Accent | Tone::Positive | Tone::Warning | Tone::Danger) {
+                (accent_fg, Color::ensure_wcag_contrast(Color::WHITE, accent_fg, 4.8))
             } else {
-                t.accent_soft
+                (t.accent_soft, Color::ensure_wcag_contrast(accent_fg, t.accent_soft, 4.8))
             };
-            let tag_fg = Color::ensure_wcag_contrast(accent_fg, tag_bg, 4.5);
             let tag_st = TextStyle {
                 family: t.body_family,
                 weight: FontWeight::Bold,

@@ -77,22 +77,22 @@ slide "Architecture: Photonic KV-Cache & Disaggregated Serving" {
   }
 
   row gap=16 {
-    card title="Core IP & Patent Moat (14 Patents Pending)" tone=soft grow=1.1 {
+    card title="Core IP & Patent Moat (14 Patents Pending)" tone=soft grow=0.95 {
       bullets {
         - "**Zero-Copy RDMA Paging:** Kernel-bypass Rust data plane moves paged KV blocks directly between GPU HBM banks."
         - "**异构硬件统一抽象:** Native support for NVIDIA H200/B200, AMD MI350X, and custom ASIC inference accelerators."
         - "**硬件级 SLA 隔离:** Per-tenant optical QoS lanes prevent noisy-neighbor latency collapse in multi-tenant clouds."
       }
     }
-    code lang="rust" title="kv_router.rs" size=9.5 grow=0.9 """
+    code lang="rust" title="kv_router.rs" size=8.8 grow=1.15 """
 // Deterministic prefix-aware KV routing (zero heap alloc)
-pub fn route_request(req: &PromptHash, fabric: &FabricMap) -> Route {
-    if let Some(node) = fabric.radix_lookup_warm_kv(req.prefix_id) {
-        return Route::WarmDecode { node, transfer_us: 140 };
+pub fn route(req: &PromptHash, f: &FabricMap) -> Route {
+    if let Some(node) = f.radix_warm_kv(req.prefix_id) {
+        return Route::WarmDecode { node, us: 140 };
     }
-    let prefill = fabric.least_loaded_prefill_pod();
-    let decode  = fabric.affinity_decode_pod(prefill.rack_id);
-    Route::Disaggregated { prefill, decode, qos: QosTier::P99Strict }
+    let pre = f.least_loaded_prefill_pod();
+    let dec = f.affinity_decode_pod(pre.rack_id);
+    Route::Disaggregated { pre, dec, qos: Qos::P99Strict }
 }
 """
   }
@@ -201,6 +201,8 @@ slide "Enterprise Case Studies: Proven Production ROI" {
         - "**Helios Impact:** Cut P99 TTFT to **98 ms** and boosted token throughput **3.6×**."
         - "**Financial ROI:** Deferred **$28M** in planned GPU CapEx within 6 months."
       }
+      spacer size=4
+      callout title="Verified Outcome" tone=positive "**3.6× Goodput** · $28M GPU CapEx Saved"
     }
     card title="Tier-1 Investment Bank" subtitle="Sovereign Air-Gapped Research Cloud" tag="$3.8M ACV" tone=default {
       bullets {
@@ -208,6 +210,8 @@ slide "Enterprise Case Studies: Proven Production ROI" {
         - "**Helios Impact:** Consolidated 14 siloed model endpoints onto one QoS-isolated fabric."
         - "**Financial ROI:** Achieved **74% GPU utilization** and **62% lower cost/query**."
       }
+      spacer size=4
+      callout title="Verified Outcome" tone=accent "**74% Fleet Util** · 62% Lower Unit Cost"
     }
     card title="Autonomous Robotics Fleet" subtitle="Multi-Region Vision-Language Inference" tag="$2.9M ACV" tone=default {
       bullets {
@@ -215,6 +219,8 @@ slide "Enterprise Case Studies: Proven Production ROI" {
         - "**Helios Impact:** Zero packet-drop optical scheduling achieved **99.992% SLA** across 8 regions."
         - "**Financial ROI:** Enabled 24/7 fleet scaling across 18,000 commercial units."
       }
+      spacer size=4
+      callout title="Verified Outcome" tone=positive "**99.992% SLA** · 18,000 Live Robots"
     }
   }
 }
@@ -264,7 +270,13 @@ slide "Product Roadmap & $85M Series B Allocation" {
 
 slide closing {
   kicker: "SERIES B · $85M · LEAD ROUND"
-  title: "Powering Deterministic AI Inference at Global Scale"
+  title: "Deterministic AI Inference at Global Scale"
   subtitle: "用确定性系统工程重塑大模型推理经济学 — 欢迎预约技术深度尽调与实机集群演示"
   meta: "Helios AI Infrastructure Inc.  |  dataroom.heliosfabric.ai  |  founders@heliosfabric.ai"
+
+  grid cols=3 gap=14 {
+    kpi "$85M" label="Series B Target" delta="24+ Mo Runway" tone=accent
+    kpi "$48.2M" label="Q4 2026 ARR" delta="+380% YoY · 142% NDR" tone=positive
+    kpi "4.2×" label="Inference TCO Edge" delta="Verified on 64× H200" tone=positive
+  }
 }

@@ -549,15 +549,18 @@ fn render_line_chart(
         .fold(0.0_f64, f64::max);
     let y_max = nice_max_value(raw_max * 1.12);
 
-    let y_axis_w = 38.0;
+    let y_axis_w = 40.0;
     let x_axis_h = 20.0;
-    let top_pad = 12.0;
+    let top_pad = 14.0;
+    let x_plot_inset = 16.0;
     let chart = Rect::new(
         area.x + y_axis_w,
         area.y + top_pad,
-        (area.w - y_axis_w - 10.0).max(40.0),
+        (area.w - y_axis_w - 10.0).max(50.0),
         (area.h - x_axis_h - top_pad).max(30.0),
     );
+    let data_x0 = chart.x + x_plot_inset;
+    let data_w = (chart.w - x_plot_inset * 2.0).max(24.0);
 
     let tick_st = TextStyle {
         family: t.body_family,
@@ -602,7 +605,7 @@ fn render_line_chart(
         let col = colors[si];
         let mut pts = Vec::with_capacity(s.values.len());
         for (i, &v) in s.values.iter().enumerate() {
-            let px = chart.x + (i as f32 / (n_pts - 1) as f32) * chart.w;
+            let px = data_x0 + (i as f32 / (n_pts - 1) as f32) * data_w;
             let py = chart.bottom() - ((v.max(0.0) / y_max) as f32 * chart.h);
             pts.push(Point::new(px, py));
         }
@@ -661,7 +664,7 @@ fn render_line_chart(
         if i % step != 0 && i + 1 != n_pts {
             continue;
         }
-        let px = chart.x + (i as f32 / (n_pts - 1) as f32) * chart.w;
+        let px = data_x0 + (i as f32 / (n_pts - 1) as f32) * data_w;
         ctx.emit_text(
             lbl,
             tick_st,
@@ -738,7 +741,7 @@ fn render_pie_chart(
         ctx.emit_text(
             &label,
             tot_st,
-            Rect::new(cx - r_inner, cy - tot_st.size_pt * 0.65, r_inner * 2.0, tot_st.size_pt * 1.4),
+            Rect::new(cx - r_inner, cy - tot_st.size_pt * 0.56, r_inner * 2.0, tot_st.size_pt * 1.3),
             TextAlign::Center,
             bg,
             false,
