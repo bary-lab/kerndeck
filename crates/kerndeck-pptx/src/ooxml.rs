@@ -479,8 +479,28 @@ fn build_slide_xml(page: &PageScene) -> String {
     );
 
     let mut next_id = 2u32;
+    let slide_cx = pt_to_emu(page.size.w);
+    let slide_cy = pt_to_emu(page.size.h);
+    let mut group_depth = 0usize;
+
     for cmd in &page.commands {
         match cmd {
+            DrawCmd::GroupStart { label, .. } => {
+                let id = next_id;
+                next_id += 1;
+                group_depth += 1;
+                let _ = writeln!(
+                    s,
+                    r#"      <p:grpSp><p:nvGrpSpPr><p:cNvPr id="{id}" name="{}"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{slide_cx}" cy="{slide_cy}"/><a:chOff x="0" y="0"/><a:chExt cx="{slide_cx}" cy="{slide_cy}"/></a:xfrm></p:grpSpPr>"#,
+                    escape_xml(label)
+                );
+            }
+            DrawCmd::GroupEnd => {
+                if group_depth > 0 {
+                    group_depth -= 1;
+                    s.push_str("      </p:grpSp>\n");
+                }
+            }
             DrawCmd::Rect { rect, radius, fill, stroke, shadow } => {
                 if rect.w <= 0.1 || rect.h <= 0.1 {
                     continue;
@@ -584,8 +604,12 @@ fn build_slide_xml(page: &PageScene) -> String {
                 next_id += 1;
                 emit_native_table(&mut s, id, tbl);
             }
-            DrawCmd::PushClip(_) | DrawCmd::PopClip | DrawCmd::GroupStart { .. } | DrawCmd::GroupEnd => {}
+            DrawCmd::PushClip(_) | DrawCmd::PopClip => {}
         }
+    }
+    while group_depth > 0 {
+        group_depth -= 1;
+        s.push_str("      </p:grpSp>\n");
     }
 
     s.push_str(

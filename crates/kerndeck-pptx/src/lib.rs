@@ -2,9 +2,11 @@
 //! PowerPoint, Keynote, and WPS presentations without Python, Node, or LibreOffice.
 
 pub mod ooxml;
+pub mod verify;
 pub mod zip;
 
 pub use ooxml::compile_pptx;
+pub use verify::{PptxAudit, verify_pptx_package};
 pub use zip::{ZipEntry, read_zip_entries};
 
 #[cfg(test)]

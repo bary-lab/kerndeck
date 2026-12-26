@@ -176,6 +176,13 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
 - **Layout Polish:** Capped `Node::Table` vertical flex bonus to `(rows + 1) * 7.5pt` so trailing callouts beneath compact tables stay optically anchored without awkward mid-column gaps.
 - **Verification:** All 5 theme examples = **0 defects (100/100)**; workspace tests & `clippy -D warnings` green.
 
+---
+
+## v1.8.0 — OOXML Deep Fidelity: Native `<p:grpSp>` Grouped Widgets & Full Package Verifier
+- **Focus:** Upgraded `kerndeck-pptx` to emit genuine OOXML `<p:grpSp>` grouped shapes for charts, timelines, and flow diagrams, and built `verify_pptx_package()` auditing ZIP CRC32, XML well-formedness, OPC `.rels` target resolution, `[Content_Types].xml` overrides, and positive EMU bounds.
+- **Verification:** `crates/kerndeck-pptx/tests/showcase_ooxml.rs` compiles and strictly validates ALL 5 showcases (30 total slides, native `<a:tbl>` tables, `<p:grpSp>` groups, speaker notes, and `<a:ea>` CJK font runs).
+
+
 
 
 
