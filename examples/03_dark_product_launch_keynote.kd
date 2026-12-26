@@ -1,0 +1,167 @@
+doc {
+  kind: deck
+  theme: keynote-dark
+  size: 16:9
+  title: "NOVA-X1 — Winter Product Launch Keynote"
+  subtitle: "120 TOPS Deterministic Edge AI Silicon & Unified Developer Platform"
+  author: "Nova Silicon Labs · December 2026"
+  footer: "NOVA SILICON LABS  ·  WINTER KEYNOTE 2026"
+}
+
+slide cover {
+  kicker: "WINTER LAUNCH KEYNOTE · DECEMBER 2026"
+  title: "Introducing NOVA-X1."
+  subtitle: "重新定义端侧多模态智能 — 120 TOPS 确定性神经网络芯片与零延迟开发者套件"
+  meta: "Cupertino · Shenzhen · Tokyo  |  nova.dev/x1"
+}
+
+slide hero {
+  kicker: "ONE CHIP · ZERO COMPROMISE"
+  title: "Desktop Intelligence in 7 Watts."
+  subtitle: "实测 14B 推理模型端侧 68 tok/s 流畅输出，能效比领先传统移动 GPU 达 6.4 倍。"
+
+  grid cols=3 gap=16 {
+    kpi "120 TOPS" label="Dense FP4 / INT4 Compute" delta="+3.8× vs Gen-1" tone=accent spark=[18, 34, 62, 120]
+    kpi "7.0 W" label="Sustained Thermal Envelope" delta="Fanless Silent Design" tone=positive
+    kpi "68 tok/s" label="14B Reasoning Model (Q4)" delta="32K Local Context" tone=positive spark=[22, 35, 49, 68]
+  }
+
+  spacer size=4
+
+  grid cols=3 gap=16 {
+    card title="Unified 48 GB Memory" tone=soft {
+      text "384 GB/s coherent LPDDR6 shared across NPU, ISP, and CPU — zero PCIe copy stalls." muted=true size=11.5
+    }
+    card title="Sub-12 ms Wake-to-Token" tone=soft {
+      text "Hardware-resident KV prefix bank keeps voice & vision agents instantly responsive." muted=true size=11.5
+    }
+    card title="Air-Gapped Privacy Enclave" tone=soft {
+      text "Cryptographically attested on-die enclave guarantees user context never leaves silicon." muted=true size=11.5
+    }
+  }
+}
+
+slide section {
+  kicker: "01 · SILICON ARCHITECTURE"
+  title: "Engineered for Memory Bandwidth, Not Synthetic Benchmarks."
+  subtitle: "告别算力虚标：面向端侧长上下文多模态推理的原生微架构重构"
+}
+
+slide "Unified On-Die Spatial Compute Pipeline" {
+  kicker: "01 · ARCHITECTURE"
+  subtitle: "Four hardware-fused stages move photons and audio directly into transformer attention without host CPU intervention."
+
+  flow title="Zero-Copy Sensor-to-Action Silicon Dataflow" {
+    step "01" title="Neural Vision ISP" desc="4K 60fps dual-camera fusion & hardware patch tokenization at **0.6 W**." tag="0.6 W" tone=accent
+    step "02" title="Coherent LPDDR6" desc="48 GB unified pool at **384 GB/s** feeds weights and KV blocks in lockstep." tag="384 GB/s" tone=default
+    step "03" title="Systolic Matrix Tile" desc="16 asynchronous FP4/BF16 tiles execute mixed MoE routing with zero stalls." tag="120 TOPS" tone=positive
+    step "04" title="Deterministic RTOS" desc="Hard real-time microkernel guarantees **< 4 ms** actuator & audio jitter." tag="< 4 ms" tone=accent
+  }
+
+  row gap=16 {
+    card title="Why 384 GB/s Changes Edge AI" tag="MEMORY WALL" tone=accent grow=1 {
+      bullets {
+        - "**Decode Is Bandwidth Bound:** A 14B 4-bit model streams 7.4 GB per generated token — NOVA-X1 delivers 68 tok/s effortlessly."
+        - "**全天候静默无风扇:** Active power gating shuts idle matrix tiles in 40 nanoseconds between user turns."
+      }
+    }
+    card title="Multi-Modal Native Primitives" tag="VISION + AUDIO" tone=soft grow=1 {
+      bullets {
+        - "**Hardware Rotary & FlashAttention-4:** Dedicated silicon units accelerate 32K–64K context windows by **4.9×**."
+        - "**原生端侧视觉语言模型:** Simultaneous 60fps SLAM + 14B reasoning + neural speech synthesis on one die."
+      }
+    }
+  }
+}
+
+slide "Real-World Performance: 6.4× Higher Tokens per Watt" {
+  kicker: "02 · BENCHMARKS"
+  subtitle: "Sustained thermal-steady-state telemetry across 14B reasoning & vision-language workloads (no short burst throttling)."
+
+  row gap=16 {
+    chart bar title="Sustained Efficiency (Tokens / sec / Watt)" subtitle="Higher is better · 14B Q4 Reasoning Model (30-min steady state)" unit=" t/W" grow=1.1 {
+      labels: ["4K Ctx", "16K Ctx", "32K Ctx", "Vision+LLM"]
+      series "NOVA-X1 (7W)" color="#38BDF8": [11.4, 10.2, 9.7, 8.6]
+      series "Flagship Mobile SoC" color="#818CF8": [3.2, 2.4, 1.8, 1.5]
+      series "Compact Edge GPU" color="#64748B": [2.1, 1.8, 1.5, 1.3]
+    }
+    chart hbar title="Local 32K Context TTFT Latency (ms)" subtitle="Lower is better · Cold Prompt Ingestion" unit=" ms" grow=0.95 {
+      labels: ["NOVA-X1 (7W)", "Edge GPU (45W)", "Mobile SoC (12W)", "Cloud Roundtrip"]
+      series "TTFT": [84, 215, 490, 620]
+    }
+  }
+
+  callout title="Zero Thermal Throttling Guarantee" tone=positive "After 30 minutes of continuous 14B reasoning + 4K vision inference in a sealed aluminum enclosure, **NOVA-X1 sustains 99.2% of peak token velocity** at 41 °C surface temperature."
+}
+
+slide "Zero-Friction SDK: From Prompt to Silicon in 5 Lines" {
+  kicker: "03 · DEVELOPER EXPERIENCE"
+  subtitle: "Compile PyTorch, GGUF, or ONNX models into deterministic single-file runtime bundles with a 1.8 MB pure-Rust SDK."
+
+  row gap=16 {
+    code lang="rust" title="edge_agent.rs — Native NOVA-X1 Runtime" size=9.4 grow=1.18 """
+use nova_sdk::{Device, Model, VisionFrame, Qos};
+
+pub fn main() -> nova_sdk::Result<()> {
+    let npu = Device::open_default()?;                 // 1.2 ms init
+    let llm = Model::load(&npu, "nova-14b-q4.nvx")?;   // zero-copy mmap
+    let cam = VisionFrame::capture_isp(&npu, 0)?;      // direct HBM DMA
+
+    let reply = llm.generate(
+        &cam,
+        "Inspect PCB solder joints & flag defects",
+        Qos::DeterministicMs(50),
+    )?;
+    println!("Action: {} ({:.1} ms)", reply.text, reply.ttft_ms);
+    Ok(())
+}
+"""
+    col gap=12 grow=0.82 {
+      card title="Instant Toolchain Compatibility" tag="OPEN ECOSYSTEM" tone=soft {
+        bullets {
+          - "**One-Command AOT Compiler:** `nova compile model.gguf` quantizes & graphs in < 12 seconds."
+          - "**Rust, C++, Python & Swift:** First-class bindings with zero background daemon overhead."
+          - "**确定性内存预算:** Static VRAM/LPDDR6 planner guarantees zero OOM crashes in robots & cars."
+        }
+      }
+      grid cols=2 gap=10 {
+        kpi "1.8 MB" label="Runtime Binary" delta="Zero Python Deps" tone=accent
+        kpi "1.2 ms" label="Cold Start" delta="Instant Wake" tone=positive
+      }
+    }
+  }
+}
+
+slide "Lineup, Pricing & 2027 Rollout" {
+  kicker: "04 · AVAILABILITY"
+  subtitle: "Three form factors scaling from pocket developer kits to rack-mounted sovereign edge appliances."
+
+  matrix title="NOVA-X1 Hardware Family" highlight_col=2 compact=true {
+    headers: ["Specification", "NOVA-X1 Core", "NOVA-X1 Pro (DevKit)", "NOVA-X1 Studio Blade"]
+    row: ["AI Compute (Dense FP4)", "60 TOPS", "✓ 120 TOPS", "✓ 480 TOPS (4× Die)"]
+    row: ["Unified Coherent Memory", "24 GB LPDDR6", "✓ 48 GB LPDDR6", "✓ 192 GB LPDDR6"]
+    row: ["Thermal Envelope (TDP)", "4.5 W Passive", "✓ 7.0 W Silent", "35 W Half-U"]
+    row: ["Vision ISP & Hardware Enclave", "✓ Included", "✓ Dual 4K + Enclave", "✓ 8× Sensor Bus"]
+    row: ["Developer / Volume Price", "$199", "✓ $499", "$1,899"]
+  }
+
+  timeline title="Global Shipping & Ecosystem Schedule" {
+    item "DEC 2026" title="SDK & DevKit Preview" desc="Open-source Rust/Python SDK live + first 2,500 Pro DevKits ship." status=done
+    item "Q1 2027" title="General Pre-Orders" desc="Global online store opens across US, EU, Japan, and Greater China." status=active
+    item "Q2 2027" title="Volume Mass Shipping" desc="NOVA-X1 Core & Pro general availability + robotics SOM modules." status=next
+    item "Q3 2027" title="Studio Blade & Automotive" desc="4-die rack blades & ISO 26262 automotive-grade qualification." status=next
+  }
+}
+
+slide closing {
+  kicker: "AVAILABLE FOR DEVELOPERS TODAY"
+  title: "Build Intelligence That Lives Everywhere."
+  subtitle: "从掌上终端、空间计算眼镜到具身智能机器人 — 立即申请 NOVA-X1 开发者套件"
+  meta: "Pre-order at nova.dev/x1  |  github.com/nova-silicon/nova-sdk  |  hello@nova.dev"
+
+  grid cols=3 gap=14 {
+    kpi "$499" label="NOVA-X1 Pro DevKit" delta="48 GB · 120 TOPS · 7 W" tone=accent
+    kpi "6.4×" label="Tokens / Watt Lead" delta="Sustained Zero-Throttle" tone=positive
+    kpi "Today" label="SDK v1.0 Open Source" delta="Apache-2.0 / MIT" tone=positive
+  }
+}

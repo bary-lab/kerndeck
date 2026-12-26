@@ -149,6 +149,17 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - Eliminated widow wrap on `Table 4.2` title.
 - **Verification:** `eval` = **0 defects (100/100)** on both Pitch Deck (12 pages) and Research Report (6 pages).
 
+---
+
+## v1.5.0 — Showcase #3: 8-Page Minimalist Dark Product Launch Keynote (`NOVA-X1`) + Full 8-Page Visual Audit
+- **Focus:** Authored `examples/03_dark_product_launch_keynote.kd` (8 pages using `keynote-dark` theme: Obsidian cover, Hero radial glow + KPIs, Section divider, 4-stage hardware pipeline flow, Benchmarks Bar+HBar, Rust SDK code showcase, Hardware Matrix + Launch Timeline, Closing CTA) and visually inspected ALL 8 Full-HD PNGs via `read_file`.
+- **Metrics:** `eval` = **0 defects (100/100)** on first build; `30.8 KB` `.pptx` + `151.0 KB` `.pdf` + 8× 1080p PNGs in **600 ms**.
+- **Visual Audit Findings Queued for v1.6.0:**
+  1. Preserve leading indentation spaces inside monospace `code` blocks (`edge_agent.rs` on Page 6, `kv_router.rs`, `disaggregated_scheduler.rs`).
+  2. Crisp obsidian ink polarity flip when white text sits on bright luminous accents (Page 7 `NOVA-X1 Pro` cyan table header).
+  3. Render bar value labels cleanly for grouped charts up to 12 bars when `bar_w >= 14pt` (Page 5 efficiency bars).
+
+
 
 
 
