@@ -79,12 +79,15 @@ impl<'a> LayoutCtx<'a> {
             parse_markup,
         );
         let paragraphs: Vec<String> = text.split('\n').map(ToString::to_string).collect();
+        // Tight allocated rect: never claims empty slack below flow text (preventing false overlap),
+        // while preserving `rect.h` cap so real overflow (`measured.height > rect.h`) is always caught!
+        let tight_rect = Rect::new(rect.x, rect.y, rect.w, rect.h.min(measured.height.max(1.0)));
         let content_rect = Rect::new(rect.x, rect.y, measured.width, measured.height);
         let id = self.alloc_id(sem_kind.as_str());
         self.boxes.push(SemanticBox {
             id,
             kind: sem_kind,
-            rect,
+            rect: tight_rect,
             content_rect,
             font_size_pt: Some(style.size_pt),
             is_bold_text: style.weight.is_bold(),
@@ -97,7 +100,7 @@ impl<'a> LayoutCtx<'a> {
             check_margin,
         });
         self.commands.push(DrawCmd::TextBox(TextBoxCmd {
-            rect,
+            rect: tight_rect,
             align,
             lines: measured.lines,
             paragraphs,

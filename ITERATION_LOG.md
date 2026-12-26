@@ -73,6 +73,16 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - Zero-I/O `FontRegistry::load_system()` (`loaded_count() == 0` until first glyph query), guaranteeing `< 20 ms` CLI cold start.
   - Thread-safe `RwLock` per-slot glyph ID/advance cache + pairwise kerning cache.
 
+---
+
+## v0.9.0 — `kerndeck-eval`: Exact Layout QA (`eval`) & Iterative `--autofix` Solver
+- **Focus:** Built the surgical geometric, typographic, and WCAG 2.1 QA auditor + multi-strategy `--autofix` solver driving arbitrary chaotic decks to `0` defects.
+- **Key Deliverables:**
+  - Exact detection of 5 defect classes: `text_overflow`, `element_overlap`, `margin_violation`, `font_too_small`, `wcag_contrast` (exact WCAG 2.1 AA relative luminance 4.5:1 normal / 3.0:1 large).
+  - Iterative `--autofix` loop: WCAG contrast remediation -> readability font floor enforcement -> non-destructive compaction (gaps/padding/table compact/chart height) -> smart semantic slide splitting (splitting body nodes, bullet walls, oversized tables, grids, cards, timelines, flows, code blocks, and giant CJK/Latin paragraphs into continuation slides until `0` defects).
+  - Verified on a chaotic 22-bullet CJK+Latin overflowing + 6pt tiny font + low-contrast `#D5DCE6` deck -> automatically converges to `0` defects!
+
+
 
 
 
