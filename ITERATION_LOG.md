@@ -364,6 +364,15 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
 - **Focus:** Replaced static Office theme XML with dynamic `SceneTheme` palette and font-scheme synthesis so PowerPoint, Keynote, and WPS inherit the exact KernDeck theme colors (`dk1/lt1/dk2/lt2/accent1..6/hlink`) and major/minor Latin+EA fonts during live post-export editing.
 - **Verification:** Added `dynamic_ooxml_theme_syncs_brand_colors_and_fonts_into_theme1_xml` integration test (40 workspace tests green), `clippy -D warnings` clean.
 
+---
+
+## v4.1.0 — Showcase #4 (8-Page Financial Strategy & Value Bridge Deck) + Swiss Theme Showcase + Full 10-Page Visual Audit
+- **Focus:** Authored Showcase #4 (`examples/06_consulting_strategy_bridge.kd`, 8 pages in `financial` theme exercising `toc`, external `link`, `footnote`, `waterfall`, `scatter`, `progress`, `quote`, native `image`, `donut`, and multi-language SQL+Rust `code`) plus `examples/07_theme_swiss.kd` (2 pages in `swiss` Bauhaus theme), and visually audited ALL 10 Full-HD PNG pages via `read_file`.
+- **Visual Audit Refinements Applied:**
+  - Standardized `render_toc` row formatting (`01   Title`) with vertical rhythm expansion so stretched TOC cards distribute entries evenly with zero duplicate kicker numbering.
+  - Tuned Showcase #4 Page 7 SQL & Rust blocks to unwrap cleanly onto single crisp lines with full syntax highlighting and status footers.
+- **Verification:** All 10 new pages = **0 defects (100/100)**; `kerndeck inspect` + Poppler `pdfinfo` validated all metadata, media rels, and PDF 1.7 structure; workspace tests + `clippy -D warnings` green.
+
 
 
 

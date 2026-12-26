@@ -1,0 +1,32 @@
+doc {
+  kind: deck
+  theme: swiss
+  size: 16:9
+  title: "Swiss Bauhaus Engineering Spec"
+  author: "KernDeck Design System · 2026"
+  footer: "KERNDECK · SWISS BAUHAUS THEME"
+}
+
+slide cover {
+  kicker: "THEME GALLERY · SWISS BAUHAUS"
+  title: "Precision Grids for Technical Leaders"
+  subtitle: "国际主义平面设计风格：极简架构网格、锐利圆角与瑞士朱红高亮"
+  meta: "Theme: swiss · Zero-Overflow Certified"
+}
+
+slide "Swiss Theme: Latency Bridge & Architectural Clarity" {
+  kicker: "SWISS · PALETTE VERIFICATION"
+  subtitle: "Zero drop-shadow noise, high-contrast jet typography, and unmistakable vermilion signals."
+  row gap=14 {
+    kpi "0.75 MB" label="Single Binary (Full)" delta="Zero Runtimes" tone=accent
+    kpi "140 ms" label="12p Tri-Target Build" delta="5.1x Parallel" tone=positive
+    kpi "100%" label="Chaos Zero-Defect" delta="10/10 Pass" tone=positive
+  }
+  grid cols=2 weights=[1.12, 0.88] gap=14 grow=1 {
+    chart waterfall title="Inference P99 Latency Reduction (ms)" unit="ms" legend=true height=215 grow=1 {
+      labels: ["Baseline", "Zero-Copy", "FP8", "RDMA", "Final"]
+      series "ms": [680, -240, -180, -148, 112]
+    }
+    quote "Good engineering tools remove every visual distraction so data and structure speak with mathematical precision." author="KernDeck Architecture Team" role="Design Principles v4.1" tone=accent
+  }
+}

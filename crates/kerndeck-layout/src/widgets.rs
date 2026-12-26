@@ -2439,17 +2439,16 @@ pub fn render_toc(ctx: &mut LayoutCtx<'_>, toc: &TocNode, rect: Rect, overlap_gr
         color: Color::ensure_wcag_contrast(t.accent, bg, 4.5),
         ..row_st
     };
-    let row_h = if ctx.doc_kind == DocKind::Report { 21.0 } else { 24.0 };
+    let entry_count = entries.len().max(1) as f32;
+    let avail_list_h = (rect.bottom() - 12.0 - y).max(24.0);
+    let base_row_h = if ctx.doc_kind == DocKind::Report { 22.0 } else { 26.0 };
+    let row_h = (avail_list_h / entry_count).clamp(base_row_h, 40.0);
 
-    for (idx, (target_page, kicker, title)) in entries.into_iter().enumerate() {
+    for (idx, (target_page, _kicker, title)) in entries.into_iter().enumerate() {
         if y + 14.0 > rect.bottom() - 8.0 {
             break;
         }
-        let label = if !kicker.is_empty() && kicker.len() <= 24 {
-            format!("{:02}  {} — {}", idx + 1, kicker, title)
-        } else {
-            format!("{:02}  {}", idx + 1, title)
-        };
+        let label = format!("{:02}   {}", idx + 1, title);
         let pg_str = format!("{}", target_page + 1);
         let title_w = measure_single_line(ctx.fonts, &label, &row_st).min(inner_w - 42.0);
         let pg_w = measure_single_line(ctx.fonts, &pg_str, &page_st) + 6.0;

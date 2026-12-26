@@ -1,0 +1,165 @@
+doc {
+  kind: deck
+  theme: financial
+  size: 16:9
+  title: "FY2026 Value Creation & Sovereign AI Capital Allocation"
+  subtitle: "Board Strategy Review & Financial Bridge · 机构级价值创造与资本配置战略"
+  author: "Meridian Advisory Partners · Q4 2026"
+  subject: "FY2026 EBITDA Bridge, Efficiency Frontier & Capital Allocation"
+  keywords: "Strategy, EBITDA Waterfall, AI Infrastructure, Capital Allocation, Financial Times Theme"
+  footer: "MERIDIAN ADVISORY · BOARD STRATEGY PACKET · CONFIDENTIAL"
+}
+
+slide cover {
+  kicker: "BOARD OF DIRECTORS · Q4 2026 STRATEGY REVIEW"
+  title: "FY2026 Value Creation & Margin Bridge"
+  subtitle: "Operating leverage, optical inference economics & 3-year capital allocation · 机构级财务桥与算力资本配置战略"
+  meta: "Meridian Advisory Partners · London · Hong Kong · New York"
+}
+
+slide "Executive Agenda & Interactive Navigation" {
+  kicker: "00 · CONTENTS & THESIS"
+  subtitle: "Click any section below in PDF viewers to jump directly to the corresponding board exhibit."
+  grid cols=2 weights=[1.15, 0.85] gap=16 grow=1 {
+    toc title="Board Packet Exhibits" grow=1
+    col gap=12 grow=1 {
+      callout title="Core Strategic Thesis" tone=accent "Transitioning from raw GPU rental to **software-defined optical inference fabrics** unlocks +940 bps gross margin expansion and $73.0M FY26 Adjusted EBITDA."
+      quote "Zero-overflow multi-target compilation cut our board-deck preparation cycle from 14 hours to 45 seconds with *zero* formatting regressions." author="Managing Partner, TMT Practice" role="Meridian Advisory" tone=default
+      text "Data Room & Live Model -> https://meridian-advisory.example.com/fy26-board" link="https://meridian-advisory.example.com/fy26-board" bold=true size=11
+    }
+  }
+  footnote "Prepared exclusively for the Board of Directors. Financial figures reflect audited FY25 actuals and Q4 2026 management forecast."
+}
+
+slide "FY2026 Adjusted EBITDA Bridge & Valuation Multiples" {
+  kicker: "01 · VALUE BRIDGE"
+  subtitle: "Enterprise volume growth and pricing discipline expand Adjusted EBITDA by +73.8% YoY."
+  grid cols=2 weights=[1.12, 0.88] gap=14 grow=1 {
+    chart waterfall title="Adjusted EBITDA Bridge ($M, USD)" subtitle="FY25 Actual ($42.0M) -> FY26 Forecast ($73.0M)" unit="M" legend=true height=250 grow=1 {
+      labels: ["FY25 EBITDA", "Volume", "Pricing", "R&D OpEx", "FY26 EBITDA"]
+      series "EBITDA": [42.0, 28.5, 14.2, -11.7, 73.0]
+    }
+    col gap=12 grow=1 {
+      table title="Public & Private Peer Multiples" highlight_col=1 compact=false {
+        headers: ["Issuer", "EV/ARR", "NDR", "Gross Margin"]
+        row: ["Helios (Implied)", "14.1x", "142%", "78.4%"]
+        row: ["Neocloud Peer A", "11.8x", "126%", "68.0%"]
+        row: ["Legacy Hyperscale", "7.4x", "114%", "62.5%"]
+        row: ["Peer Median", "9.6x", "120%", "65.2%"]
+      }
+      callout title="Multiple Re-Rating Driver" tone=positive "Sustaining **> 78% software gross margin** justifies a 4.5x EV/ARR premium over commodity GPU-rental peers."
+    }
+  }
+  footnote "Source: Bloomberg consensus multiples, SEC 10-K filings, and Meridian Advisory DCF valuation model as of Dec 2026."
+}
+
+slide "Efficiency Frontier & Production OKR Scorecards" {
+  kicker: "02 · COMPETITIVE POSITIONING"
+  subtitle: "Upper-left quadrant dominance: highest sustained throughput at lowest P99 tail latency."
+  grid cols=2 weights=[1.08, 0.92] gap=14 grow=1 {
+    chart scatter title="Cost vs. P99 Throughput Frontier (128K Context)" subtitle="Bubble area proportional to deployed enterprise cluster scale" legend=false height=230 grow=1 {
+      labels: ["Helios Fabric", "SGLang+IB", "vLLM Raw", "Cloud API"]
+      series "P99 TTFT (ms)": [112, 248, 412, 680]
+      series "Throughput (k tok/s)": [182, 118, 92, 45]
+      series "Scale": [54, 30, 24, 18]
+    }
+    col gap=12 grow=1 {
+      progress title="Q4 2026 Operational OKR Attainment" {
+        item "H200 Fleet Effective Utilization" value=81.4 max=100 display="81.4%" tone=positive
+        item "RDMA KV-Cache Prefix Hit Rate" value=93.2 max=100 display="93.2%" tone=accent
+        item "Multi-Region SLA Uptime (Target 99.95%)" value=99.98 max=100 display="99.98%" tone=positive
+        item "Sovereign Compliance Rollout (EU+APAC)" value=88 max=100 display="88%" tone=warning
+      }
+      quote "Helios cut our 128K reasoning P99 latency by **73%** while saving **$4.8M/yr** across our trading research clusters." author="Dr. Elena Vance" role="VP AI Infrastructure, Global Tier-1 Bank" tone=accent
+    }
+  }
+}
+
+slide "Platform Ecosystem & Embedded Product Visual Proof" {
+  kicker: "03 · HARDWARE & SOFTWARE SYNERGY"
+  subtitle: "Native tri-backend image embedding across PowerPoint (.pptx), Vector PDF, and High-DPI PNG."
+  grid cols=2 gap=16 grow=1 {
+    image "../assets/showcase_keynote_p02.png" caption="Edge Appliance Showcase (NOVA-X1 · 120 TOPS at 7W · fit=contain)" fit=contain radius=8 height=260 grow=1
+    col gap=12 grow=1 {
+      card title="Sovereign Edge-to-Cloud Continuum" tag="LIVE" tone=default {
+        bullets size=12 gap=6 {
+          - "**Unified Compiler Stack:** Same declarative workload graph deploys seamlessly from 7W desktop silicon to 2,048-GPU optical pods."
+          - "**端云协同隐私架构:** On-premise cryptographic enclaves preserve sovereign financial and healthcare data residency."
+          - "**48% Lower TCO:** Automated KV-prefix tiering eliminates redundant cloud prefill billing."
+        }
+      }
+      row gap=10 {
+        kpi "120 TOPS" label="Edge Dense FP4" delta="7W Silent" tone=accent
+        kpi "4.8x" label="Token Cost Drop" delta="$1.15 -> $0.24" tone=positive
+      }
+    }
+  }
+  footnote "Exhibit: Live hardware keynote render embedded natively via KernDeck pure-Rust PNG/XObject/OOXML pipeline."
+}
+
+slide "FY2026 ARR Bridge & Strategic Capital Allocation" {
+  kicker: "04 · CAPITAL ALLOCATION"
+  subtitle: "Deploying $120M Series B proceeds with disciplined return-on-invested-capital guardrails."
+  row gap=12 {
+    kpi "$48.2M" label="FY26 Ending ARR" delta="+138% YoY" tone=positive spark=[12, 20, 32, 48]
+    kpi "142%" label="Net Dollar Retention" delta="+18 pts" tone=positive
+    kpi "11.4 mo" label="CAC Payback" delta="-4.2 mo YoY" tone=accent
+    kpi "3.9x" label="FY27 Pipeline Cover" delta="$190M Qualified" tone=accent
+  }
+  grid cols=2 weights=[1.15, 0.85] gap=14 grow=1 {
+    chart waterfall title="FY2026 Net ARR Bridge ($M)" unit="M" legend=true height=220 grow=1 {
+      labels: ["FY25 ARR", "New Logos", "Expansion", "Churn", "FY26 ARR"]
+      series "ARR": [20.2, 18.4, 11.8, -2.2, 48.2]
+    }
+    chart donut title="Series B Proceeds ($120M)" unit="M" legend=true height=220 grow=1 {
+      labels: ["R&D & Silicon", "Global GTM", "Optical Infra", "Working Cap"]
+      series "Allocation": [54, 34, 20, 12]
+    }
+  }
+}
+
+slide "Real-Time FinOps Telemetry & Attribution Queries" {
+  kicker: "05 · TECHNICAL GOVERNANCE"
+  subtitle: "Deterministic per-tenant GPU cost attribution enforced directly inside the Rust data plane."
+  grid cols=2 gap=14 grow=1 {
+    code lang="sql" title="finops_margin_audit.sql" size=9.2 """
+-- Real-time per-tenant inference margin audit (Q4 2026)
+SELECT tenant_tier,
+       COUNT(DISTINCT cluster_id) AS pods,
+       ROUND(AVG(p99_ttft_ms), 1) AS p99_ms,
+       ROUND(SUM(gm_usd) / SUM(rev_usd) * 100, 1) AS gm_pct
+FROM telemetry.inference_hourly
+WHERE region IN ('us-east', 'eu-frankfurt', 'ap-tokyo')
+GROUP BY tenant_tier
+ORDER BY gm_pct DESC
+LIMIT 10;
+"""
+    code lang="rust" title="quota_enforcer.rs" size=9.2 """
+// Zero-allocation SLA & budget guard inside the router
+pub fn enforce(req: &Request, b: &Budget) -> Decision {
+    if b.spend_usd >= b.hard_cap_usd {
+        return Decision::Throttle { retry_ms: 250 };
+    }
+    let lane = match req.priority {
+        Priority::Realtime => QosLane::OpticalReserved,
+        Priority::Batch => QosLane::SpotOpportunistic,
+    };
+    Decision::Admit { lane, max_ttft_ms: 120 }
+}
+"""
+  }
+  footnote "Multi-language syntax highlighter renders SQL, Rust, Python, TypeScript, and Go identically across PPTX, PDF, and PNG."
+}
+
+slide closing {
+  kicker: "BOARD RESOLUTION · Q4 2026"
+  title: "Approve $120M Series B & 2027 Sovereign Expansion"
+  subtitle: "Target close: January 2027 · Lead syndicate term sheets finalized"
+  meta: "Meridian Advisory Partners · board@meridian-advisory.example.com"
+  notes: "Key talking point: Emphasize +73.8% EBITDA expansion and 142% NDR supported by optical KV-cache moat."
+  row gap=14 {
+    kpi "$73.0M" label="FY26E Adj. EBITDA" delta="+73.8% YoY" tone=positive
+    kpi "78.4%" label="Gross Margin" delta="+720 bps" tone=accent
+    kpi "48" label="Fortune 500 Logos" delta="Zero Churn" tone=positive
+  }
+}
