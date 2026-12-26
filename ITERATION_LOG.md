@@ -286,6 +286,17 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - **Inline `*italic*` & `***bold-italic***` Markup:** Full support alongside `**bold**` and `` `code` `` without corrupting literal multiplication expressions (`2 * 3 * 4`), natively mapped to italic TrueType faces in PDF/PNG and `i="1"` in OOXML PPTX.
 - **Verification:** Added 3 new typography unit tests (37 total workspace tests green), `clippy -D warnings` clean, visually audited updated Pitch Deck Page 4 via `read_file`.
 
+---
+
+## v3.3.0 — Native PNG & JPEG Image Embedding Pipeline Across All Three Backends (Zero New Crates)
+- **Focus:** Built full native image support (`image "path.png" caption="..." fit=contain|cover radius=10 height=220`) end-to-end across DSL, layout, PNG, PDF, and OOXML PPTX without adding a single external crate.
+- **Key Architecture:**
+  - **Pure-Rust Image Codec (`kerndeck-core/src/image.rs`):** Full 8-bit PNG decoder (Gray, RGB, Indexed `PLTE+tRNS`, Gray+Alpha, RGBA + all 5 scanline filters reusing `miniz_oxide`) + JPEG `SOF0..SOF3` dimension inspector + exact `Contain`/`Cover` UV fit math.
+  - **OOXML PPTX (`kerndeck-pptx`):** Deduplicated `ppt/media/imageN.{png|jpg}`, `[Content_Types].xml` media defaults, per-slide relationship wiring, native `<p:pic>` with `<a:srcRect>` exact cover-crop coordinates, `<a:prstGeom prst="roundRect">`, borders, shadows, and `verify_pptx_package()` `image_count` + target auditing.
+  - **Vector PDF 1.7 (`kerndeck-pdf`):** Deduplicated `/XObject /Image` streams (raw `/DCTDecode` passthrough for JPEG; `/FlateDecode` RGB + optional `/SMask` transparency for PNG), Bezier rounded-rect vector clip (`W n`), and affine `cm` cover-crop placement.
+  - **Native PNG (`kerndeck-png`):** Bilinear-sampled RGBA compositing with analytical SDF rounded-corner clipping and soft drop shadows.
+- **Verification:** Added `roundtrips_png_and_inspects_jpeg_header` + `native_image_embedding_validates_ooxml_media_rels_and_dedup` (39 workspace tests green), `clippy -D warnings` clean, visually audited native PNG vs Poppler PDF image parity via `read_file`.
+
 
 
 

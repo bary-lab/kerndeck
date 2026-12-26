@@ -1,9 +1,9 @@
 //! Low-level ISO 32000-1 PDF 1.7 writer, TrueType CIDFontType2 embedder, and vector stream emitter.
 
-use kerndeck_core::compress::zlib_compress;
+use kerndeck_core::compress::{crc32, zlib_compress};
 use kerndeck_core::{
-    Color, DrawCmd, Fill, Gradient, PageScene, PathOp, Point, Rect, Scene, Shadow, Stroke,
-    TableCmd, TextBoxCmd,
+    Color, DrawCmd, Fill, Gradient, ImageCmd, ImageFormat, PageScene, PathOp, Point, Rect, Scene,
+    Shadow, Stroke, TableCmd, TextBoxCmd, compute_image_fit, decode_png_rgba,
 };
 use kerndeck_font::{FontRegistry, FontSlot, GlyphId, SubsetResult, subset_truetype};
 use std::collections::{BTreeMap, BTreeSet};
@@ -301,8 +301,10 @@ struct PageEmitter<'a> {
     fonts: &'a FontRegistry,
     embedded: &'a BTreeMap<FontSlot, EmbeddedFont>,
     pdf: &'a mut PdfBuilder,
+    image_registry: &'a mut BTreeMap<(u64, u32), (String, u32)>,
     ext_gstates: BTreeMap<u8, (String, u32)>, // alpha byte -> (name, obj_id)
     shadings: Vec<(String, u32)>,
+    xobjects: BTreeMap<String, u32>,
 }
 
 impl<'a> PageEmitter<'a> {
@@ -311,6 +313,7 @@ impl<'a> PageEmitter<'a> {
         fonts: &'a FontRegistry,
         embedded: &'a BTreeMap<FontSlot, EmbeddedFont>,
         pdf: &'a mut PdfBuilder,
+        image_registry: &'a mut BTreeMap<(u64, u32), (String, u32)>,
     ) -> Self {
         Self {
             page_h,
@@ -318,8 +321,10 @@ impl<'a> PageEmitter<'a> {
             fonts,
             embedded,
             pdf,
+            image_registry,
             ext_gstates: BTreeMap::new(),
             shadings: Vec::new(),
+            xobjects: BTreeMap::new(),
         }
     }
 
@@ -970,6 +975,7 @@ impl<'a> PageEmitter<'a> {
                 }
                 DrawCmd::TextBox(tb) => self.emit_text_box(tb),
                 DrawCmd::Table(tbl) => self.emit_table(tbl),
+                DrawCmd::Image(img) => self.emit_image(img),
                 DrawCmd::PushClip(r) => {
                     self.stream.push_str("q\n");
                     self.emit_rounded_rect_path(*r, 0.0);
@@ -980,6 +986,106 @@ impl<'a> PageEmitter<'a> {
                 }
                 DrawCmd::GroupStart { .. } | DrawCmd::GroupEnd => {}
             }
+        }
+    }
+
+    fn emit_image(&mut self, img: &ImageCmd) {
+        let (dest, (u0, v0, u1, v1)) =
+            compute_image_fit(img.rect, img.pixel_w, img.pixel_h, img.fit);
+        if dest.w <= 0.5 || dest.h <= 0.5 {
+            return;
+        }
+        if let Some(sh) = img.shadow {
+            self.emit_rect(dest, img.radius, None, None, Some(sh));
+        }
+
+        let key = (img.bytes.len() as u64, crc32(&img.bytes));
+        let entry = if let Some(existing) = self.image_registry.get(&key) {
+            Some(existing.clone())
+        } else {
+            let obj_id_opt = match img.format {
+                ImageFormat::Jpeg => {
+                    let mut body = Vec::with_capacity(img.bytes.len() + 160);
+                    let head = format!(
+                        "<< /Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {} >>\nstream\n",
+                        img.pixel_w,
+                        img.pixel_h,
+                        img.bytes.len()
+                    );
+                    body.extend_from_slice(head.as_bytes());
+                    body.extend_from_slice(&img.bytes);
+                    body.extend_from_slice(b"\nendstream");
+                    Some(self.pdf.push_obj(body))
+                }
+                ImageFormat::Png => {
+                    if let Ok(dec) = decode_png_rgba(&img.bytes) {
+                        let px_count = (dec.width as usize) * (dec.height as usize);
+                        let mut rgb = Vec::with_capacity(px_count * 3);
+                        let mut alpha = Vec::with_capacity(px_count);
+                        let mut has_alpha = false;
+                        for px in dec.rgba.as_chunks::<4>().0 {
+                            rgb.push(px[0]);
+                            rgb.push(px[1]);
+                            rgb.push(px[2]);
+                            alpha.push(px[3]);
+                            if px[3] < 255 {
+                                has_alpha = true;
+                            }
+                        }
+                        let smask_clause = if has_alpha {
+                            let sm_id = self.pdf.push_stream(
+                                &format!(
+                                    "/Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace /DeviceGray /BitsPerComponent 8",
+                                    dec.width, dec.height
+                                ),
+                                &alpha,
+                            );
+                            format!(" /SMask {sm_id} 0 R")
+                        } else {
+                            String::new()
+                        };
+                        let img_id = self.pdf.push_stream(
+                            &format!(
+                                "/Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace /DeviceRGB /BitsPerComponent 8{smask_clause}",
+                                dec.width, dec.height
+                            ),
+                            &rgb,
+                        );
+                        Some(img_id)
+                    } else {
+                        None
+                    }
+                }
+            };
+            obj_id_opt.map(|oid| {
+                let name = format!("Im{}", self.image_registry.len() + 1);
+                let pair = (name, oid);
+                self.image_registry.insert(key, pair.clone());
+                pair
+            })
+        };
+
+        if let Some((name, obj_id)) = entry {
+            self.xobjects.insert(name.clone(), obj_id);
+            let du = (u1 - u0).max(1e-4);
+            let dv = (v1 - v0).max(1e-4);
+            let full_w = dest.w / du;
+            let full_h = dest.h / dv;
+            let tx = dest.x - u0 * full_w;
+            let ty = self.y(dest.bottom()) - (1.0 - v1) * full_h;
+
+            self.stream.push_str("q\n");
+            self.emit_rounded_rect_path(dest, img.radius);
+            self.stream.push_str("W n\n");
+            self.ensure_alpha(255);
+            let _ = writeln!(
+                self.stream,
+                "{full_w:.2} 0 0 {full_h:.2} {tx:.2} {ty:.2} cm\n/{name} Do\nQ"
+            );
+        }
+
+        if let Some(st) = &img.border {
+            self.emit_rect(dest, img.radius, None, Some(st), None);
         }
     }
 }
@@ -1023,11 +1129,23 @@ pub fn render_scene_pdf(scene: &Scene, fonts: &FontRegistry) -> Result<Vec<u8>, 
     font_res.push_str(">>");
 
     let mut page_ids = Vec::with_capacity(scene.pages.len());
+    let mut image_registry: BTreeMap<(u64, u32), (String, u32)> = BTreeMap::new();
     for page in &scene.pages {
-        let (content_bytes, ext_gstates, shadings) = {
-            let mut em = PageEmitter::new(page.size.h, fonts, &embedded_fonts, &mut pdf);
+        let (content_bytes, ext_gstates, shadings, xobjects) = {
+            let mut em = PageEmitter::new(
+                page.size.h,
+                fonts,
+                &embedded_fonts,
+                &mut pdf,
+                &mut image_registry,
+            );
             em.emit_page(page);
-            (em.stream.into_bytes(), em.ext_gstates, em.shadings)
+            (
+                em.stream.into_bytes(),
+                em.ext_gstates,
+                em.shadings,
+                em.xobjects,
+            )
         };
 
         let content_id = pdf.push_stream("", &content_bytes);
@@ -1048,9 +1166,17 @@ pub fn render_scene_pdf(scene: &Scene, fonts: &FontRegistry) -> Result<Vec<u8>, 
             }
             sh_res.push_str(">>");
         }
+        let mut xo_res = String::new();
+        if !xobjects.is_empty() {
+            xo_res.push_str(" /XObject << ");
+            for (name, id) in &xobjects {
+                let _ = write!(xo_res, "/{name} {id} 0 R ");
+            }
+            xo_res.push_str(">>");
+        }
 
         let page_dict = format!(
-            "<< /Type /Page /Parent {pages_id} 0 R /MediaBox [0 0 {:.2} {:.2}] /Resources << /Font {font_res}{gs_res}{sh_res} >> /Contents {content_id} 0 R >>",
+            "<< /Type /Page /Parent {pages_id} 0 R /MediaBox [0 0 {:.2} {:.2}] /Resources << /Font {font_res}{gs_res}{sh_res}{xo_res} >> /Contents {content_id} 0 R >>",
             page.size.w, page.size.h
         );
         page_ids.push(pdf.push_obj(page_dict.into_bytes()));

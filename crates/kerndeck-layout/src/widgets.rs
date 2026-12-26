@@ -3,8 +3,8 @@
 
 use crate::engine::LayoutCtx;
 use kerndeck_core::{
-    Color, DocKind, DrawCmd, Fill, FontFamily, FontWeight, Point, Rect, SemanticKind, Stroke,
-    TableCellRender, TableCmd, TextAlign, TextBoxCmd, TextStyle,
+    Color, DocKind, DrawCmd, Fill, FontFamily, FontWeight, ImageCmd, Point, Rect, SemanticKind,
+    Stroke, TableCellRender, TableCmd, TextAlign, TextBoxCmd, TextStyle, inspect_image_bytes,
 };
 use kerndeck_dsl::*;
 use kerndeck_font::{layout_text, measure_single_line};
@@ -1844,6 +1844,150 @@ pub fn render_badge(ctx: &mut LayoutCtx<'_>, b: &BadgeNode, rect: Rect, overlap_
         false,
         SemanticKind::Badge,
         "badge",
+        overlap_group,
+        true,
+        true,
+    );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Native PNG / JPEG Image Widget
+// ─────────────────────────────────────────────────────────────────────────────
+
+fn resolve_image_path(base_dir: Option<&str>, raw_path: &str) -> std::path::PathBuf {
+    let p = std::path::Path::new(raw_path);
+    if p.is_absolute() || p.exists() {
+        return p.to_path_buf();
+    }
+    if let Some(dir) = base_dir {
+        let joined = std::path::Path::new(dir).join(p);
+        if joined.exists() {
+            return joined;
+        }
+    }
+    p.to_path_buf()
+}
+
+pub fn measure_image_height(ctx: &LayoutCtx<'_>, img: &ImageNode, avail_w: f32) -> f32 {
+    let cap_h = if !img.caption.is_empty() { 18.0 } else { 0.0 };
+    if let Some(h) = img.height {
+        return h + cap_h;
+    }
+    let resolved = resolve_image_path(ctx.base_dir, &img.path);
+    if let Ok(bytes) = std::fs::read(&resolved)
+        && let Ok(info) = inspect_image_bytes(&bytes)
+    {
+        let ar = info.width as f32 / info.height.max(1) as f32;
+        let ideal = (avail_w / ar).clamp(90.0, 260.0);
+        return ideal + cap_h;
+    }
+    180.0 + cap_h
+}
+
+pub fn render_image(
+    ctx: &mut LayoutCtx<'_>,
+    img: &ImageNode,
+    rect: Rect,
+    parent_bg: Color,
+    overlap_group: u32,
+) {
+    let t = ctx.theme;
+    let cap_h = if !img.caption.is_empty() { 18.0 } else { 0.0 };
+    let img_rect = Rect::new(rect.x, rect.y, rect.w, (rect.h - cap_h).max(40.0));
+    let radius = img.radius.unwrap_or(t.card_radius);
+    let resolved = resolve_image_path(ctx.base_dir, &img.path);
+
+    let mut cap_anchor_y = img_rect.bottom() + 4.0;
+    if let Ok(bytes) = std::fs::read(&resolved)
+        && let Ok(info) = inspect_image_bytes(&bytes)
+    {
+        let (fitted_dest, _) =
+            kerndeck_core::compute_image_fit(img_rect, info.width, info.height, img.fit);
+        cap_anchor_y = (fitted_dest.bottom() + 6.0).min(img_rect.bottom() + 4.0);
+        ctx.commands.push(DrawCmd::Image(ImageCmd {
+            rect: img_rect,
+            radius,
+            fit: img.fit,
+            format: info.format,
+            pixel_w: info.width,
+            pixel_h: info.height,
+            bytes,
+            border: Some(Stroke::solid(t.border, 0.9)),
+            shadow: t.card_shadow,
+            alt: if img.caption.is_empty() {
+                img.path.clone()
+            } else {
+                img.caption.clone()
+            },
+        }));
+    } else {
+        // Graceful missing-image placeholder frame
+        ctx.commands.push(DrawCmd::Rect {
+            rect: img_rect,
+            radius,
+            fill: Some(Fill::Solid(t.surface_soft)),
+            stroke: Some(Stroke::dashed(t.border, 1.2, vec![5.0, 4.0])),
+            shadow: None,
+        });
+        let ph_style = TextStyle {
+            family: t.body_family,
+            weight: FontWeight::Medium,
+            italic: false,
+            size_pt: ctx.scaled(10.0),
+            line_height: 1.3,
+            letter_spacing: 0.0,
+            color: t.ink_muted,
+        };
+        ctx.emit_text(
+            &format!("[Image not found: {}]", img.path),
+            ph_style,
+            Rect::new(
+                img_rect.x + 12.0,
+                img_rect.y + img_rect.h * 0.5 - 8.0,
+                (img_rect.w - 24.0).max(40.0),
+                20.0,
+            ),
+            TextAlign::Center,
+            t.surface_soft,
+            false,
+            SemanticKind::Image,
+            "image_placeholder",
+            overlap_group,
+            false,
+            true,
+        );
+    }
+
+    if !img.caption.is_empty() {
+        let cap_style = TextStyle {
+            family: t.body_family,
+            weight: FontWeight::Regular,
+            italic: true,
+            size_pt: ctx.scaled(9.2),
+            line_height: 1.25,
+            letter_spacing: 0.0,
+            color: t.ink_muted,
+        };
+        ctx.emit_text(
+            &img.caption,
+            cap_style,
+            Rect::new(rect.x, cap_anchor_y, rect.w, 14.0),
+            TextAlign::Center,
+            parent_bg,
+            true,
+            SemanticKind::Image,
+            "image_caption",
+            overlap_group,
+            false,
+            true,
+        );
+    }
+
+    ctx.push_box(
+        SemanticKind::Image,
+        rect,
+        rect,
+        format!("image:{}", img.path),
         overlap_group,
         true,
         true,

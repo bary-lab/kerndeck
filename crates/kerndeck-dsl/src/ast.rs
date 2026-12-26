@@ -1,6 +1,6 @@
 //! Abstract Syntax Tree for KernDeck's compact declarative `.kd` DSL.
 
-use kerndeck_core::{DocKind, PageSize, TextAlign};
+use kerndeck_core::{DocKind, ImageFit, PageSize, TextAlign};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Document {
@@ -14,6 +14,8 @@ pub struct Document {
     pub accent_override: Option<String>,
     pub font_scale: f32,
     pub margin_override: Option<f32>,
+    /// Optional base directory for resolving relative `image "..."` paths (populated by CLI/caller, not serialized).
+    pub base_dir: Option<String>,
     pub slides: Vec<SlideNode>,
     /// Optional flowing sections for multi-page research reports (auto-paginated).
     pub flow_blocks: Vec<Node>,
@@ -32,6 +34,7 @@ impl Default for Document {
             accent_override: None,
             font_scale: 1.0,
             margin_override: None,
+            base_dir: None,
             slides: Vec::new(),
             flow_blocks: Vec::new(),
         }
@@ -363,6 +366,16 @@ pub struct CalloutNode {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct ImageNode {
+    pub path: String,
+    pub caption: String,
+    pub fit: ImageFit,
+    pub radius: Option<f32>,
+    pub height: Option<f32>,
+    pub grow: f32,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct BadgeNode {
     pub text: String,
     pub tone: Tone,
@@ -398,6 +411,7 @@ pub enum Node {
     Timeline(TimelineNode),
     Flow(FlowNode),
     Code(CodeNode),
+    Image(ImageNode),
     Callout(CalloutNode),
     Badge(BadgeNode),
     Divider,
@@ -419,6 +433,7 @@ impl Node {
             Node::Timeline(t) => t.grow,
             Node::Flow(f) => f.grow,
             Node::Code(c) => c.grow,
+            Node::Image(img) => img.grow,
             Node::Callout(c) => c.grow,
             Node::Badge(_) | Node::Divider | Node::Spacer(_) => 0.0,
         }

@@ -2,6 +2,7 @@
 
 use crate::color::Color;
 use crate::geom::{Edges, Point, Rect, Size};
+use crate::image::{ImageFit, ImageFormat};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DocKind {
@@ -212,6 +213,20 @@ pub struct TableCmd {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct ImageCmd {
+    pub rect: Rect,
+    pub radius: f32,
+    pub fit: ImageFit,
+    pub format: ImageFormat,
+    pub pixel_w: u32,
+    pub pixel_h: u32,
+    pub bytes: Vec<u8>,
+    pub border: Option<Stroke>,
+    pub shadow: Option<Shadow>,
+    pub alt: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub enum DrawCmd {
     Rect {
         rect: Rect,
@@ -258,6 +273,7 @@ pub enum DrawCmd {
     },
     TextBox(TextBoxCmd),
     Table(TableCmd),
+    Image(ImageCmd),
     PushClip(Rect),
     PopClip,
     GroupStart {
@@ -282,6 +298,7 @@ pub enum SemanticKind {
     CodeBlock,
     Callout,
     FlowDiagram,
+    Image,
     Badge,
     Chrome,
     Container,
@@ -303,6 +320,7 @@ impl SemanticKind {
             SemanticKind::CodeBlock => "code_block",
             SemanticKind::Callout => "callout",
             SemanticKind::FlowDiagram => "flow_diagram",
+            SemanticKind::Image => "image",
             SemanticKind::Badge => "badge",
             SemanticKind::Chrome => "chrome",
             SemanticKind::Container => "container",

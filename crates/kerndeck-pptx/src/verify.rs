@@ -12,6 +12,7 @@ pub struct PptxAudit {
     pub text_box_count: usize,
     pub native_table_count: usize,
     pub group_count: usize,
+    pub image_count: usize,
     pub notes_count: usize,
 }
 
@@ -43,6 +44,7 @@ pub fn verify_pptx_package(bytes: &[u8]) -> Result<PptxAudit, String> {
     let mut text_box_count = 0usize;
     let mut native_table_count = 0usize;
     let mut group_count = 0usize;
+    let mut image_count = 0usize;
     let mut notes_count = 0usize;
 
     for (name, data) in &map {
@@ -58,6 +60,7 @@ pub fn verify_pptx_package(bytes: &[u8]) -> Result<PptxAudit, String> {
                 text_box_count += xml.matches(r#"txBox="1""#).count();
                 native_table_count += xml.matches("<a:tbl>").count();
                 group_count += xml.matches("<p:grpSp>").count();
+                image_count += xml.matches("<p:pic>").count();
                 if xml.contains(r#"cx="-"#) || xml.contains(r#"cy="-"#) {
                     return Err(format!("negative EMU extent found in {name}"));
                 }
@@ -96,6 +99,7 @@ pub fn verify_pptx_package(bytes: &[u8]) -> Result<PptxAudit, String> {
         text_box_count,
         native_table_count,
         group_count,
+        image_count,
         notes_count,
     })
 }

@@ -1,15 +1,52 @@
 //! ECMA-376 / ISO 29500 PresentationML & DrawingML serializer for editable `.pptx` decks.
 
 use crate::zip::ZipWriter;
+use kerndeck_core::compress::crc32;
 use kerndeck_core::geom::pt_to_emu;
 use kerndeck_core::xml::escape_xml;
 use kerndeck_core::{
-    Color, DrawCmd, Fill, FontFamily, Gradient, PageScene, PathOp, Point, Scene, Shadow,
-    Stroke, TableCmd, TextAlign, TextBoxCmd, TextStyle,
+    Color, DrawCmd, Fill, FontFamily, Gradient, ImageCmd, ImageFormat, PageScene, PathOp, Point,
+    Scene, Shadow, Stroke, TableCmd, TextAlign, TextBoxCmd, TextStyle, compute_image_fit,
 };
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 const XML_DECL: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#;
+
+/// Deduplicated media registry (`ppt/media/imageN.{png|jpg}`) shared across all slides.
+struct MediaRegistry {
+    by_key: BTreeMap<(u64, u32), String>,
+    files: Vec<(String, Vec<u8>)>,
+    has_png: bool,
+    has_jpg: bool,
+}
+
+impl MediaRegistry {
+    fn new() -> Self {
+        Self {
+            by_key: BTreeMap::new(),
+            files: Vec::new(),
+            has_png: false,
+            has_jpg: false,
+        }
+    }
+
+    fn register(&mut self, fmt: ImageFormat, bytes: &[u8]) -> String {
+        let key = (bytes.len() as u64, crc32(bytes));
+        if let Some(existing) = self.by_key.get(&key) {
+            return existing.clone();
+        }
+        let idx = self.files.len() + 1;
+        let filename = format!("image{idx}.{}", fmt.ext());
+        match fmt {
+            ImageFormat::Png => self.has_png = true,
+            ImageFormat::Jpeg => self.has_jpg = true,
+        }
+        self.by_key.insert(key, filename.clone());
+        self.files.push((filename.clone(), bytes.to_vec()));
+        filename
+    }
+}
 
 /// Compile a unified `Scene` into an editable, spec-compliant `.pptx` byte buffer.
 pub fn compile_pptx(scene: &Scene) -> Result<Vec<u8>, String> {
@@ -26,9 +63,36 @@ pub fn compile_pptx(scene: &Scene) -> Result<Vec<u8>, String> {
         .map(|p| p.notes.as_ref().is_some_and(|n| !n.trim().is_empty()))
         .collect();
 
+    let mut media = MediaRegistry::new();
+
+    // Pre-build slides first so MediaRegistry knows which image extensions & media files are needed.
+    let mut built_slides: Vec<(String, String)> = Vec::with_capacity(slide_count);
+    if scene.pages.is_empty() {
+        let empty = PageScene {
+            index: 0,
+            title: scene.title.clone(),
+            size: page_size,
+            margin: kerndeck_core::Edges::uniform(36.0),
+            background: Fill::Solid(Color::WHITE),
+            bg_base_color: Color::WHITE,
+            commands: Vec::new(),
+            boxes: Vec::new(),
+            notes: None,
+        };
+        let (xml, rels) = build_slide_xml(&empty, false, 1, &mut media);
+        built_slides.push((xml, rels));
+    } else {
+        for (idx, page) in scene.pages.iter().enumerate() {
+            let n = idx + 1;
+            let notes_present = has_notes.get(idx).copied().unwrap_or(false);
+            let (xml, rels) = build_slide_xml(page, notes_present, n, &mut media);
+            built_slides.push((xml, rels));
+        }
+    }
+
     zip.add_file(
         "[Content_Types].xml",
-        build_content_types(slide_count, &has_notes).as_bytes(),
+        build_content_types(slide_count, &has_notes, media.has_png, media.has_jpg).as_bytes(),
     );
     zip.add_file("_rels/.rels", ROOT_RELS.as_bytes());
     zip.add_file(
@@ -62,60 +126,53 @@ pub fn compile_pptx(scene: &Scene) -> Result<Vec<u8>, String> {
         build_presentation_rels(slide_count).as_bytes(),
     );
 
-    if scene.pages.is_empty() {
-        let empty = PageScene {
-            index: 0,
-            title: scene.title.clone(),
-            size: page_size,
-            margin: kerndeck_core::Edges::uniform(36.0),
-            background: Fill::Solid(Color::WHITE),
-            bg_base_color: Color::WHITE,
-            commands: Vec::new(),
-            boxes: Vec::new(),
-            notes: None,
-        };
-        zip.add_file("ppt/slides/slide1.xml", build_slide_xml(&empty).as_bytes());
+    for (fname, data) in &media.files {
+        zip.add_file(&format!("ppt/media/{fname}"), data);
+    }
+
+    for (idx, (slide_xml, slide_rels)) in built_slides.into_iter().enumerate() {
+        let n = idx + 1;
+        zip.add_file(&format!("ppt/slides/slide{n}.xml"), slide_xml.as_bytes());
         zip.add_file(
-            "ppt/slides/_rels/slide1.xml.rels",
-            build_slide_rels(false, 1).as_bytes(),
+            &format!("ppt/slides/_rels/slide{n}.xml.rels"),
+            slide_rels.as_bytes(),
         );
-    } else {
-        for (idx, page) in scene.pages.iter().enumerate() {
-            let n = idx + 1;
-            let notes_present = has_notes.get(idx).copied().unwrap_or(false);
+        if let Some(page) = scene.pages.get(idx)
+            && has_notes.get(idx).copied().unwrap_or(false)
+            && let Some(notes_text) = &page.notes
+        {
             zip.add_file(
-                &format!("ppt/slides/slide{n}.xml"),
-                build_slide_xml(page).as_bytes(),
+                &format!("ppt/notesSlides/notesSlide{n}.xml"),
+                build_notes_slide_xml(notes_text).as_bytes(),
             );
             zip.add_file(
-                &format!("ppt/slides/_rels/slide{n}.xml.rels"),
-                build_slide_rels(notes_present, n).as_bytes(),
+                &format!("ppt/notesSlides/_rels/notesSlide{n}.xml.rels"),
+                build_notes_rels(n).as_bytes(),
             );
-            if notes_present
-                && let Some(notes_text) = &page.notes
-            {
-                zip.add_file(
-                    &format!("ppt/notesSlides/notesSlide{n}.xml"),
-                    build_notes_slide_xml(notes_text).as_bytes(),
-                );
-                zip.add_file(
-                    &format!("ppt/notesSlides/_rels/notesSlide{n}.xml.rels"),
-                    build_notes_rels(n).as_bytes(),
-                );
-            }
         }
     }
 
     Ok(zip.finish())
 }
 
-fn build_content_types(slides: usize, has_notes: &[bool]) -> String {
+fn build_content_types(slides: usize, has_notes: &[bool], has_png: bool, has_jpg: bool) -> String {
     let mut s = format!(
         r#"{XML_DECL}
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
-  <Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>
+"#
+    );
+    if has_png {
+        s.push_str(r#"  <Default Extension="png" ContentType="image/png"/>"#);
+        s.push('\n');
+    }
+    if has_jpg {
+        s.push_str(r#"  <Default Extension="jpg" ContentType="image/jpeg"/>"#);
+        s.push('\n');
+    }
+    s.push_str(
+        r#"  <Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>
   <Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>
   <Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>
   <Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>
@@ -124,7 +181,7 @@ fn build_content_types(slides: usize, has_notes: &[bool]) -> String {
   <Override PartName="/ppt/tableStyles.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.tableStyles+xml"/>
   <Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>
   <Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>
-"#
+"#,
     );
     for n in 1..=slides {
         let _ = writeln!(
@@ -221,7 +278,7 @@ fn build_presentation_rels(slides: usize) -> String {
     s
 }
 
-fn build_slide_rels(has_notes: bool, n: usize) -> String {
+fn build_slide_rels(has_notes: bool, n: usize, media_rels: &[(String, String)]) -> String {
     let mut s = format!(
         r#"{XML_DECL}
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
@@ -232,6 +289,12 @@ fn build_slide_rels(has_notes: bool, n: usize) -> String {
         let _ = writeln!(
             s,
             r#"  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide" Target="../notesSlides/notesSlide{n}.xml"/>"#
+        );
+    }
+    for (rid, fname) in media_rels {
+        let _ = writeln!(
+            s,
+            r#"  <Relationship Id="{rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/{fname}"/>"#
         );
     }
     s.push_str("</Relationships>");
@@ -465,7 +528,12 @@ fn xml_run_props(style: &TextStyle) -> String {
     )
 }
 
-fn build_slide_xml(page: &PageScene) -> String {
+fn build_slide_xml(
+    page: &PageScene,
+    has_notes: bool,
+    slide_num: usize,
+    media: &mut MediaRegistry,
+) -> (String, String) {
     let mut s = format!(
         r#"{XML_DECL}
 <p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
@@ -479,6 +547,8 @@ fn build_slide_xml(page: &PageScene) -> String {
     );
 
     let mut next_id = 2u32;
+    let mut next_rid = if has_notes { 3u32 } else { 2u32 };
+    let mut media_rels: Vec<(String, String)> = Vec::new();
     let slide_cx = pt_to_emu(page.size.w);
     let slide_cy = pt_to_emu(page.size.h);
     let mut group_depth = 0usize;
@@ -604,6 +674,15 @@ fn build_slide_xml(page: &PageScene) -> String {
                 next_id += 1;
                 emit_native_table(&mut s, id, tbl);
             }
+            DrawCmd::Image(img) => {
+                let id = next_id;
+                next_id += 1;
+                let fname = media.register(img.format, &img.bytes);
+                let rid = format!("rId{next_rid}");
+                next_rid += 1;
+                media_rels.push((rid.clone(), fname));
+                emit_picture(&mut s, id, &rid, img);
+            }
             DrawCmd::PushClip(_) | DrawCmd::PopClip => {}
         }
     }
@@ -618,7 +697,47 @@ fn build_slide_xml(page: &PageScene) -> String {
   <p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>
 </p:sld>"#,
     );
-    s
+    let rels = build_slide_rels(has_notes, slide_num, &media_rels);
+    (s, rels)
+}
+
+fn emit_picture(out: &mut String, id: u32, rid: &str, img: &ImageCmd) {
+    let (dest, (u0, v0, u1, v1)) = compute_image_fit(img.rect, img.pixel_w, img.pixel_h, img.fit);
+    if dest.w <= 0.1 || dest.h <= 0.1 {
+        return;
+    }
+    let x = pt_to_emu(dest.x);
+    let y = pt_to_emu(dest.y);
+    let cx = pt_to_emu(dest.w).max(1);
+    let cy = pt_to_emu(dest.h).max(1);
+
+    let l = (u0 * 100_000.0).round() as i64;
+    let t = (v0 * 100_000.0).round() as i64;
+    let r = ((1.0 - u1) * 100_000.0).round() as i64;
+    let b = ((1.0 - v1) * 100_000.0).round() as i64;
+    let src_rect = if l > 0 || t > 0 || r > 0 || b > 0 {
+        format!(r#"<a:srcRect l="{l}" t="{t}" r="{r}" b="{b}"/>"#)
+    } else {
+        "<a:srcRect/>".to_string()
+    };
+
+    let geom = if img.radius > 0.25 {
+        let min_dim = dest.w.min(dest.h).max(1.0);
+        let adj = ((img.radius / min_dim).clamp(0.0, 0.5) * 100_000.0).round() as i64;
+        format!(
+            r#"<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val {adj}"/></a:avLst></a:prstGeom>"#
+        )
+    } else {
+        r#"<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>"#.to_string()
+    };
+
+    let _ = writeln!(
+        out,
+        r#"      <p:pic><p:nvPicPr><p:cNvPr id="{id}" name="Picture {id}" descr="{}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="{rid}"/>{src_rect}<a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="{x}" y="{y}"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm>{geom}{}{}</p:spPr></p:pic>"#,
+        escape_xml(&img.alt),
+        xml_stroke(img.border.as_ref()),
+        xml_shadow(img.shadow),
+    );
 }
 
 fn sample_arc_wedge(

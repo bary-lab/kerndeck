@@ -48,6 +48,7 @@ doc {
 - `timeline title="..." direction=horizontal|vertical { item "Q1" title="..." desc="..." status=done|active|next }`
 - `flow title="..." direction=horizontal|vertical { step "01" title="..." desc="..." tag="2ms" tone=accent }`
 - `code lang="rust" title="example.rs" size=10 """ ... """`
+- `image "path.png" caption="..." fit=contain|cover radius=8 height=200 grow=1`
 
 ## Layout Rules
 - Never hardcode pixel coordinates; use `row`, `col`, `grid`, and `grow`.

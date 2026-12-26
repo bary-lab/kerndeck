@@ -1,8 +1,8 @@
 //! Analytical anti-aliased 2D rasterizer + TrueType glyph scanline coverage rasterizer.
 
 use kerndeck_core::{
-    Color, DrawCmd, Fill, Gradient, PageScene, PathOp, Point, Rect, Shadow, Stroke, TableCmd,
-    TextBoxCmd,
+    Color, DrawCmd, Fill, Gradient, ImageCmd, ImageFormat, PageScene, PathOp, Point, Rect, Shadow,
+    Stroke, TableCmd, TextBoxCmd, compute_image_fit, decode_png_rgba,
 };
 use kerndeck_font::{FontRegistry, FontSlot};
 use std::collections::HashMap;
@@ -784,6 +784,93 @@ impl Canvas {
             None,
         );
     }
+
+    fn draw_image(&mut self, img: &ImageCmd) {
+        let (dest, (u0, v0, u1, v1)) =
+            compute_image_fit(img.rect, img.pixel_w, img.pixel_h, img.fit);
+        if dest.w <= 0.5 || dest.h <= 0.5 {
+            return;
+        }
+        if let Some(sh) = img.shadow {
+            self.draw_rounded_rect_shadow(dest, img.radius, sh, true);
+        }
+
+        if img.format == ImageFormat::Png
+            && let Ok(dec) = decode_png_rgba(&img.bytes)
+        {
+            let sw = dec.width as usize;
+            let sh = dec.height as usize;
+            if sw > 0 && sh > 0 {
+                let s = self.scale;
+                let dx0 = dest.x * s;
+                let dy0 = dest.y * s;
+                let dw = (dest.w * s).max(1.0);
+                let dh = (dest.h * s).max(1.0);
+                let (cl0, ct0, cl1, ct1) = self.clip();
+                let x0 = (dx0.floor() as i32).max(cl0);
+                let y0 = (dy0.floor() as i32).max(ct0);
+                let x1 = ((dx0 + dw).ceil() as i32).min(cl1);
+                let y1 = ((dy0 + dh).ceil() as i32).min(ct1);
+
+                self.push_clip(dest);
+                if img.radius > 0.1 {
+                    self.set_rounded_clip(dest, img.radius);
+                }
+
+                let du = u1 - u0;
+                let dv = v1 - v0;
+                for y in y0..y1 {
+                    let ty = ((y as f32 + 0.5 - dy0) / dh).clamp(0.0, 1.0);
+                    let fy = (v0 + ty * dv) * (sh as f32 - 1.0).max(0.0);
+                    let iy0 = (fy.floor() as usize).min(sh - 1);
+                    let iy1 = (iy0 + 1).min(sh - 1);
+                    let wy = fy - iy0 as f32;
+                    let row0 = iy0 * sw * 4;
+                    let row1 = iy1 * sw * 4;
+
+                    for x in x0..x1 {
+                        let tx = ((x as f32 + 0.5 - dx0) / dw).clamp(0.0, 1.0);
+                        let fx = (u0 + tx * du) * (sw as f32 - 1.0).max(0.0);
+                        let ix0 = (fx.floor() as usize).min(sw - 1);
+                        let ix1 = (ix0 + 1).min(sw - 1);
+                        let wx = fx - ix0 as f32;
+
+                        let i00 = row0 + ix0 * 4;
+                        let i10 = row0 + ix1 * 4;
+                        let i01 = row1 + ix0 * 4;
+                        let i11 = row1 + ix1 * 4;
+
+                        let bilerp = |ch: usize| -> u8 {
+                            let c00 = dec.rgba[i00 + ch] as f32;
+                            let c10 = dec.rgba[i10 + ch] as f32;
+                            let c01 = dec.rgba[i01 + ch] as f32;
+                            let c11 = dec.rgba[i11 + ch] as f32;
+                            let top = c00 + (c10 - c00) * wx;
+                            let bot = c01 + (c11 - c01) * wx;
+                            (top + (bot - top) * wy + 0.5).clamp(0.0, 255.0) as u8
+                        };
+                        let col = Color::rgba(bilerp(0), bilerp(1), bilerp(2), bilerp(3));
+                        self.blend_pixel(x, y, col, 1.0);
+                    }
+                }
+                self.clear_rounded_clip();
+                self.pop_clip();
+            }
+        } else {
+            // Clean branded placeholder for JPEG in PNG rasterizer (JPEG embeds losslessly in PDF & PPTX)
+            self.draw_rect(
+                dest,
+                img.radius,
+                Some(&Fill::Solid(Color::rgb(226, 232, 240))),
+                None,
+                None,
+            );
+        }
+
+        if let Some(st) = &img.border {
+            self.draw_rect(dest, img.radius, None, Some(st), None);
+        }
+    }
 }
 
 fn sample_stops(stops: &[(f32, Color)], t: f32) -> Color {
@@ -1102,6 +1189,7 @@ pub fn render_page_to_rgba(page: &PageScene, fonts: &FontRegistry, scale: f32) -
             }
             DrawCmd::TextBox(tb) => canvas.draw_text_box(tb, fonts),
             DrawCmd::Table(tbl) => canvas.draw_table(tbl, fonts),
+            DrawCmd::Image(img) => canvas.draw_image(img),
             DrawCmd::PushClip(r) => canvas.push_clip(*r),
             DrawCmd::PopClip => canvas.pop_clip(),
             DrawCmd::GroupStart { .. } | DrawCmd::GroupEnd => {}

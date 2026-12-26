@@ -432,6 +432,25 @@ fn serialize_node(node: &Node, out: &mut String, depth: usize) {
             }
             out.push_str("\"\"\"\n");
         }
+        Node::Image(img) => {
+            out.push_str(&format!("image {}", quote(&img.path)));
+            if !img.caption.is_empty() {
+                out.push_str(&format!(" caption={}", quote(&img.caption)));
+            }
+            if img.fit != kerndeck_core::ImageFit::Contain {
+                out.push_str(&format!(" fit={}", img.fit.as_str()));
+            }
+            if let Some(r) = img.radius {
+                out.push_str(&format!(" radius={}", fmt_num(r as f64)));
+            }
+            if let Some(h) = img.height {
+                out.push_str(&format!(" height={}", fmt_num(h as f64)));
+            }
+            if (img.grow - 1.0).abs() > 1e-4 {
+                out.push_str(&format!(" grow={}", fmt_num(img.grow as f64)));
+            }
+            out.push('\n');
+        }
         Node::Callout(c) => {
             out.push_str("callout");
             if !c.title.is_empty() {

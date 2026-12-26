@@ -16,6 +16,7 @@ pub struct LayoutCtx<'a> {
     pub doc_kind: DocKind,
     pub font_scale: f32,
     pub page_index: usize,
+    pub base_dir: Option<&'a str>,
     pub commands: Vec<DrawCmd>,
     pub boxes: Vec<SemanticBox>,
     next_id: u32,
@@ -23,13 +24,21 @@ pub struct LayoutCtx<'a> {
 }
 
 impl<'a> LayoutCtx<'a> {
-    pub fn new(fonts: &'a FontRegistry, theme: &'a Theme, doc_kind: DocKind, font_scale: f32, page_index: usize) -> Self {
+    pub fn new(
+        fonts: &'a FontRegistry,
+        theme: &'a Theme,
+        doc_kind: DocKind,
+        font_scale: f32,
+        page_index: usize,
+        base_dir: Option<&'a str>,
+    ) -> Self {
         Self {
             fonts,
             theme,
             doc_kind,
             font_scale,
             page_index,
+            base_dir,
             commands: Vec::new(),
             boxes: Vec::new(),
             next_id: 1,
@@ -219,7 +228,14 @@ fn paginate_flow_blocks(
     let mut cur_h = 0.0_f32;
     let mut cur_kicker = doc.title.clone();
 
-    let ctx = LayoutCtx::new(fonts, theme, DocKind::Report, doc.font_scale, 0);
+    let ctx = LayoutCtx::new(
+        fonts,
+        theme,
+        DocKind::Report,
+        doc.font_scale,
+        0,
+        doc.base_dir.as_deref(),
+    );
 
     for block in &doc.flow_blocks {
         let bh = measure_node_height(&ctx, block, usable_w);
@@ -269,7 +285,14 @@ fn layout_single_page(
     margin: Edges,
     font_scale: f32,
 ) -> PageScene {
-    let mut ctx = LayoutCtx::new(fonts, theme, doc.kind, font_scale, page_idx);
+    let mut ctx = LayoutCtx::new(
+        fonts,
+        theme,
+        doc.kind,
+        font_scale,
+        page_idx,
+        doc.base_dir.as_deref(),
+    );
     let root_group = ctx.alloc_group();
 
     let (background, bg_base_color) = compute_page_background(slide, theme, size);
@@ -1346,6 +1369,7 @@ pub fn measure_node_height(ctx: &LayoutCtx<'_>, node: &Node, avail_w: f32) -> f3
         Node::Timeline(tl) => widgets::measure_timeline_height(ctx, tl, avail_w),
         Node::Flow(f) => widgets::measure_flow_height(ctx, f, avail_w),
         Node::Code(c) => widgets::measure_code_height(ctx, c, avail_w),
+        Node::Image(img) => widgets::measure_image_height(ctx, img, avail_w),
         Node::Callout(c) => widgets::measure_callout_height(ctx, c, avail_w),
         Node::Badge(_) => 22.0,
         Node::Divider => 9.0,
@@ -1386,6 +1410,7 @@ pub fn layout_vertical_stack(
             Node::Timeline(t) => t.grow,
             Node::Flow(f) => f.grow,
             Node::Code(c) => c.grow,
+            Node::Image(img) => img.grow,
             Node::Kpi(k) => k.grow,
             _ => 0.0,
         })
@@ -1514,6 +1539,7 @@ pub fn render_node(
         Node::Timeline(tl) => widgets::render_timeline(ctx, tl, rect, parent_bg, overlap_group),
         Node::Flow(f) => widgets::render_flow(ctx, f, rect, parent_bg, overlap_group),
         Node::Code(c) => widgets::render_code(ctx, c, rect, overlap_group),
+        Node::Image(img) => widgets::render_image(ctx, img, rect, parent_bg, overlap_group),
         Node::Callout(c) => widgets::render_callout(ctx, c, rect, overlap_group),
         Node::Badge(b) => widgets::render_badge(ctx, b, rect, overlap_group),
         Node::Divider => {

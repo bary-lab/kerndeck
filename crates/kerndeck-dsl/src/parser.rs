@@ -878,6 +878,34 @@ impl Parser {
                     grow: attrs.get("grow").and_then(AttrVal::as_f32).unwrap_or(0.0),
                 }))
             }
+            "image" | "img" => {
+                let mut path = String::new();
+                if let TokKind::Str(s) = &self.peek().kind {
+                    path = s.clone();
+                    self.next();
+                }
+                let attrs = self.parse_inline_attrs()?;
+                if path.is_empty() {
+                    path = attrs
+                        .get("src")
+                        .or_else(|| attrs.get("path"))
+                        .and_then(AttrVal::as_str)
+                        .unwrap_or_default();
+                }
+                Ok(Node::Image(ImageNode {
+                    path,
+                    caption: attrs.get("caption").and_then(AttrVal::as_str).unwrap_or_default(),
+                    fit: attrs
+                        .get("fit")
+                        .and_then(AttrVal::as_str)
+                        .map_or(kerndeck_core::ImageFit::Contain, |s| {
+                            kerndeck_core::ImageFit::parse(&s)
+                        }),
+                    radius: attrs.get("radius").and_then(AttrVal::as_f32),
+                    height: attrs.get("height").and_then(AttrVal::as_f32),
+                    grow: attrs.get("grow").and_then(AttrVal::as_f32).unwrap_or(1.0),
+                }))
+            }
             "badge" | "pill" => {
                 let mut text = String::new();
                 if let TokKind::Str(s) = &self.peek().kind {

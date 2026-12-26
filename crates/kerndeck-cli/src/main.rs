@@ -145,13 +145,14 @@ fn cmd_eval(args: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let doc = match parse_document(&src) {
+    let mut doc = match parse_document(&src) {
         Ok(d) => d,
         Err(e) => {
             eprintln!("{e}");
             return ExitCode::FAILURE;
         }
     };
+    doc.base_dir = path.parent().map(|p| p.display().to_string());
 
     let fonts = FontRegistry::load_system();
     if autofix {
@@ -282,13 +283,14 @@ fn cmd_build(args: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let parsed = match parse_document(&src) {
+    let mut parsed = match parse_document(&src) {
         Ok(d) => d,
         Err(e) => {
             eprintln!("{e}");
             return ExitCode::FAILURE;
         }
     };
+    parsed.base_dir = path.parent().map(|p| p.display().to_string());
 
     let fonts = FontRegistry::load_system();
     let (doc, autofix_summary) = if autofix {
@@ -446,12 +448,13 @@ fn cmd_inspect(args: &[String]) -> ExitCode {
                         ("text_boxes", Json::Number(audit.text_box_count as f64)),
                         ("native_tables", Json::Number(audit.native_table_count as f64)),
                         ("groups", Json::Number(audit.group_count as f64)),
+                        ("images", Json::Number(audit.image_count as f64)),
                         ("notes_slides", Json::Number(audit.notes_count as f64)),
                     ]);
                     println!("{}", j.to_pretty_string());
                 } else {
                     println!(
-                        "OOXML PPTX VALID: {} ({:.1} KB) | {} slide(s), {} shape(s), {} editable text box(es), {} native table(s), {} group(s), {} notes",
+                        "OOXML PPTX VALID: {} ({:.1} KB) | {} slide(s), {} shape(s), {} editable text box(es), {} native table(s), {} group(s), {} image(s), {} notes",
                         path,
                         bytes.len() as f64 / 1024.0,
                         audit.slide_count,
@@ -459,6 +462,7 @@ fn cmd_inspect(args: &[String]) -> ExitCode {
                         audit.text_box_count,
                         audit.native_table_count,
                         audit.group_count,
+                        audit.image_count,
                         audit.notes_count
                     );
                 }

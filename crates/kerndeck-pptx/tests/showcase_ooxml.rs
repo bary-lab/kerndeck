@@ -51,3 +51,25 @@ fn all_five_showcase_decks_compile_to_valid_ooxml_pptx() {
         assert!(audit.group_count >= 1, "{rel} expected grouped <p:grpSp> charts/diagrams");
     }
 }
+
+#[test]
+fn native_image_embedding_validates_ooxml_media_rels_and_dedup() {
+    let fonts = FontRegistry::load_system();
+    let root = repo_root();
+    let src = r##"
+doc { kind: deck theme: executive size: 16:9 title: "Image Embed Test" }
+slide "Embedded Visuals" {
+  grid cols=2 gap=16 grow=1 {
+    image "assets/showcase_keynote_p02.png" caption="Dark Keynote (Contain)" fit=contain radius=10 height=280 grow=1
+    image "assets/showcase_keynote_p02.png" caption="Dark Keynote (Cover Crop)" fit=cover radius=10 height=280 grow=1
+  }
+}
+"##;
+    let mut doc = parse_document(src).expect("parse");
+    doc.base_dir = Some(root.display().to_string());
+    let scene = layout_document(&doc, &fonts);
+    let pptx = compile_pptx(&scene).expect("compile pptx");
+    let audit = verify_pptx_package(&pptx).expect("valid OOXML with media rels");
+    assert_eq!(audit.slide_count, 1);
+    assert_eq!(audit.image_count, 2, "expected 2 <p:pic> elements");
+}
