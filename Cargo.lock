@@ -10,9 +10,17 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
 name = "kerndeck-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "miniz_oxide",
+]
+
+[[package]]
+name = "kerndeck-font"
+version = "0.2.0"
+dependencies = [
+ "kerndeck-core",
+ "ttf-parser",
 ]
 
 [[package]]
@@ -23,3 +31,9 @@ checksum = "1fa76a2c86f704bdb222d66965fb3d63269ce38518b83cb0575fca855ebb6316"
 dependencies = [
  "adler2",
 ]
+
+[[package]]
+name = "ttf-parser"
+version = "0.25.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d2df906b07856748fa3f6e0ad0cbaa047052d4a7dd609e231c4f72cee8c36f31"

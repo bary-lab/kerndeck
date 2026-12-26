@@ -2,13 +2,13 @@
 resolver = "2"
 members = [
     "crates/kerndeck-core",
+    "crates/kerndeck-font",
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
-authors = ["KernDeck Autonomous Lab"]
 
 [workspace.dependencies]
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
