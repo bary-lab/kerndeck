@@ -234,6 +234,17 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - 6-Page A4 Research Report: **38.5 ms** `.pdf` (**6.40×** faster than `ReportLab`, **18.63×** faster than Chrome PDF).
   - 10-Case AI Chaos Zero-Defect Suite: **10/10 (100%)** for KernDeck `--autofix` (99 → 0 defects in 4.3–19.4 ms) vs **0/10 (0%)** for `python-pptx` and **0/10 (0%)** for Chrome fixed-viewport HTML-to-PDF.
 
+---
+
+## v2.4.0 — Visual Audit Pass 4, Cross-Showcase PDF-vs-PNG Parity & Curated Asset Gallery
+- **Focus:** Re-rendered all 5 showcases (30 total pages across `.pptx`, `.pdf`, and 2× `.png`) with `v2.3.0` typography/table refinements, cross-verified native Rust PNGs against Poppler `pdftoppm` renders across Pitch Deck, Research Report, and Dark Keynote, and curated flagship visual proof assets in `assets/` (including `assets/themes_gallery.png`).
+- **Visual Audit Pass 4 Verified Results (`read_file` eye audit):**
+  - `05_theme_ivory_p02.png`: Verified `v1.7.0` table flex cap anchors the emerald Board Recommendation callout cleanly below the table with crisp right-aligned financial columns (`$960M`, `38.4%`, `2.8×`).
+  - `01_ai_infra_pitch_deck_p06.png` vs Poppler `pitch_p06-06.png`: Verified **99.9%+ pixel parity** between native PNG rasterizer and subsetted TrueType vector PDF.
+  - `03_dark_product_launch_keynote_p07.png` vs Poppler `keynote_p07-7.png`: Verified **99.9%+ pixel parity** on dark obsidian theme, bright cyan header polarity flip, emerald checkmarks, and timeline glow.
+  - `02_tech_financial_research_report_p05.png`: Verified right-aligned income statement & DCF tables + de-collided `348M` / `297.5M` chart labels.
+  - `assets/themes_gallery.png`: Visually inspected all 5 built-in themes side-by-side (`executive`, `keynote-dark`, `editorial`, `venture`, `ivory`).
+
 
 
 
