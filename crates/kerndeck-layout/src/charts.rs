@@ -73,7 +73,7 @@ pub fn render_chart(ctx: &mut LayoutCtx<'_>, c: &ChartNode, rect: Rect, overlap_
             family: t.body_family,
             weight: FontWeight::Regular,
             italic: false,
-            size_pt: ctx.scaled(9.5),
+            size_pt: ctx.scaled(if ctx.doc_kind == DocKind::Report { 9.0 } else { 10.2 }),
             line_height: 1.25,
             letter_spacing: 0.0,
             color: t.ink_muted,
@@ -637,7 +637,7 @@ fn render_line_chart(
         if let (Some(&last_p), Some(&last_v)) = (pts.last(), s.values.last()) {
             let vst = TextStyle {
                 weight: FontWeight::Bold,
-                color: Color::ensure_wcag_contrast(col, bg, 3.8),
+                color: Color::ensure_wcag_contrast(col, bg, 4.6),
                 ..tick_st
             };
             ctx.emit_text(

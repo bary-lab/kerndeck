@@ -1291,11 +1291,25 @@ fn draw_arrow(ctx: &mut LayoutCtx<'_>, from: Point, to: Point, color: Color) {
 // Syntax-Highlighted Code Block
 // ─────────────────────────────────────────────────────────────────────────────
 
-pub fn measure_code_height(ctx: &LayoutCtx<'_>, c: &CodeNode, _avail_w: f32) -> f32 {
+pub fn measure_code_height(ctx: &LayoutCtx<'_>, c: &CodeNode, avail_w: f32) -> f32 {
     let pt = ctx.scaled(c.size.unwrap_or(if ctx.doc_kind == DocKind::Report { 8.8 } else { 9.8 }));
     let line_h = pt * 1.42;
-    let nlines = c.code.lines().count().max(1);
-    26.0 + 18.0 + nlines as f32 * line_h
+    let base_st = TextStyle {
+        family: FontFamily::Mono,
+        weight: FontWeight::Regular,
+        italic: false,
+        size_pt: pt,
+        line_height: 1.42,
+        letter_spacing: 0.0,
+        color: ctx.theme.code_ink,
+    };
+    let code_w = (avail_w - 48.0).max(60.0);
+    let mut body_h = 0.0_f32;
+    for line in c.code.lines() {
+        let m = layout_text(ctx.fonts, line, base_st, code_w, TextAlign::Left, Point::default(), false);
+        body_h += m.height.max(line_h);
+    }
+    24.0 + 18.0 + body_h.max(line_h)
 }
 
 pub fn render_code(ctx: &mut LayoutCtx<'_>, c: &CodeNode, rect: Rect, overlap_group: u32) {
@@ -1393,7 +1407,7 @@ pub fn render_code(ctx: &mut LayoutCtx<'_>, c: &CodeNode, rect: Rect, overlap_gr
 
     for (idx, line) in c.code.lines().enumerate() {
         let ln_st = TextStyle {
-            color: Color::rgb(110, 126, 150),
+            color: Color::ensure_wcag_contrast(Color::rgb(138, 156, 182), t.code_bg, 4.8),
             ..base_st
         };
         ctx.emit_text(

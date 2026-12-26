@@ -1,0 +1,270 @@
+doc {
+  kind: deck
+  theme: executive
+  size: 16:9
+  title: "Helios Fabric — Series B Pitch Deck"
+  subtitle: "Deterministic Photonic Interconnect & KV-Cache Scheduling for Hyperscale AI Inference"
+  author: "Helios AI Infrastructure Inc. · Dec 2026"
+  footer: "CONFIDENTIAL · HELIOS AI INFRASTRUCTURE · SERIES B"
+}
+
+slide cover {
+  kicker: "SERIES B · $85M · DECEMBER 2026"
+  title: "Helios Fabric: 4.2× Lower AI Inference TCO"
+  subtitle: "面向超大规模 MoE 推理的确定性光互连与 KV-Cache 零拷贝调度底座"
+  meta: "San Francisco · Shanghai · Singapore  |  founders@heliosfabric.ai"
+}
+
+slide "The Inference Bottleneck & Our Thesis" {
+  kicker: "01 · PROBLEM & THESIS"
+  subtitle: "Reasoning & agentic workloads shifted AI compute from training to memory-bound inference — wasting 61% of H200/B200 fleet capacity."
+  notes: "Emphasize that KV-cache fragmentation and tail-latency congestion, not raw FLOPS, dominate inference unit cost in 2026."
+
+  grid cols=4 gap=12 {
+    kpi "$184B" label="2027 Inference Spend" delta="+64% CAGR" tone=accent spark=[42, 68, 112, 184]
+    kpi "61%" label="Avg GPU Memory Idle" delta="Legacy Eth Clusters" tone=danger
+    kpi "3.8 s" label="P99 128K TTFT Tail" delta="SLA Breaking Point" tone=warning
+    kpi "4.2×" label="Helios Cost Advantage" delta="Verified in Prod" tone=positive spark=[1.2, 2.1, 3.3, 4.2]
+  }
+
+  row gap=16 {
+    card title="Status Quo: Fragile General-Purpose Clusters" tag="LEGACY" tone=soft grow=1 {
+      bullets {
+        - "**KV-Cache Thrashing:** Long-context agent sessions recompute 40–65% of prompt prefixes across stateless replicas."
+        - "**长尾抖动失控:** RoCEv2 congestion causes 8× P99 latency spikes during mixed prefill/decode bursts."
+        - "**GPU 算力错配:** Coupling compute-heavy prefill with bandwidth-bound decode leaves tensor cores idle."
+      }
+    }
+    card title="Helios Fabric: Deterministic Inference Plane" tag="BREAKTHROUGH" tone=accent grow=1 {
+      bullets {
+        - "**Global Photonic KV Pool:** Sub-microsecond optical fabric turns rack-scale HBM + DRAM into one shared prefix cache."
+        - "**解耦式确定性调度:** Hardware-paced prefill/decode routing cuts P99 TTFT by **72%** with zero packet drops."
+        - "**即插即用无侵入:** Drop-in OpenAI/vLLM/SGLang gateway — deploys on existing NVIDIA & AMD fleets in < 4 hours."
+      }
+    }
+  }
+}
+
+slide "Market Opportunity: The $240B Inference Supercycle" {
+  kicker: "02 · MARKET SIZE"
+  subtitle: "Enterprise shift to multi-step reasoning agents drives 68% of total AI infrastructure spend toward inference by 2028."
+
+  row gap=16 {
+    chart stacked title="Global AI Compute Infrastructure Spend ($B)" subtitle="Training vs. Production Inference (2024–2029E)" unit="B" grow=1.35 {
+      labels: ["2024", "2025", "2026E", "2027E", "2028E", "2029E"]
+      series "Inference Fabric" color="#1D4ED8": [38, 69, 118, 184, 246, 312]
+      series "Training Clusters" color="#94A3B8": [64, 82, 96, 108, 118, 126]
+    }
+    col gap=12 grow=0.95 {
+      chart donut title="2027 SAM by Workload" unit="%" height=195 {
+        labels: ["Coding & Agents", "Enterprise RAG", "Multimodal Video", "Realtime Voice"]
+        series "Mix": [44, 26, 19, 11]
+      }
+      callout title="Bottom-Up Serviceable Market ($42B SAM)" tone=accent "1,400+ global enterprises operating >256-GPU inference fleets spend **$30M+/yr** on serving fabric & orchestration."
+    }
+  }
+}
+
+slide "Architecture: Photonic KV-Cache & Disaggregated Serving" {
+  kicker: "03 · TECHNOLOGY"
+  subtitle: "Four vertically co-designed layers eliminate redundant prefill compute and guarantee microsecond tail predictability."
+
+  flow title="End-to-End Deterministic Request Pipeline" {
+    step "01" title="Semantic Prefix Router" desc="Hash-tree radix index locates warm KV blocks across 1,024 nodes in **80 μs**." tag="80 μs" tone=accent
+    step "02" title="Disaggregated Prefill" desc="Dedicated compute pods saturate 94% tensor FLOPS with zero decode interference." tag="94% FLOPS" tone=default
+    step "03" title="Photonic RDMA Transfer" desc="Zero-copy optical circuit streams KV tensors at **800 Gbps** per port." tag="800G" tone=positive
+    step "04" title="Speculative Decode Pool" desc="Memory-optimized pods sustain **145 tok/s** per user at 128K context." tag="145 tok/s" tone=accent
+  }
+
+  row gap=16 {
+    card title="Core IP & Patent Moat (14 Patents Pending)" tone=soft grow=1.1 {
+      bullets {
+        - "**Zero-Copy RDMA Paging:** Kernel-bypass Rust data plane moves paged KV blocks directly between GPU HBM banks."
+        - "**异构硬件统一抽象:** Native support for NVIDIA H200/B200, AMD MI350X, and custom ASIC inference accelerators."
+        - "**硬件级 SLA 隔离:** Per-tenant optical QoS lanes prevent noisy-neighbor latency collapse in multi-tenant clouds."
+      }
+    }
+    code lang="rust" title="kv_router.rs" size=9.5 grow=0.9 """
+// Deterministic prefix-aware KV routing (zero heap alloc)
+pub fn route_request(req: &PromptHash, fabric: &FabricMap) -> Route {
+    if let Some(node) = fabric.radix_lookup_warm_kv(req.prefix_id) {
+        return Route::WarmDecode { node, transfer_us: 140 };
+    }
+    let prefill = fabric.least_loaded_prefill_pod();
+    let decode  = fabric.affinity_decode_pod(prefill.rack_id);
+    Route::Disaggregated { prefill, decode, qos: QosTier::P99Strict }
+}
+"""
+  }
+}
+
+slide "Verified Benchmarks: 3.4× Throughput & 72% Lower P99 Latency" {
+  kicker: "04 · PERFORMANCE"
+  subtitle: "Measured on 64× NVIDIA H200 SXM nodes serving DeepSeek-R1-671B & Llama-4-405B with 64K–128K agentic prompts."
+
+  row gap=16 {
+    chart bar title="Sustained Cluster Throughput (k tok/s)" subtitle="Higher is better · 64× H200 @ P99 TTFT < 150ms" unit="k" grow=1.1 {
+      labels: ["4K Context", "32K Context", "64K Context", "128K Context"]
+      series "Helios Fabric" color="#1D4ED8": [182, 146, 118, 94]
+      series "vLLM + RoCEv2" color="#94A3B8": [92, 58, 39, 27]
+    }
+    chart hbar title="P99 Time-to-First-Token at 128K Context (ms)" subtitle="Lower is better · Enterprise Coding Agent Workload" unit=" ms" grow=1.0 {
+      labels: ["Helios Fabric", "SGLang + IB", "vLLM + RoCEv2", "Cloud API Tier"]
+      series "Latency": [112, 248, 412, 680]
+    }
+  }
+
+  callout title="Independent Audit (MLPerf-Aligned Production Trace)" tone=positive "At 128K context length, **Helios Fabric delivers 3.48× higher goodput per dollar** while cutting P99 TTFT from 412 ms to **112 ms** — unlocking real-time multi-agent coding loops."
+}
+
+slide "Commercial Traction: $48.2M ARR with 142% Net Retention" {
+  kicker: "05 · TRACTION"
+  subtitle: "Explosive bottom-up enterprise adoption: 4.8× YoY ARR expansion across 31 production AI deployments."
+
+  grid cols=4 gap=12 {
+    kpi "$48.2M" label="Annualized ARR (Q4'26)" delta="+380% YoY" tone=positive spark=[8, 11.2, 15.2, 20.2, 26.3, 33.9, 42.4, 48.2]
+    kpi "142%" label="Net Dollar Retention" delta="+18 pts YoY" tone=positive
+    kpi "78.4%" label="Software Gross Margin" delta="+9.2 pts" tone=accent
+    kpi "31" label="Enterprise Customers" delta="12 > $2M ACV" tone=accent
+  }
+
+  row gap=16 {
+    chart area title="Quarterly ARR Velocity ($M)" subtitle="Enterprise License + Managed Control Plane (Q1'25 – Q4'26)" unit="M" grow=1.35 {
+      labels: ["Q1'25", "Q2'25", "Q3'25", "Q4'25", "Q1'26", "Q2'26", "Q3'26", "Q4'26"]
+      series "Total ARR" color="#1D4ED8": [8.0, 11.2, 15.2, 20.2, 26.3, 33.9, 42.4, 48.2]
+      series "Enterprise On-Prem" color="#0D9488": [5.8, 8.1, 11.4, 15.1, 20.0, 26.2, 33.4, 38.6]
+    }
+    card title="Land-and-Expand Flywheel" tone=soft grow=0.85 {
+      bullets {
+        - "**90-Day Pilot to Prod:** 86% of PoC clusters convert to multi-year annual commitments."
+        - "**2.9× 12-Month Expansion:** Customers start on 1 inference cluster (64 GPUs) and scale to 500+ GPUs."
+        - "**Zero Logo Churn:** 100% gross retention among >$500K ACV accounts since launch."
+      }
+    }
+  }
+}
+
+slide "Financial Model & Path to Cash-Flow Positive" {
+  kicker: "06 · FINANCIALS"
+  subtitle: "High-margin recurring infrastructure software reaching Rule-of-80 efficiency and EBITDA breakeven in FY2028."
+
+  row gap=16 {
+    table title="Consolidated Financial Summary ($M, USD)" highlight_col=3 grow=1.45 {
+      headers: ["Metric", "FY2025A", "FY2026A", "FY2027E", "FY2028E"]
+      row: ["Ending ARR ($M)", "$20.2", "$48.2", "$115.0", "$238.0"]
+      row: ["Recognized Revenue", "$14.6", "$36.4", "$88.5", "$192.0"]
+      row: ["Gross Margin (%)", "71.2%", "78.4%", "82.0%", "84.5%"]
+      row: ["R&D (% of Rev)", "78%", "52%", "36%", "28%"]
+      row: ["S&M (% of Rev)", "46%", "38%", "34%", "30%"]
+      row: ["Operating Margin", "-68%", "-24%", "-6%", "+14%"]
+      row: ["CAC Payback (Mo)", "14.2", "10.8", "9.2", "8.4"]
+      row: ["LTV / CAC Ratio", "5.4×", "7.8×", "9.1×", "10.4×"]
+    }
+    col gap=12 grow=0.85 {
+      card title="Unit Economics Strength" tone=accent {
+        bullets {
+          - "**$1.55M Avg Enterprise ACV:** Priced per managed GPU-socket ($1,200/GPU/yr) + photonic gateway license."
+          - "**10.8-Month Payback:** Best-in-class enterprise infra payback fueled by OEM co-selling."
+          - "**24 Months Post-Round Runway:** Series B fully funds path past FY2028 cash-flow breakeven."
+        }
+      }
+      callout title="Capital Efficiency" tone=positive "Generated **$48.2M ARR on $34M cumulative capital raised** — 1.42× ARR-to-capital ratio."
+    }
+  }
+}
+
+slide "Competitive Landscape & Structural Moat" {
+  kicker: "07 · COMPETITION"
+  subtitle: "Only Helios unites photonic KV-cache disaggregation, multi-vendor GPU portability, and deterministic P99 SLA enforcement."
+
+  matrix title="Capability Matrix — Production AI Inference Fabrics" highlight_col=1 {
+    headers: ["Capability Dimension", "Helios Fabric", "vLLM / SGLang Raw", "Proprietary IB Stack", "Hyperscaler API"]
+    row: ["Global Disaggregated KV-Cache Pool", "✓ Sub-ms Optical", "◐ Single-Node", "◐ Manual Setup", "✕ Opaque"]
+    row: ["Deterministic P99 TTFT QoS Isolation", "✓ Hardware Paced", "✕ Best-Effort", "◐ Static VLAN", "✕ Shared Queue"]
+    row: ["Multi-Vendor GPU (NVIDIA + AMD + ASIC)", "✓ Unified Plane", "✓ Open Runtime", "✕ Vendor Locked", "✕ Closed Cloud"]
+    row: ["Zero-Copy Kernel-Bypass Rust Data Plane", "✓ < 2MB Agent", "✕ Python Overhead", "◐ C++ SDK", "✕ N/A"]
+    row: ["On-Prem & Sovereign Data Compliance", "✓ Air-Gapped", "✓ Self-Hosted", "✓ On-Prem", "✕ Cloud Only"]
+    row: ["Cost per Million Reasoning Tokens (128K)", "✓ $0.24", "◐ $0.78", "◐ $0.62", "✕ $1.15"]
+  }
+
+  callout title="Defensible Flywheel" tone=accent "Co-designing the Rust scheduling kernel with our optical RDMA NIC firmware creates an **18–24 month engineering lead** that pure software wrappers cannot replicate."
+}
+
+slide "Enterprise Case Studies: Proven Production ROI" {
+  kicker: "08 · CUSTOMER PROOF"
+  subtitle: "Mission-critical deployments across frontier AI labs, global financial institutions, and autonomous robotics fleets."
+
+  grid cols=3 gap=14 {
+    card title="Frontier Coding Lab" subtitle="1,024× H200 Production Fleet" tag="$6.4M ACV" tone=default {
+      bullets {
+        - "**Challenge:** 128K repo-context agent loops caused 4.1s P99 stalls at peak US/APAC hours."
+        - "**Helios Impact:** Cut P99 TTFT to **98 ms** and boosted token throughput **3.6×**."
+        - "**Financial ROI:** Deferred **$28M** in planned GPU CapEx within 6 months."
+      }
+    }
+    card title="Tier-1 Investment Bank" subtitle="Sovereign Air-Gapped Research Cloud" tag="$3.8M ACV" tone=default {
+      bullets {
+        - "**Challenge:** Strict data residency barred external APIs; internal clusters ran at 29% utilization."
+        - "**Helios Impact:** Consolidated 14 siloed model endpoints onto one QoS-isolated fabric."
+        - "**Financial ROI:** Achieved **74% GPU utilization** and **62% lower cost/query**."
+      }
+    }
+    card title="Autonomous Robotics Fleet" subtitle="Multi-Region Vision-Language Inference" tag="$2.9M ACV" tone=default {
+      bullets {
+        - "**Challenge:** Real-time VLA control required deterministic < 45 ms edge-cloud inference."
+        - "**Helios Impact:** Zero packet-drop optical scheduling achieved **99.992% SLA** across 8 regions."
+        - "**Financial ROI:** Enabled 24/7 fleet scaling across 18,000 commercial units."
+      }
+    }
+  }
+}
+
+slide "Go-To-Market Engine & Strategic Ecosystem" {
+  kicker: "09 · GO-TO-MARKET"
+  subtitle: "Triple-motion distribution pairing direct enterprise field engineering with global OEM server & neocloud partnerships."
+
+  row gap=16 {
+    chart pie title="FY2027 Qualified Pipeline ($190M)" subtitle="Distribution by Acquisition Channel" unit="%" grow=0.95 {
+      labels: ["Direct Hyperscale", "Server OEM Bundles", "Neocloud Partners", "Sovereign SI"]
+      series "Pipeline": [42, 28, 20, 10]
+    }
+    col gap=12 grow=1.15 {
+      card title="Channel & Ecosystem Accelerators" tone=default {
+        bullets {
+          - "**Direct Strategic Accounts:** 14 forward-deployed infra engineers targeting top-200 global GPU buyers across North America, EMEA, and APAC."
+          - "**OEM Pre-Integration (3 Tier-1 Partners):** Helios Fabric ships pre-validated on rack-scale B200/MI350X reference appliances."
+          - "**Neocloud Revenue Share:** 6 sovereign & GPU-cloud operators offer Helios as their default high-margin inference tier."
+        }
+      }
+      grid cols=3 gap=10 {
+        kpi "$190M" label="Qualified Pipeline" delta="3.9× Coverage" tone=accent
+        kpi "68 Days" label="Median Sales Cycle" delta="-24 Days YoY" tone=positive
+        kpi "3.2×" label="OEM Attach Rate" delta="Q4 Ramp" tone=positive
+      }
+    }
+  }
+}
+
+slide "Product Roadmap & $85M Series B Allocation" {
+  kicker: "10 · ROADMAP & USE OF FUNDS"
+  subtitle: "Scaling photonic fabric silicon to 1.6T optical lanes while expanding global enterprise delivery."
+
+  timeline title="24-Month Execution Milestones" {
+    item "Q1 2026" title="Fabric OS v2.0 GA" desc="Disaggregated KV-cache over 800G optical RDMA; 20 enterprise fleets live." status=done
+    item "Q3 2026" title="Multi-Vendor Matrix" desc="Unified NVIDIA B200 + AMD MI350X scheduling; crossed $35M ARR." status=done
+    item "Q1 2027" title="1.6T Photonic Gateway" desc="Co-packaged optics (CPO) NIC beta + multi-region geo-distributed KV pools." status=active
+    item "Q4 2027" title="Autonomous Fleet OS" desc="Self-healing compiler + $115M ARR milestone + EMEA/Japan headquarters." status=next
+  }
+
+  chart hbar title="$85M Series B Capital Allocation (%)" unit="%" height=162 {
+    labels: ["Core Silicon & Systems R&D", "Global Enterprise GTM", "OEM Hardware Qualification", "G&A & Working Capital"]
+    series "Allocation": [48, 32, 13, 7]
+  }
+}
+
+slide closing {
+  kicker: "SERIES B · $85M · LEAD ROUND"
+  title: "Powering Deterministic AI Inference at Global Scale"
+  subtitle: "用确定性系统工程重塑大模型推理经济学 — 欢迎预约技术深度尽调与实机集群演示"
+  meta: "Helios AI Infrastructure Inc.  |  dataroom.heliosfabric.ai  |  founders@heliosfabric.ai"
+}

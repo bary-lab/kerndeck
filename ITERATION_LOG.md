@@ -95,6 +95,24 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
     - **Cold start median**: `1.97 ms` (min `1.80 ms`, strictly < 20 ms)
     - **All 22 unit/integration tests + `clippy -D warnings`**: 100% green.
 
+---
+
+## v1.1.0 — Showcase #1: 12-Page Bilingual AI Infra Pitch Deck + Initial 12-Page Visual Audit
+- **Focus:** Authored `examples/01_ai_infra_pitch_deck.kd` (12 pages: Cover, Problem/KPIs, Stacked+Donut Market, Architecture Flow+Rust Code, Bar+HBar Benchmarks, Traction+Area Chart, Financial Table, Capability Matrix, 3 Case Studies, GTM Pie+KPIs, Roadmap Timeline+HBar, Closing) and visually audited all 12 1920×1080 PNG pages via `read_file`.
+- **Engine QA Fixes Applied Before Visual Audit:**
+  - Cover kicker pill contrast computed against blended pill fill (`>= 5.2:1`).
+  - Cover footer/meta column ratio tuned (`54% / 46%`) eliminating wrap overflow.
+  - Chart subtitle readability floor raised (`10.2pt` on decks) and line-end label contrast raised to `>= 4.6:1`.
+  - Code block height measurement now wraps long lines accurately; line-number gutter raised to WCAG AA (`>= 4.8:1`).
+- **Metrics:** `kerndeck eval`: **0 defects (100/100)**; full 12-page PPTX (`52 KB`) + PDF (`171 KB`) + 12× 1080p PNG build in **460 ms**.
+- **Visual Audit Findings Queued for v1.2.0:**
+  1. Rounded table corners clip square cell fills cleanly (eliminate 2px corner nubs).
+  2. Inset card top accent bar & callout left bar away from rounded corners.
+  3. Distinguish `tone=accent` card tag pill from card surface.
+  4. Line/Area chart horizontal plot inset so `Q1'25` never crowds `0M` Y-axis label.
+  5. Optical vertical centering for Donut center total & balanced row/card fills on Pages 7, 9, 12.
+
+
 
 
 

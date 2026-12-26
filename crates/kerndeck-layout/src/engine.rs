@@ -415,6 +415,7 @@ fn render_cover_slide(
 
     // Eyebrow / kicker pill
     if !slide.kicker.is_empty() {
+        let pill_bg = t.accent.with_alpha(0.24).blend_over(bg_color);
         let kicker_style = TextStyle {
             family: t.body_family,
             weight: FontWeight::Bold,
@@ -422,23 +423,23 @@ fn render_cover_slide(
             size_pt: ctx.scaled(11.0),
             line_height: 1.2,
             letter_spacing: 1.4,
-            color: Color::ensure_wcag_contrast(t.accent.lighten(0.35), bg_color, 4.5),
+            color: Color::ensure_wcag_contrast(t.accent.lighten(0.45), pill_bg, 5.2),
         };
         let kw = measure_single_line(ctx.fonts, &slide.kicker, &kicker_style);
-        let pill_rect = Rect::new(left, y, (kw + 22.0).min(content_w), 24.0);
+        let pill_rect = Rect::new(left, y, (kw + 24.0).min(content_w), 24.0);
         ctx.commands.push(DrawCmd::Rect {
             rect: pill_rect,
             radius: 12.0,
-            fill: Some(Fill::Solid(t.accent.with_alpha(0.24))),
+            fill: Some(Fill::Solid(pill_bg)),
             stroke: Some(Stroke::solid(t.accent.with_alpha(0.55), 1.0)),
             shadow: None,
         });
         ctx.emit_text(
             &slide.kicker,
             kicker_style,
-            Rect::new(pill_rect.x + 11.0, pill_rect.y + 4.5, pill_rect.w - 22.0, 16.0),
+            Rect::new(pill_rect.x + 12.0, pill_rect.y + 4.5, pill_rect.w - 24.0, 16.0),
             TextAlign::Left,
-            t.accent.with_alpha(0.24).blend_over(bg_color),
+            pill_bg,
             false,
             SemanticKind::Badge,
             "cover_kicker",
@@ -561,7 +562,7 @@ fn render_cover_slide(
         ctx.emit_text(
             meta_left,
             ms,
-            Rect::new(left, meta_y, content_w * 0.65, 20.0),
+            Rect::new(left, meta_y, content_w * 0.54, 24.0),
             TextAlign::Left,
             bg_color,
             false,
@@ -577,15 +578,15 @@ fn render_cover_slide(
             family: t.body_family,
             weight: FontWeight::Medium,
             italic: false,
-            size_pt: ctx.scaled(10.0),
+            size_pt: ctx.scaled(9.8),
             line_height: 1.3,
-            letter_spacing: 0.8,
+            letter_spacing: 0.7,
             color: t.cover_muted,
         };
         ctx.emit_text(
             &doc.footer,
             fs,
-            Rect::new(left + content_w * 0.65, meta_y, content_w * 0.35, 20.0),
+            Rect::new(left + content_w * 0.54, meta_y, content_w * 0.46, 24.0),
             TextAlign::Right,
             bg_color,
             false,
