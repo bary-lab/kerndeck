@@ -492,10 +492,11 @@ fn render_hbar_chart(
                 true,
             );
         }
-        // Subtle track background
+        // Subtle architectural track background (crisp 4.5pt corners rather than bloated pill circles)
+        let bar_r = (bar_h * 0.22).clamp(2.0, 4.5);
         ctx.commands.push(DrawCmd::Rect {
             rect: Rect::new(bar_x, by, bar_max_w, bar_h),
-            radius: bar_h * 0.35,
+            radius: bar_r,
             fill: Some(Fill::Solid(t.surface_soft)),
             stroke: None,
             shadow: None,
@@ -507,7 +508,7 @@ fn render_hbar_chart(
         };
         ctx.commands.push(DrawCmd::Rect {
             rect: Rect::new(bar_x, by, bw, bar_h),
-            radius: bar_h * 0.35,
+            radius: bar_r,
             fill: Some(Fill::Solid(bar_color)),
             stroke: None,
             shadow: None,
@@ -740,6 +741,7 @@ fn render_pie_chart(
     let cy = area.y + area.h * 0.5;
 
     let mut angle = -PI * 0.5;
+    let mut slice_labels: Vec<(f32, f32, String, Color)> = Vec::new();
     for (i, &v) in series.values.iter().enumerate() {
         let frac = (v.max(0.0) / total) as f32;
         if frac <= 1e-4 {
@@ -757,7 +759,49 @@ fn render_pie_chart(
             fill: Fill::Solid(col),
             stroke: Some(Stroke::solid(bg, 1.5)),
         });
+        if frac >= 0.12 && r_outer >= 44.0 {
+            let mid = angle + sweep * 0.5;
+            let r_lbl = if donut {
+                (r_inner + r_outer) * 0.5
+            } else {
+                r_outer * 0.64
+            };
+            let lx = cx + r_lbl * mid.cos();
+            let ly = cy + r_lbl * mid.sin();
+            slice_labels.push((lx, ly, format!("{:.0}%", frac * 100.0), col));
+        }
         angle += sweep;
+    }
+
+    // Inline WCAG-verified percentage labels on prominent slices (>= 12%)
+    let slice_st = TextStyle {
+        family: t.body_family,
+        weight: FontWeight::Bold,
+        italic: false,
+        size_pt: ctx.scaled(8.8),
+        line_height: 1.15,
+        letter_spacing: 0.0,
+        color: Color::WHITE,
+    };
+    for (lx, ly, txt, slice_col) in slice_labels {
+        let ink = if Color::contrast_ratio(Color::WHITE, slice_col) >= 4.5 {
+            Color::WHITE
+        } else {
+            Color::ensure_wcag_contrast(Color::rgb(12, 16, 28), slice_col, 4.5)
+        };
+        ctx.emit_text(
+            &txt,
+            TextStyle { color: ink, ..slice_st },
+            Rect::new(lx - 18.0, ly - 6.0, 36.0, 12.0),
+            TextAlign::Center,
+            slice_col,
+            false,
+            SemanticKind::Chart,
+            "pie_slice_pct",
+            group,
+            false,
+            true,
+        );
     }
 
     // Donut center total callout

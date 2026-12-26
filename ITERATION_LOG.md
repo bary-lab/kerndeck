@@ -328,6 +328,16 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - **`financial` (Institutional Financial):** Financial Times / sell-side research aesthetic — warm salmon-parchment (`#FFF6EE`), Georgia/Songti serif authority, deep burgundy (`#881337`) & Oxford navy.
 - **Verification:** `all_seven_themes_pass_wcag_aa_contrast` + custom brand override WCAG assertion green; MCP `list_themes` returns all 7 themes; workspace tests & `clippy -D warnings` green.
 
+---
+
+## v3.7.0 — Visual Craft Deep Polish (Architectural HBar Corners, Pie/Donut Inline Slice %, Editor-Grade Code Cards & Multi-Language Highlighter)
+- **Focus:** Resolved every remaining visual micro-polish spotted in Pitch Deck Pages 4, 5, and 10.
+- **Key Refinements:**
+  - **HBar Architectural Corners (`kerndeck-layout/src/charts.rs`):** Replaced bloated pill-circle ends (`bar_h * 0.35`) with crisp Economist-grade `<= 4.5pt` architectural corners so short high-speed benchmark bars stay geometrically sharp.
+  - **Pie/Donut Direct Slice Percentages:** Prominent slices (`>= 12%`) now display WCAG-verified inline percentage labels directly inside the wedges alongside the right-hand tabular legend.
+  - **Code Card Optical Balance & Multi-Language Highlighter (`kerndeck-layout/src/widgets.rs`):** Gently vertically centers code inside stretched editor frames, adds a sleek subtle status footer (`N lines · LANG · UTF-8`), and expands syntax highlighting across Rust, Python, TypeScript, Go, and SQL (`--` comments, single-quoted strings, SQL/Go/TS keywords).
+- **Verification:** Re-rendered and visually inspected Pitch Deck Pages 4, 5, and 10 via `read_file`; 0 defects (100/100); workspace tests + `clippy -D warnings` green.
+
 
 
 

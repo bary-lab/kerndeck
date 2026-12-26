@@ -1494,7 +1494,12 @@ pub fn render_code(ctx: &mut LayoutCtx<'_>, c: &CodeNode, rect: Rect, overlap_gr
     let gutter_w = 24.0;
     let code_x = rect.x + 12.0 + gutter_w;
     let code_w = (rect.w - 24.0 - gutter_w).max(60.0);
-    let mut y = rect.y + hdr_h + 9.0;
+    let line_count = c.code.lines().count();
+    let est_body_h = line_count as f32 * line_h;
+    let avail_body_h = (rect.h - hdr_h - 18.0).max(est_body_h);
+    // Gentle optical vertical centering inside stretched code cards (avoids hollow bottom void)
+    let top_cushion = ((avail_body_h - est_body_h) * 0.28).clamp(0.0, 22.0);
+    let mut y = rect.y + hdr_h + 9.0 + top_cushion;
 
     for (idx, line) in c.code.lines().enumerate() {
         let ln_st = TextStyle {
@@ -1536,6 +1541,41 @@ pub fn render_code(ctx: &mut LayoutCtx<'_>, c: &CodeNode, rect: Rect, overlap_gr
         y += measured.height.max(line_h);
     }
 
+    // Subtle terminal/editor footer bar when card has extra breathing room
+    if rect.bottom() - y >= 22.0 {
+        let status_y = rect.bottom() - 16.0;
+        ctx.commands.push(DrawCmd::Line {
+            x1: rect.x + 12.0,
+            y1: status_y - 4.0,
+            x2: rect.right() - 12.0,
+            y2: status_y - 4.0,
+            stroke: Stroke::solid(t.code_header_bg, 0.8),
+        });
+        let st_meta = TextStyle {
+            family: FontFamily::Mono,
+            weight: FontWeight::Regular,
+            italic: false,
+            size_pt: 7.8,
+            line_height: 1.15,
+            letter_spacing: 0.2,
+            color: Color::ensure_wcag_contrast(Color::rgb(138, 156, 182), t.code_bg, 4.6),
+        };
+        let lang_tag = if c.lang.is_empty() { "TEXT" } else { c.lang.as_str() };
+        ctx.emit_text(
+            &format!("{} lines · {} · UTF-8", line_count, lang_tag.to_ascii_uppercase()),
+            st_meta,
+            Rect::new(rect.x + 14.0, status_y, rect.w - 28.0, 11.0),
+            TextAlign::Right,
+            t.code_bg,
+            false,
+            SemanticKind::Chrome,
+            "code_footer",
+            group,
+            false,
+            true,
+        );
+    }
+
     let used_h = (y - rect.y) + 9.0;
     ctx.push_box(
         SemanticKind::CodeBlock,
@@ -1555,7 +1595,7 @@ fn highlight_code_line(
 ) -> Vec<kerndeck_font::RichSegment> {
     let mut out = Vec::new();
     let trimmed = line.trim_start();
-    if trimmed.starts_with("//") || trimmed.starts_with('#') {
+    if trimmed.starts_with("//") || trimmed.starts_with('#') || trimmed.starts_with("--") {
         out.push(kerndeck_font::RichSegment {
             text: line.to_string(),
             style: TextStyle {
@@ -1580,8 +1620,10 @@ fn highlight_code_line(
     };
 
     while i < chars.len() {
-        // Inline comment `//`
-        if chars[i] == '/' && i + 1 < chars.len() && chars[i + 1] == '/' {
+        // Inline comment `//` or `--` (SQL)
+        if (chars[i] == '/' && i + 1 < chars.len() && chars[i + 1] == '/')
+            || (chars[i] == '-' && i + 1 < chars.len() && chars[i + 1] == '-')
+        {
             flush(&mut plain, &mut out);
             let rest: String = chars[i..].iter().collect();
             out.push(kerndeck_font::RichSegment {
@@ -1594,8 +1636,12 @@ fn highlight_code_line(
             });
             return out;
         }
-        // Quoted string
-        if chars[i] == '"' {
+        // Quoted string (`"..."` or `'...'` when not a Rust lifetime like `'a`)
+        if chars[i] == '"'
+            || (chars[i] == '\''
+                && chars[i + 1..].iter().position(|&c| c == '\'').is_some_and(|d| d >= 1))
+        {
+            let delim = chars[i];
             flush(&mut plain, &mut out);
             let start = i;
             i += 1;
@@ -1604,7 +1650,7 @@ fn highlight_code_line(
                     i += 2;
                     continue;
                 }
-                if chars[i] == '"' {
+                if chars[i] == delim {
                     i += 1;
                     break;
                 }
@@ -1634,6 +1680,8 @@ fn highlight_code_line(
                     | "struct"
                     | "enum"
                     | "impl"
+                    | "trait"
+                    | "where"
                     | "return"
                     | "for"
                     | "in"
@@ -1643,11 +1691,36 @@ fn highlight_code_line(
                     | "async"
                     | "await"
                     | "use"
-                    | "const"
+                    | "mod"
                     | "def"
                     | "class"
                     | "import"
                     | "from"
+                    | "const"
+                    | "function"
+                    | "export"
+                    | "type"
+                    | "interface"
+                    | "func"
+                    | "package"
+                    | "defer"
+                    | "SELECT"
+                    | "FROM"
+                    | "WHERE"
+                    | "JOIN"
+                    | "GROUP"
+                    | "ORDER"
+                    | "BY"
+                    | "LIMIT"
+                    | "AS"
+                    | "AND"
+                    | "OR"
+                    | "true"
+                    | "false"
+                    | "None"
+                    | "Some"
+                    | "Ok"
+                    | "Err"
                     | "slide"
                     | "doc"
                     | "grid"
