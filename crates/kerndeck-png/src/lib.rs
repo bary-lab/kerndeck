@@ -5,6 +5,7 @@ pub mod raster;
 
 use kerndeck_core::{PageScene, Scene};
 use kerndeck_font::FontRegistry;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 pub use encoder::encode_rgba_png;
 pub use raster::render_page_to_rgba;
@@ -15,12 +16,48 @@ pub fn render_page_png(page: &PageScene, fonts: &FontRegistry, scale: f32) -> Ve
     encode_rgba_png(w, h, &rgba)
 }
 
-/// Render all pages of a `Scene` to PNG byte buffers.
+/// Render all pages of a `Scene` to PNG byte buffers using zero-dependency multi-core parallelism.
 pub fn render_scene_pngs(scene: &Scene, fonts: &FontRegistry, scale: f32) -> Vec<Vec<u8>> {
-    scene
-        .pages
-        .iter()
-        .map(|p| render_page_png(p, fonts, scale))
+    let n = scene.pages.len();
+    if n <= 1 {
+        return scene
+            .pages
+            .iter()
+            .map(|p| render_page_png(p, fonts, scale))
+            .collect();
+    }
+    let workers = std::thread::available_parallelism()
+        .map(|p| p.get())
+        .unwrap_or(4)
+        .min(n);
+
+    let next_idx = AtomicUsize::new(0);
+    let mut slots: Vec<std::sync::Mutex<Option<Vec<u8>>>> =
+        (0..n).map(|_| std::sync::Mutex::new(None)).collect();
+
+    std::thread::scope(|s| {
+        for _ in 0..workers {
+            let next_ref = &next_idx;
+            let slots_ref = &slots;
+            let pages_ref = &scene.pages;
+            s.spawn(move || {
+                loop {
+                    let i = next_ref.fetch_add(1, Ordering::Relaxed);
+                    if i >= n {
+                        break;
+                    }
+                    let png = render_page_png(&pages_ref[i], fonts, scale);
+                    if let Ok(mut guard) = slots_ref[i].lock() {
+                        *guard = Some(png);
+                    }
+                }
+            });
+        }
+    });
+
+    slots
+        .drain(..)
+        .map(|m| m.into_inner().ok().flatten().unwrap_or_default())
         .collect()
 }
 

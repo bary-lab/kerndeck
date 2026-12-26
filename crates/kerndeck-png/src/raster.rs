@@ -157,7 +157,13 @@ impl Canvas {
         }
     }
 
-    fn draw_rounded_rect_shadow(&mut self, rect: Rect, radius: f32, sh: Shadow) {
+    fn draw_rounded_rect_shadow(
+        &mut self,
+        rect: Rect,
+        radius: f32,
+        sh: Shadow,
+        opaque_occluder: bool,
+    ) {
         let s = self.scale;
         let sigma = (sh.blur * s * 0.45).max(1.0);
         let pad = (sigma * 2.6).ceil();
@@ -178,16 +184,43 @@ impl Canvas {
         let x1 = ((rx0 + rw + pad).ceil() as i32).min(cl1);
         let y1 = ((ry0 + rh + pad).ceil() as i32).min(ct1);
 
+        // Compute guaranteed opaque interior of the caster rect to skip completely occluded shadow pixels!
+        let occ_r = (radius * s).min(rect.w * s * 0.5).min(rect.h * s * 0.5);
+        let occ_x0 = ((rect.x * s + occ_r + 1.0).ceil() as i32).max(x0);
+        let occ_x1 = (((rect.x + rect.w) * s - occ_r - 1.0).floor() as i32).min(x1);
+        let occ_y0 = ((rect.y * s + occ_r + 1.0).ceil() as i32).max(y0);
+        let occ_y1 = (((rect.y + rect.h) * s - occ_r - 1.0).floor() as i32).min(y1);
+        let use_occ = opaque_occluder && occ_x1 > occ_x0 && occ_y1 > occ_y0;
+
         let inv_sigma = 1.0 / (sigma * 0.72);
         for y in y0..y1 {
             let py = (y as f32 + 0.5 - cy).abs() - by;
-            for x in x0..x1 {
-                let px = (x as f32 + 0.5 - cx).abs() - bx;
-                let sdf = px.max(0.0).hypot(py.max(0.0)) + px.max(py).min(0.0) - rr;
-                // Analytical smooth Gaussian shadow falloff
-                let cov = 1.0 / (1.0 + (sdf * inv_sigma).exp());
-                if cov > 0.004 {
-                    self.blend_pixel(x, y, sh.color, cov);
+            let skip_mid = use_occ && y >= occ_y0 && y < occ_y1;
+            if skip_mid {
+                for x in x0..occ_x0 {
+                    let px = (x as f32 + 0.5 - cx).abs() - bx;
+                    let sdf = px.max(0.0).hypot(py.max(0.0)) + px.max(py).min(0.0) - rr;
+                    let cov = 1.0 / (1.0 + (sdf * inv_sigma).exp());
+                    if cov > 0.004 {
+                        self.blend_pixel(x, y, sh.color, cov);
+                    }
+                }
+                for x in occ_x1..x1 {
+                    let px = (x as f32 + 0.5 - cx).abs() - bx;
+                    let sdf = px.max(0.0).hypot(py.max(0.0)) + px.max(py).min(0.0) - rr;
+                    let cov = 1.0 / (1.0 + (sdf * inv_sigma).exp());
+                    if cov > 0.004 {
+                        self.blend_pixel(x, y, sh.color, cov);
+                    }
+                }
+            } else {
+                for x in x0..x1 {
+                    let px = (x as f32 + 0.5 - cx).abs() - bx;
+                    let sdf = px.max(0.0).hypot(py.max(0.0)) + px.max(py).min(0.0) - rr;
+                    let cov = 1.0 / (1.0 + (sdf * inv_sigma).exp());
+                    if cov > 0.004 {
+                        self.blend_pixel(x, y, sh.color, cov);
+                    }
                 }
             }
         }
@@ -201,8 +234,9 @@ impl Canvas {
         stroke: Option<&Stroke>,
         shadow: Option<Shadow>,
     ) {
+        let opaque_fill = matches!(fill, Some(Fill::Solid(c)) if c.a == 255);
         if let Some(sh) = shadow {
-            self.draw_rounded_rect_shadow(rect, radius, sh);
+            self.draw_rounded_rect_shadow(rect, radius, sh, opaque_fill);
         }
         let s = self.scale;
         let rx0 = rect.x * s;
@@ -226,10 +260,73 @@ impl Canvas {
         let x1 = ((rx0 + rw + expand).ceil() as i32).min(cl1);
         let y1 = ((ry0 + rh + expand).ceil() as i32).min(ct1);
 
+        // Fast-path interior horizontal span bounds for opaque solid fills (zero SDF/hypot math!)
+        let margin_in = sw + 1.5;
+        let fast_col = if self.rounded_clip.is_none() {
+            match fill {
+                Some(Fill::Solid(c)) if c.a == 255 => Some(*c),
+                _ => None,
+            }
+        } else {
+            None
+        };
+        let in_x0 = ((rx0 + rr.max(margin_in)).ceil() as i32).max(x0);
+        let in_x1 = ((rx0 + rw - rr.max(margin_in)).floor() as i32).min(x1);
+        let in_y0 = ((ry0 + rr.max(margin_in)).ceil() as i32).max(y0);
+        let in_y1 = ((ry0 + rh - rr.max(margin_in)).floor() as i32).min(y1);
+        let can_fast_fill = fast_col.is_some() && in_x1 > in_x0 && in_y1 > in_y0;
+
         let inv_s = 1.0 / s;
         for y in y0..y1 {
             let py = (y as f32 + 0.5 - cy).abs() - by;
             let y_pt = (y as f32 + 0.5) * inv_s;
+            if can_fast_fill && y >= in_y0 && y < in_y1 {
+                let c = fast_col.unwrap();
+                // Left edge strip (AA border + stroke)
+                for x in x0..in_x0 {
+                    let px = (x as f32 + 0.5 - cx).abs() - bx;
+                    let sdf = px.max(0.0).hypot(py.max(0.0)) + px.max(py).min(0.0) - rr;
+                    let cov = (0.5 - sdf).clamp(0.0, 1.0);
+                    if cov > 0.002 {
+                        self.blend_pixel(x, y, c, cov);
+                    }
+                    if let Some(st) = stroke {
+                        let half = sw * 0.5;
+                        let dist = (sdf + half).abs() - half;
+                        let scov = (0.5 - dist).clamp(0.0, 1.0);
+                        if scov > 0.002 {
+                            self.blend_pixel(x, y, st.color, scov);
+                        }
+                    }
+                }
+                // Tight opaque interior memcpy-like span!
+                let row_start = (y as usize * self.w + in_x0 as usize) * 4;
+                let row_end = (y as usize * self.w + in_x1 as usize) * 4;
+                for px in self.pixels[row_start..row_end].as_chunks_mut::<4>().0 {
+                    px[0] = c.r;
+                    px[1] = c.g;
+                    px[2] = c.b;
+                    px[3] = 255;
+                }
+                // Right edge strip
+                for x in in_x1..x1 {
+                    let px = (x as f32 + 0.5 - cx).abs() - bx;
+                    let sdf = px.max(0.0).hypot(py.max(0.0)) + px.max(py).min(0.0) - rr;
+                    let cov = (0.5 - sdf).clamp(0.0, 1.0);
+                    if cov > 0.002 {
+                        self.blend_pixel(x, y, c, cov);
+                    }
+                    if let Some(st) = stroke {
+                        let half = sw * 0.5;
+                        let dist = (sdf + half).abs() - half;
+                        let scov = (0.5 - dist).clamp(0.0, 1.0);
+                        if scov > 0.002 {
+                            self.blend_pixel(x, y, st.color, scov);
+                        }
+                    }
+                }
+                continue;
+            }
             for x in x0..x1 {
                 let px = (x as f32 + 0.5 - cx).abs() - bx;
                 let sdf = px.max(0.0).hypot(py.max(0.0)) + px.max(py).min(0.0) - rr;
@@ -264,7 +361,7 @@ impl Canvas {
     ) {
         if let Some(sh) = shadow {
             let rect = Rect::new(cx_pt - r_pt, cy_pt - r_pt, r_pt * 2.0, r_pt * 2.0);
-            self.draw_rounded_rect_shadow(rect, r_pt, sh);
+            self.draw_rounded_rect_shadow(rect, r_pt, sh, false);
         }
         let s = self.scale;
         let cx = cx_pt * s;

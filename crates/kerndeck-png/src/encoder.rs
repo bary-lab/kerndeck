@@ -12,22 +12,45 @@ fn write_chunk(out: &mut Vec<u8>, tag: &[u8; 4], data: &[u8]) {
 }
 
 /// Encode an `RGBA8` pixel buffer `(width * height * 4)` into a compliant PNG byte stream.
+/// Automatically emits compact RGB8 (color type 2) when all pixels are opaque (25% smaller scanlines & faster zlib).
 pub fn encode_rgba_png(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
-    let row_bytes = (width as usize) * 4;
-    debug_assert_eq!(rgba.len(), row_bytes * (height as usize));
+    let w = width as usize;
+    let h = height as usize;
+    let rgba_row = w * 4;
+    debug_assert_eq!(rgba.len(), rgba_row * h);
 
-    // Apply PNG Sub filter (type 1) per scanline for much higher compression on flat UI & slide canvases.
-    let mut filtered = Vec::with_capacity((row_bytes + 1) * (height as usize));
-    for y in 0..(height as usize) {
-        let row = &rgba[y * row_bytes..(y + 1) * row_bytes];
-        filtered.push(1); // Sub filter
-        for x in 0..row_bytes {
-            let left = if x >= 4 { row[x - 4] } else { 0 };
-            filtered.push(row[x].wrapping_sub(left));
+    let all_opaque = rgba.as_chunks::<4>().0.iter().all(|px| px[3] == 255);
+
+    let (color_type, filtered) = if all_opaque {
+        let rgb_row = w * 3;
+        let mut buf = Vec::with_capacity((rgb_row + 1) * h);
+        for y in 0..h {
+            let row = &rgba[y * rgba_row..(y + 1) * rgba_row];
+            buf.push(1); // PNG Sub filter (type 1)
+            let mut prev = [0u8; 3];
+            for px in row.as_chunks::<4>().0 {
+                buf.push(px[0].wrapping_sub(prev[0]));
+                buf.push(px[1].wrapping_sub(prev[1]));
+                buf.push(px[2].wrapping_sub(prev[2]));
+                prev = [px[0], px[1], px[2]];
+            }
         }
-    }
+        (2u8, buf) // Truecolour RGB8
+    } else {
+        let mut buf = Vec::with_capacity((rgba_row + 1) * h);
+        for y in 0..h {
+            let row = &rgba[y * rgba_row..(y + 1) * rgba_row];
+            buf.push(1); // PNG Sub filter
+            for x in 0..rgba_row {
+                let left = if x >= 4 { row[x - 4] } else { 0 };
+                buf.push(row[x].wrapping_sub(left));
+            }
+        }
+        (6u8, buf) // Truecolour RGBA8
+    };
 
-    let idat = zlib_compress(&filtered, 6);
+    // Level 4 balances ultra-fast deflate with near-optimal PNG size on slide/chart imagery.
+    let idat = zlib_compress(&filtered, 4);
 
     let mut out = Vec::with_capacity(idat.len() + 64);
     out.extend_from_slice(b"\x89PNG\r\n\x1a\n");
@@ -36,7 +59,7 @@ pub fn encode_rgba_png(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
     ihdr[0..4].copy_from_slice(&width.to_be_bytes());
     ihdr[4..8].copy_from_slice(&height.to_be_bytes());
     ihdr[8] = 8; // bit depth
-    ihdr[9] = 6; // color type: Truecolour with alpha (RGBA)
+    ihdr[9] = color_type;
     ihdr[10] = 0; // compression method
     ihdr[11] = 0; // filter method
     ihdr[12] = 0; // interlace: none
