@@ -1,0 +1,13 @@
+[package]
+name = "kerndeck-pdf"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+kerndeck-core = { path = "../kerndeck-core" }
+kerndeck-font = { path = "../kerndeck-font" }
+
+[dev-dependencies]
+kerndeck-dsl = { path = "../kerndeck-dsl" }
+kerndeck-layout = { path = "../kerndeck-layout" }

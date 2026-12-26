@@ -10,21 +10,21 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
 name = "kerndeck-core"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "miniz_oxide",
 ]
 
 [[package]]
 name = "kerndeck-dsl"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "kerndeck-core",
 ]
 
 [[package]]
 name = "kerndeck-font"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "kerndeck-core",
  "ttf-parser",
@@ -32,7 +32,7 @@ dependencies = [
 
 [[package]]
 name = "kerndeck-layout"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "kerndeck-core",
  "kerndeck-dsl",
@@ -40,8 +40,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "kerndeck-pdf"
+version = "0.6.0"
+dependencies = [
+ "kerndeck-core",
+ "kerndeck-dsl",
+ "kerndeck-font",
+ "kerndeck-layout",
+]
+
+[[package]]
 name = "kerndeck-png"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "kerndeck-core",
  "kerndeck-dsl",

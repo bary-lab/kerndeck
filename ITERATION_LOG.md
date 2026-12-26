@@ -47,6 +47,16 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - Glyph bitmap cache keyed by `(FontSlot, GlyphId, size_quarter_px)`.
   - Pure-Rust RGBA8 PNG encoder with Sub scanline filtering and `miniz_oxide` Zlib `IDAT`.
 
+---
+
+## v0.6.0 — `kerndeck-pdf`: Print-Grade Vector PDF 1.7 Engine with TrueType CIDFontType2 Subsetting
+- **Focus:** Built ISO 32000-1 PDF 1.7 compiler outputting searchable vector text (Latin + CJK), vector gradients, alpha opacity, and PDF outlines.
+- **Key Deliverables:**
+  - Embedded densely-subsetted TrueType `CIDFontType2` + `Identity-H` + chunked `ToUnicode` CMaps + exact `/W` glyph widths.
+  - Real PDF `/ShadingType 2` (linear) and `/ShadingType 3` (radial) gradients with stitched multi-stop functions, `ExtGState` alpha transparency, Bezier rounded rects & pie/donut arc wedges, vector shadows, PDF bookmarks (`/Outlines`), and FlateDecode streams.
+  - Cross-verified with Poppler `pdfinfo` (0 errors, exact page count) and `pdftotext` (both Latin and Chinese text extracted cleanly).
+
+
 
 
 

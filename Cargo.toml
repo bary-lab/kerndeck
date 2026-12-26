@@ -6,10 +6,11 @@ members = [
     "crates/kerndeck-dsl",
     "crates/kerndeck-layout",
     "crates/kerndeck-png",
+    "crates/kerndeck-pdf",
 ]
 
 [workspace.package]
-version = "0.5.0"
+version = "0.6.0"
 edition = "2024"
 license = "MIT"
 
