@@ -4,11 +4,18 @@ use crate::charts;
 use crate::theme::Theme;
 use crate::widgets;
 use kerndeck_core::{
-    Color, DocKind, DrawCmd, Edges, Fill, FontWeight, Gradient, PageScene, Point, Rect, Scene,
-    SemanticBox, SemanticKind, Stroke, TextAlign, TextBoxCmd, TextStyle,
+    Color, DocKind, DrawCmd, Edges, Fill, FontWeight, Gradient, LinkAction, PageAnnotation,
+    PageScene, Point, Rect, Scene, SemanticBox, SemanticKind, Stroke, TextAlign, TextBoxCmd,
+    TextStyle,
 };
 use kerndeck_dsl::*;
 use kerndeck_font::{FontRegistry, layout_balanced_text, layout_text, measure_single_line};
+
+pub struct TocEntry {
+    pub page_index: usize,
+    pub kicker: String,
+    pub title: String,
+}
 
 pub struct LayoutCtx<'a> {
     pub fonts: &'a FontRegistry,
@@ -17,8 +24,10 @@ pub struct LayoutCtx<'a> {
     pub font_scale: f32,
     pub page_index: usize,
     pub base_dir: Option<&'a str>,
+    pub toc_entries: &'a [TocEntry],
     pub commands: Vec<DrawCmd>,
     pub boxes: Vec<SemanticBox>,
+    pub annotations: Vec<PageAnnotation>,
     next_id: u32,
     next_group: u32,
 }
@@ -31,6 +40,7 @@ impl<'a> LayoutCtx<'a> {
         font_scale: f32,
         page_index: usize,
         base_dir: Option<&'a str>,
+        toc_entries: &'a [TocEntry],
     ) -> Self {
         Self {
             fonts,
@@ -39,8 +49,10 @@ impl<'a> LayoutCtx<'a> {
             font_scale,
             page_index,
             base_dir,
+            toc_entries,
             commands: Vec::new(),
             boxes: Vec::new(),
+            annotations: Vec::new(),
             next_id: 1,
             next_group: 1,
         }
@@ -127,8 +139,13 @@ impl<'a> LayoutCtx<'a> {
             paragraphs,
             style,
             bg_color,
+            link_uri: None,
         }));
         measured.height
+    }
+
+    pub fn push_link(&mut self, rect: Rect, action: LinkAction) {
+        self.annotations.push(PageAnnotation { rect, action });
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -180,6 +197,21 @@ pub fn layout_document(doc: &Document, fonts: &FontRegistry) -> Scene {
         all_slides.extend(paginated);
     }
 
+    // Collect document TOC entries across all non-cover slides/pages so `toc` renders real page numbers + internal jumps!
+    let toc_entries: Vec<TocEntry> = all_slides
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| {
+            !matches!(s.variant, SlideVariant::Cover | SlideVariant::Closing)
+                && !s.title.is_empty()
+        })
+        .map(|(i, s)| TocEntry {
+            page_index: i,
+            kicker: s.kicker.clone(),
+            title: s.title.clone(),
+        })
+        .collect();
+
     let total_pages = all_slides.len().max(1);
     let mut pages = Vec::with_capacity(all_slides.len());
 
@@ -195,6 +227,7 @@ pub fn layout_document(doc: &Document, fonts: &FontRegistry) -> Scene {
             page_size,
             margin,
             combined_scale,
+            &toc_entries,
         );
         pages.push(page);
     }
@@ -203,6 +236,8 @@ pub fn layout_document(doc: &Document, fonts: &FontRegistry) -> Scene {
         title: doc.title.clone(),
         subtitle: doc.subtitle.clone(),
         author: doc.author.clone(),
+        subject: doc.subject.clone(),
+        keywords: doc.keywords.clone(),
         kind: doc.kind,
         theme_name: theme.name.to_string(),
         pages,
@@ -235,6 +270,7 @@ fn paginate_flow_blocks(
         doc.font_scale,
         0,
         doc.base_dir.as_deref(),
+        &[],
     );
 
     for block in &doc.flow_blocks {
@@ -284,6 +320,7 @@ fn layout_single_page(
     size: kerndeck_core::Size,
     margin: Edges,
     font_scale: f32,
+    toc_entries: &[TocEntry],
 ) -> PageScene {
     let mut ctx = LayoutCtx::new(
         fonts,
@@ -292,6 +329,7 @@ fn layout_single_page(
         font_scale,
         page_idx,
         doc.base_dir.as_deref(),
+        toc_entries,
     );
     let root_group = ctx.alloc_group();
 
@@ -348,6 +386,7 @@ fn layout_single_page(
         bg_base_color,
         commands: ctx.commands,
         boxes: ctx.boxes,
+        annotations: ctx.annotations,
         notes: slide.notes.clone(),
     }
 }
@@ -1372,6 +1411,8 @@ pub fn measure_node_height(ctx: &LayoutCtx<'_>, node: &Node, avail_w: f32) -> f3
         Node::Image(img) => widgets::measure_image_height(ctx, img, avail_w),
         Node::Quote(q) => widgets::measure_quote_height(ctx, q, avail_w),
         Node::Progress(p) => widgets::measure_progress_height(ctx, p, avail_w),
+        Node::Toc(toc) => widgets::measure_toc_height(ctx, toc, avail_w),
+        Node::Footnote(fn_node) => widgets::measure_footnote_height(ctx, fn_node, avail_w),
         Node::Callout(c) => widgets::measure_callout_height(ctx, c, avail_w),
         Node::Badge(_) => 22.0,
         Node::Divider => 9.0,
@@ -1415,6 +1456,7 @@ pub fn layout_vertical_stack(
             Node::Image(img) => img.grow,
             Node::Quote(q) => q.grow,
             Node::Progress(p) => p.grow,
+            Node::Toc(t) => t.grow,
             Node::Kpi(k) => k.grow,
             _ => 0.0,
         })
@@ -1516,13 +1558,16 @@ pub fn render_node(
         }
         Node::Card(card) => render_card(ctx, card, rect, overlap_group),
         Node::Text(tn) => {
-            let st = resolve_text_style(ctx, tn, parent_bg);
+            let mut st = resolve_text_style(ctx, tn, parent_bg);
+            if tn.link.is_some() && tn.color.is_none() {
+                st.color = Color::ensure_wcag_contrast(ctx.theme.accent, parent_bg, 4.5);
+            }
             let sem = if tn.heading_level > 0 {
                 SemanticKind::Heading
             } else {
                 SemanticKind::Body
             };
-            ctx.emit_text(
+            let h = ctx.emit_text(
                 &tn.text,
                 st,
                 rect,
@@ -1535,6 +1580,13 @@ pub fn render_node(
                 true,
                 true,
             );
+            if let Some(uri) = &tn.link {
+                if let Some(DrawCmd::TextBox(tb)) = ctx.commands.last_mut() {
+                    tb.link_uri = Some(uri.clone());
+                }
+                let link_rect = Rect::new(rect.x, rect.y, rect.w, h.min(rect.h));
+                ctx.push_link(link_rect, LinkAction::Uri(uri.clone()));
+            }
         }
         Node::Bullets(b) => widgets::render_bullets(ctx, b, rect, parent_bg, overlap_group),
         Node::Kpi(k) => widgets::render_kpi(ctx, k, rect, overlap_group),
@@ -1546,6 +1598,8 @@ pub fn render_node(
         Node::Image(img) => widgets::render_image(ctx, img, rect, parent_bg, overlap_group),
         Node::Quote(q) => widgets::render_quote(ctx, q, rect, overlap_group),
         Node::Progress(p) => widgets::render_progress(ctx, p, rect, overlap_group),
+        Node::Toc(toc) => widgets::render_toc(ctx, toc, rect, overlap_group),
+        Node::Footnote(fn_node) => widgets::render_footnote(ctx, fn_node, rect, parent_bg, overlap_group),
         Node::Callout(c) => widgets::render_callout(ctx, c, rect, overlap_group),
         Node::Badge(b) => widgets::render_badge(ctx, b, rect, overlap_group),
         Node::Divider => {

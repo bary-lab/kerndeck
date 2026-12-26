@@ -10,7 +10,7 @@ pub use color::Color;
 pub use geom::{Edges, PageSize, Point, Rect, Size};
 pub use image::{DecodedImage, ImageFit, ImageFormat, ImageInfo, compute_image_fit, decode_png_rgba, inspect_image_bytes};
 pub use scene::{
-    DocKind, DrawCmd, Fill, FontFamily, FontWeight, Gradient, ImageCmd, PageScene, PathOp,
-    PositionedLine, PositionedSpan, Scene, SemanticBox, SemanticKind, Shadow, Stroke,
-    TableCellRender, TableCmd, TextAlign, TextBoxCmd, TextStyle,
+    DocKind, DrawCmd, Fill, FontFamily, FontWeight, Gradient, ImageCmd, LinkAction,
+    PageAnnotation, PageScene, PathOp, PositionedLine, PositionedSpan, Scene, SemanticBox,
+    SemanticKind, Shadow, Stroke, TableCellRender, TableCmd, TextAlign, TextBoxCmd, TextStyle,
 };

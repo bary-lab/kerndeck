@@ -10,6 +10,8 @@ pub struct Document {
     pub title: String,
     pub subtitle: String,
     pub author: String,
+    pub subject: String,
+    pub keywords: String,
     pub footer: String,
     pub accent_override: Option<String>,
     pub font_scale: f32,
@@ -30,6 +32,8 @@ impl Default for Document {
             title: String::new(),
             subtitle: String::new(),
             author: String::new(),
+            subject: String::new(),
+            keywords: String::new(),
             footer: String::new(),
             accent_override: None,
             font_scale: 1.0,
@@ -338,6 +342,7 @@ pub struct TextNode {
     pub italic: bool,
     pub muted: bool,
     pub align: TextAlign,
+    pub link: Option<String>,
     pub grow: f32,
 }
 
@@ -407,6 +412,17 @@ pub struct ImageNode {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct TocNode {
+    pub title: String,
+    pub grow: f32,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct FootnoteNode {
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct BadgeNode {
     pub text: String,
     pub tone: Tone,
@@ -445,6 +461,8 @@ pub enum Node {
     Image(ImageNode),
     Quote(QuoteNode),
     Progress(ProgressNode),
+    Toc(TocNode),
+    Footnote(FootnoteNode),
     Callout(CalloutNode),
     Badge(BadgeNode),
     Divider,
@@ -469,6 +487,8 @@ impl Node {
             Node::Image(img) => img.grow,
             Node::Quote(q) => q.grow,
             Node::Progress(p) => p.grow,
+            Node::Toc(t) => t.grow,
+            Node::Footnote(_) => 0.0,
             Node::Callout(c) => c.grow,
             Node::Badge(_) | Node::Divider | Node::Spacer(_) => 0.0,
         }

@@ -2,8 +2,8 @@
 
 use kerndeck_core::compress::{crc32, zlib_compress};
 use kerndeck_core::{
-    Color, DrawCmd, Fill, Gradient, ImageCmd, ImageFormat, PageScene, PathOp, Point, Rect, Scene,
-    Shadow, Stroke, TableCmd, TextBoxCmd, compute_image_fit, decode_png_rgba,
+    Color, DrawCmd, Fill, Gradient, ImageCmd, ImageFormat, LinkAction, PageScene, PathOp, Point,
+    Rect, Scene, Shadow, Stroke, TableCmd, TextBoxCmd, compute_image_fit, decode_png_rgba,
 };
 use kerndeck_font::{FontRegistry, FontSlot, GlyphId, SubsetResult, subset_truetype};
 use std::collections::{BTreeMap, BTreeSet};
@@ -1128,9 +1128,10 @@ pub fn render_scene_pdf(scene: &Scene, fonts: &FontRegistry) -> Result<Vec<u8>, 
     }
     font_res.push_str(">>");
 
-    let mut page_ids = Vec::with_capacity(scene.pages.len());
+    // Pre-allocate all page object IDs so internal `/Link /Dest [page_id 0 R /Fit]` annotations resolve cleanly!
+    let page_ids: Vec<u32> = (0..scene.pages.len()).map(|_| pdf.alloc()).collect();
     let mut image_registry: BTreeMap<(u64, u32), (String, u32)> = BTreeMap::new();
-    for page in &scene.pages {
+    for (page_idx, page) in scene.pages.iter().enumerate() {
         let (content_bytes, ext_gstates, shadings, xobjects) = {
             let mut em = PageEmitter::new(
                 page.size.h,
@@ -1175,11 +1176,42 @@ pub fn render_scene_pdf(scene: &Scene, fonts: &FontRegistry) -> Result<Vec<u8>, 
             xo_res.push_str(">>");
         }
 
+        // Native PDF Link Annotations (both external URIs and clickable internal TOC jumps!)
+        let mut annot_ids = Vec::new();
+        for ann in &page.annotations {
+            let x0 = ann.rect.x;
+            let x1 = ann.rect.right();
+            let y0 = page.size.h - ann.rect.bottom();
+            let y1 = page.size.h - ann.rect.y;
+            let dict = match &ann.action {
+                LinkAction::Uri(uri) => format!(
+                    "<< /Type /Annot /Subtype /Link /Rect [{x0:.2} {y0:.2} {x1:.2} {y1:.2}] /Border [0 0 0] /A << /S /URI /URI ({}) >> >>",
+                    escape_pdf_literal(uri)
+                ),
+                LinkAction::GoToPage(target_idx) => {
+                    if let Some(&target_pid) = page_ids.get(*target_idx) {
+                        format!(
+                            "<< /Type /Annot /Subtype /Link /Rect [{x0:.2} {y0:.2} {x1:.2} {y1:.2}] /Border [0 0 0] /Dest [{target_pid} 0 R /Fit] >>"
+                        )
+                    } else {
+                        continue;
+                    }
+                }
+            };
+            annot_ids.push(pdf.push_obj(dict.into_bytes()));
+        }
+        let annots_entry = if annot_ids.is_empty() {
+            String::new()
+        } else {
+            let refs: Vec<String> = annot_ids.iter().map(|id| format!("{id} 0 R")).collect();
+            format!(" /Annots [{}]", refs.join(" "))
+        };
+
         let page_dict = format!(
-            "<< /Type /Page /Parent {pages_id} 0 R /MediaBox [0 0 {:.2} {:.2}] /Resources << /Font {font_res}{gs_res}{sh_res}{xo_res} >> /Contents {content_id} 0 R >>",
+            "<< /Type /Page /Parent {pages_id} 0 R /MediaBox [0 0 {:.2} {:.2}] /Resources << /Font {font_res}{gs_res}{sh_res}{xo_res} >> /Contents {content_id} 0 R{annots_entry} >>",
             page.size.w, page.size.h
         );
-        page_ids.push(pdf.push_obj(page_dict.into_bytes()));
+        pdf.set(page_ids[page_idx], page_dict.into_bytes());
     }
 
     let kids: Vec<String> = page_ids.iter().map(|id| format!("{id} 0 R")).collect();
@@ -1230,11 +1262,18 @@ pub fn render_scene_pdf(scene: &Scene, fonts: &FontRegistry) -> Result<Vec<u8>, 
     let catalog = format!("<< /Type /Catalog /Pages {pages_id} 0 R{outlines_entry} >>");
     pdf.set(catalog_id, catalog.into_bytes());
 
-    let info = format!(
-        "<< /Title {} /Author {} /Creator (KernDeck Pure-Rust Typesetting Engine) /Producer (KernDeck PDF 1.7) >>",
+    let mut info = format!(
+        "<< /Title {} /Author {} /Creator (KernDeck Pure-Rust Typesetting Engine) /Producer (KernDeck PDF 1.7)",
         encode_pdf_utf16_hex(&scene.title),
         encode_pdf_utf16_hex(&scene.author),
     );
+    if !scene.subject.is_empty() {
+        let _ = write!(info, " /Subject {}", encode_pdf_utf16_hex(&scene.subject));
+    }
+    if !scene.keywords.is_empty() {
+        let _ = write!(info, " /Keywords {}", encode_pdf_utf16_hex(&scene.keywords));
+    }
+    info.push_str(" >>");
     let info_id = pdf.push_obj(info.into_bytes());
 
     Ok(pdf.finish(catalog_id, info_id))

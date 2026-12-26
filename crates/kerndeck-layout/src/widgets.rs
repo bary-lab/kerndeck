@@ -3,8 +3,9 @@
 
 use crate::engine::LayoutCtx;
 use kerndeck_core::{
-    Color, DocKind, DrawCmd, Fill, FontFamily, FontWeight, ImageCmd, Point, Rect, SemanticKind,
-    Stroke, TableCellRender, TableCmd, TextAlign, TextBoxCmd, TextStyle, inspect_image_bytes,
+    Color, DocKind, DrawCmd, Fill, FontFamily, FontWeight, ImageCmd, LinkAction, Point, Rect,
+    SemanticKind, Stroke, TableCellRender, TableCmd, TextAlign, TextBoxCmd, TextStyle,
+    inspect_image_bytes,
 };
 use kerndeck_dsl::*;
 use kerndeck_font::{layout_text, measure_single_line};
@@ -583,6 +584,7 @@ pub fn render_table(ctx: &mut LayoutCtx<'_>, tbl: &TableNode, rect: Rect, overla
                     paragraphs: vec![txt],
                     style: st,
                     bg_color: bg,
+                    link_uri: None,
                 },
                 fill: Some(bg),
                 align,
@@ -698,6 +700,7 @@ pub fn render_table(ctx: &mut LayoutCtx<'_>, tbl: &TableNode, rect: Rect, overla
                     paragraphs: vec![txt],
                     style: st,
                     bg_color: bg,
+                    link_uri: None,
                 },
                 fill: Some(bg),
                 align,
@@ -1528,6 +1531,7 @@ pub fn render_code(ctx: &mut LayoutCtx<'_>, c: &CodeNode, rect: Rect, overlap_gr
             paragraphs: vec![line.to_string()],
             style: base_st,
             bg_color: t.code_bg,
+            link_uri: None,
         }));
         y += measured.height.max(line_h);
     }
@@ -2283,6 +2287,204 @@ pub fn render_progress(ctx: &mut LayoutCtx<'_>, p: &ProgressNode, rect: Rect, ov
         rect,
         Rect::new(rect.x, rect.y, rect.w, (y - rect.y + 6.0).min(rect.h)),
         "progress",
+        overlap_group,
+        true,
+        true,
+    );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Clickable Editorial Table of Contents (`toc`) & Source Footnote (`footnote`)
+// ─────────────────────────────────────────────────────────────────────────────
+
+pub fn measure_toc_height(ctx: &LayoutCtx<'_>, toc: &TocNode, _avail_w: f32) -> f32 {
+    let title_h = if !toc.title.is_empty() { 26.0 } else { 0.0 };
+    let count = ctx.toc_entries.len().max(1);
+    let row_h = if ctx.doc_kind == DocKind::Report { 21.0 } else { 24.0 };
+    24.0 + title_h + count as f32 * row_h
+}
+
+pub fn render_toc(ctx: &mut LayoutCtx<'_>, toc: &TocNode, rect: Rect, overlap_group: u32) {
+    let t = ctx.theme;
+    let bg = t.surface;
+    let group = ctx.alloc_group();
+
+    ctx.commands.push(DrawCmd::Rect {
+        rect,
+        radius: t.card_radius,
+        fill: Some(Fill::Solid(bg)),
+        stroke: Some(Stroke::solid(t.border, 1.0)),
+        shadow: t.card_shadow,
+    });
+
+    let pad_x = 16.0;
+    let inner_w = (rect.w - pad_x * 2.0).max(80.0);
+    let mut y = rect.y + 13.0;
+
+    if !toc.title.is_empty() {
+        let tst = TextStyle {
+            family: t.heading_family,
+            weight: FontWeight::Bold,
+            italic: false,
+            size_pt: ctx.scaled(if ctx.doc_kind == DocKind::Report { 12.0 } else { 13.0 }),
+            line_height: 1.2,
+            letter_spacing: -0.1,
+            color: t.ink,
+        };
+        let th = ctx.emit_text(
+            &toc.title,
+            tst,
+            Rect::new(rect.x + pad_x, y, inner_w, 19.0),
+            TextAlign::Left,
+            bg,
+            false,
+            SemanticKind::Heading,
+            "toc_title",
+            group,
+            false,
+            true,
+        );
+        y += th + 8.0;
+    }
+
+    let entries: Vec<(usize, String, String)> = ctx
+        .toc_entries
+        .iter()
+        .map(|e| (e.page_index, e.kicker.clone(), e.title.clone()))
+        .collect();
+    let row_st = TextStyle {
+        family: t.body_family,
+        weight: FontWeight::Medium,
+        italic: false,
+        size_pt: ctx.scaled(if ctx.doc_kind == DocKind::Report { 9.8 } else { 10.6 }),
+        line_height: 1.25,
+        letter_spacing: 0.0,
+        color: t.ink,
+    };
+    let page_st = TextStyle {
+        weight: FontWeight::Bold,
+        color: Color::ensure_wcag_contrast(t.accent, bg, 4.5),
+        ..row_st
+    };
+    let row_h = if ctx.doc_kind == DocKind::Report { 21.0 } else { 24.0 };
+
+    for (idx, (target_page, kicker, title)) in entries.into_iter().enumerate() {
+        if y + 14.0 > rect.bottom() - 8.0 {
+            break;
+        }
+        let label = if !kicker.is_empty() && kicker.len() <= 24 {
+            format!("{:02}  {} — {}", idx + 1, kicker, title)
+        } else {
+            format!("{:02}  {}", idx + 1, title)
+        };
+        let pg_str = format!("{}", target_page + 1);
+        let title_w = measure_single_line(ctx.fonts, &label, &row_st).min(inner_w - 42.0);
+        let pg_w = measure_single_line(ctx.fonts, &pg_str, &page_st) + 6.0;
+
+        ctx.emit_text(
+            &label,
+            row_st,
+            Rect::new(rect.x + pad_x, y, (inner_w - pg_w - 8.0).max(60.0), 15.0),
+            TextAlign::Left,
+            bg,
+            false,
+            SemanticKind::Body,
+            "toc_item",
+            group,
+            false,
+            true,
+        );
+        // Subtle dotted leader between title and page number
+        let leader_x0 = rect.x + pad_x + title_w + 8.0;
+        let leader_x1 = rect.x + pad_x + inner_w - pg_w - 6.0;
+        if leader_x1 > leader_x0 + 10.0 {
+            ctx.commands.push(DrawCmd::Line {
+                x1: leader_x0,
+                y1: y + 9.0,
+                x2: leader_x1,
+                y2: y + 9.0,
+                stroke: Stroke::dashed(t.divider, 0.75, vec![1.5, 3.0]),
+            });
+        }
+        ctx.emit_text(
+            &pg_str,
+            page_st,
+            Rect::new(rect.x + pad_x + inner_w - pg_w, y, pg_w, 15.0),
+            TextAlign::Right,
+            bg,
+            false,
+            SemanticKind::Chrome,
+            "toc_page",
+            group,
+            false,
+            true,
+        );
+        // Register native clickable internal PDF jump!
+        ctx.push_link(
+            Rect::new(rect.x + pad_x, y - 1.0, inner_w, row_h - 3.0),
+            LinkAction::GoToPage(target_page),
+        );
+        y += row_h;
+    }
+
+    ctx.push_box(
+        SemanticKind::Card,
+        rect,
+        Rect::new(rect.x, rect.y, rect.w, (y - rect.y + 8.0).min(rect.h)),
+        "toc",
+        overlap_group,
+        true,
+        true,
+    );
+}
+
+pub fn measure_footnote_height(ctx: &LayoutCtx<'_>, f: &FootnoteNode, avail_w: f32) -> f32 {
+    let st = TextStyle {
+        family: ctx.theme.body_family,
+        weight: FontWeight::Regular,
+        italic: true,
+        size_pt: ctx.scaled(8.6),
+        line_height: 1.32,
+        letter_spacing: 0.0,
+        color: ctx.theme.ink_muted,
+    };
+    let m = layout_text(ctx.fonts, &f.text, st, avail_w, TextAlign::Left, Point::default(), true);
+    m.height + 10.0
+}
+
+pub fn render_footnote(
+    ctx: &mut LayoutCtx<'_>,
+    f: &FootnoteNode,
+    rect: Rect,
+    parent_bg: Color,
+    overlap_group: u32,
+) {
+    let t = ctx.theme;
+    ctx.commands.push(DrawCmd::Line {
+        x1: rect.x,
+        y1: rect.y + 1.0,
+        x2: rect.x + (rect.w * 0.28).clamp(60.0, 140.0),
+        y2: rect.y + 1.0,
+        stroke: Stroke::solid(t.divider, 0.8),
+    });
+    let st = TextStyle {
+        family: t.body_family,
+        weight: FontWeight::Regular,
+        italic: true,
+        size_pt: ctx.scaled(8.6),
+        line_height: 1.32,
+        letter_spacing: 0.0,
+        color: t.ink_muted,
+    };
+    ctx.emit_text(
+        &f.text,
+        st,
+        Rect::new(rect.x, rect.y + 6.0, rect.w, (rect.h - 6.0).max(14.0)),
+        TextAlign::Left,
+        parent_bg,
+        true,
+        SemanticKind::Chrome,
+        "footnote",
         overlap_group,
         true,
         true,

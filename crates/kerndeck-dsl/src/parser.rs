@@ -564,6 +564,16 @@ impl Parser {
                         doc.author = s;
                     }
                 }
+                "subject" => {
+                    if let Some(s) = val.as_str() {
+                        doc.subject = s;
+                    }
+                }
+                "keywords" => {
+                    if let Some(s) = val.as_str() {
+                        doc.keywords = s;
+                    }
+                }
                 "footer" => {
                     if let Some(s) = val.as_str() {
                         doc.footer = s;
@@ -774,6 +784,11 @@ impl Parser {
                     italic: attrs.get("italic").and_then(AttrVal::as_bool).unwrap_or(false),
                     muted: attrs.get("muted").and_then(AttrVal::as_bool).unwrap_or(false),
                     align,
+                    link: attrs
+                        .get("link")
+                        .or_else(|| attrs.get("href"))
+                        .or_else(|| attrs.get("url"))
+                        .and_then(AttrVal::as_str),
                     grow: attrs.get("grow").and_then(AttrVal::as_f32).unwrap_or(0.0),
                 }))
             }
@@ -905,6 +920,28 @@ impl Parser {
                 }))
             }
             "progress" | "bars" => self.parse_progress(),
+            "toc" => {
+                let attrs = self.parse_inline_attrs()?;
+                Ok(Node::Toc(TocNode {
+                    title: attrs
+                        .get("title")
+                        .and_then(AttrVal::as_str)
+                        .unwrap_or_else(|| "Contents".to_string()),
+                    grow: attrs.get("grow").and_then(AttrVal::as_f32).unwrap_or(0.0),
+                }))
+            }
+            "footnote" | "source" => {
+                let mut text = String::new();
+                if let TokKind::Str(s) = &self.peek().kind {
+                    text = s.clone();
+                    self.next();
+                }
+                let attrs = self.parse_inline_attrs()?;
+                if text.is_empty() {
+                    text = attrs.get("text").and_then(AttrVal::as_str).unwrap_or_default();
+                }
+                Ok(Node::Footnote(FootnoteNode { text }))
+            }
             "image" | "img" => {
                 let mut path = String::new();
                 if let TokKind::Str(s) = &self.peek().kind {

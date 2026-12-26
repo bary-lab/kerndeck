@@ -181,6 +181,18 @@ pub struct PositionedLine {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub enum LinkAction {
+    Uri(String),
+    GoToPage(usize),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PageAnnotation {
+    pub rect: Rect,
+    pub action: LinkAction,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct TextBoxCmd {
     pub rect: Rect,
     pub align: TextAlign,
@@ -189,6 +201,7 @@ pub struct TextBoxCmd {
     pub paragraphs: Vec<String>,
     pub style: TextStyle,
     pub bg_color: Color,
+    pub link_uri: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -359,6 +372,7 @@ pub struct PageScene {
     pub bg_base_color: Color,
     pub commands: Vec<DrawCmd>,
     pub boxes: Vec<SemanticBox>,
+    pub annotations: Vec<PageAnnotation>,
     pub notes: Option<String>,
 }
 
@@ -367,6 +381,8 @@ pub struct Scene {
     pub title: String,
     pub subtitle: String,
     pub author: String,
+    pub subject: String,
+    pub keywords: String,
     pub kind: DocKind,
     pub theme_name: String,
     pub pages: Vec<PageScene>,

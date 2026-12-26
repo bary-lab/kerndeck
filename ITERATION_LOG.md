@@ -308,6 +308,17 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - **Metric `progress` Bars (`kerndeck-layout/src/widgets.rs`):** Rounded track/fill OKR & utilization scorecards with right-aligned WCAG-safe tone readouts + autofix split support in `kerndeck-eval`.
 - **Verification:** Visual audit via `read_file` confirmed 0 defects (100/100), clean scatter de-collision, and balanced pull-quote centering; workspace tests & `clippy -D warnings` green.
 
+---
+
+## v3.5.0 — Interactive PDF/OOXML Hyperlinks, Clickable Table of Contents (`toc`), Footnotes & Document Metadata
+- **Focus:** Equipped KernDeck for publication-grade research reports and interactive boardroom decks with clickable internal/external links and structured metadata.
+- **Key Additions:**
+  - **Clickable Table of Contents (`toc title="Contents"`):** Auto-discovers all non-cover slide/page titles and exact 1-based page numbers, renders dotted-leader editorial TOC rows, and emits native ISO 32000-1 PDF internal `/Link /Dest [page_id 0 R /Fit]` jump annotations.
+  - **External Hyperlinks (`link="https://..."` on `text`):** Emits PDF `/Annot /Subtype /Link /S /URI` annotations and native OOXML `<a:hlinkClick r:id="..."/>` external relationships (`TargetMode="External"`), validated by `verify_pptx_package()`.
+  - **Editorial Source Footnotes (`footnote "Source: ..."`):** Crisp top hairline divider + refined muted italic citations cleanly separated from footer chrome.
+  - **Document Metadata (`subject`, `keywords`):** Embedded in PDF `/Info` (verified by Poppler `pdfinfo`) and OOXML `docProps/core.xml`.
+- **Verification:** Workspace tests + `clippy -D warnings` green; verified clickable PDF annotations, Poppler `pdfinfo` metadata, and OOXML external link validation end-to-end.
+
 
 
 

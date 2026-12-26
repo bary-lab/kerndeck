@@ -127,11 +127,16 @@ fn verify_rels_targets(
         rest = &rest[pos + 8..];
         if let Some(end) = rest.find('"') {
             let target = &rest[..end];
-            let resolved = resolve_opc_path(base_dir, target);
-            if !map.contains_key(&resolved) {
-                return Err(format!(
-                    "broken relationship in {rels_path}: Target='{target}' resolved to missing '{resolved}'"
-                ));
+            let tail = &rest[end + 1..];
+            let tag_end = tail.find('>').unwrap_or(tail.len());
+            let is_external = tail[..tag_end].contains(r#"TargetMode="External""#);
+            if !is_external {
+                let resolved = resolve_opc_path(base_dir, target);
+                if !map.contains_key(&resolved) {
+                    return Err(format!(
+                        "broken relationship in {rels_path}: Target='{target}' resolved to missing '{resolved}'"
+                    ));
+                }
             }
             rest = &rest[end + 1..];
         }

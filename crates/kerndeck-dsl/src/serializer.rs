@@ -66,6 +66,12 @@ pub fn serialize_document(doc: &Document) -> String {
     if !doc.author.is_empty() {
         out.push_str(&format!("  author: {}\n", quote(&doc.author)));
     }
+    if !doc.subject.is_empty() {
+        out.push_str(&format!("  subject: {}\n", quote(&doc.subject)));
+    }
+    if !doc.keywords.is_empty() {
+        out.push_str(&format!("  keywords: {}\n", quote(&doc.keywords)));
+    }
     if !doc.footer.is_empty() {
         out.push_str(&format!("  footer: {}\n", quote(&doc.footer)));
     }
@@ -241,6 +247,9 @@ fn serialize_node(node: &Node, out: &mut String, depth: usize) {
                     TextAlign::Left => "left",
                 };
                 out.push_str(&format!(" align={a}"));
+            }
+            if let Some(ref href) = t.link {
+                out.push_str(&format!(" link={}", quote(href)));
             }
             if t.grow > 0.0 {
                 out.push_str(&format!(" grow={}", fmt_num(t.grow as f64)));
@@ -489,6 +498,16 @@ fn serialize_node(node: &Node, out: &mut String, depth: usize) {
             }
             push_indent(out, depth);
             out.push_str("}\n");
+        }
+        Node::Toc(toc) => {
+            out.push_str(&format!("toc title={}", quote(&toc.title)));
+            if toc.grow > 0.0 {
+                out.push_str(&format!(" grow={}", fmt_num(toc.grow as f64)));
+            }
+            out.push('\n');
+        }
+        Node::Footnote(fn_node) => {
+            out.push_str(&format!("footnote {}\n", quote(&fn_node.text)));
         }
         Node::Callout(c) => {
             out.push_str("callout");

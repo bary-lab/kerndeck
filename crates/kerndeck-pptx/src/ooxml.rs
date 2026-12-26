@@ -77,6 +77,7 @@ pub fn compile_pptx(scene: &Scene) -> Result<Vec<u8>, String> {
             bg_base_color: Color::WHITE,
             commands: Vec::new(),
             boxes: Vec::new(),
+            annotations: Vec::new(),
             notes: None,
         };
         let (xml, rels) = build_slide_xml(&empty, false, 1, &mut media);
@@ -97,7 +98,7 @@ pub fn compile_pptx(scene: &Scene) -> Result<Vec<u8>, String> {
     zip.add_file("_rels/.rels", ROOT_RELS.as_bytes());
     zip.add_file(
         "docProps/core.xml",
-        build_core_props(&scene.title, &scene.author).as_bytes(),
+        build_core_props(&scene.title, &scene.author, &scene.subject, &scene.keywords).as_bytes(),
     );
     zip.add_file(
         "docProps/app.xml",
@@ -206,16 +207,20 @@ const ROOT_RELS: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"
   <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/>
 </Relationships>"#;
 
-fn build_core_props(title: &str, author: &str) -> String {
+fn build_core_props(title: &str, author: &str, subject: &str, keywords: &str) -> String {
     format!(
         r#"{XML_DECL}
 <cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <dc:title>{}</dc:title>
+  <dc:subject>{}</dc:subject>
   <dc:creator>{}</dc:creator>
+  <cp:keywords>{}</cp:keywords>
   <cp:lastModifiedBy>KernDeck</cp:lastModifiedBy>
 </cp:coreProperties>"#,
         escape_xml(title),
+        escape_xml(subject),
         escape_xml(author),
+        escape_xml(keywords),
     )
 }
 
@@ -278,7 +283,12 @@ fn build_presentation_rels(slides: usize) -> String {
     s
 }
 
-fn build_slide_rels(has_notes: bool, n: usize, media_rels: &[(String, String)]) -> String {
+fn build_slide_rels(
+    has_notes: bool,
+    n: usize,
+    media_rels: &[(String, String)],
+    link_rels: &[(String, String)],
+) -> String {
     let mut s = format!(
         r#"{XML_DECL}
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
@@ -295,6 +305,13 @@ fn build_slide_rels(has_notes: bool, n: usize, media_rels: &[(String, String)]) 
         let _ = writeln!(
             s,
             r#"  <Relationship Id="{rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/{fname}"/>"#
+        );
+    }
+    for (rid, uri) in link_rels {
+        let _ = writeln!(
+            s,
+            r#"  <Relationship Id="{rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="{}" TargetMode="External"/>"#,
+            escape_xml(uri)
         );
     }
     s.push_str("</Relationships>");
@@ -549,6 +566,7 @@ fn build_slide_xml(
     let mut next_id = 2u32;
     let mut next_rid = if has_notes { 3u32 } else { 2u32 };
     let mut media_rels: Vec<(String, String)> = Vec::new();
+    let mut link_rels: Vec<(String, String)> = Vec::new();
     let slide_cx = pt_to_emu(page.size.w);
     let slide_cy = pt_to_emu(page.size.h);
     let mut group_depth = 0usize;
@@ -667,7 +685,13 @@ fn build_slide_xml(
             DrawCmd::TextBox(tb) => {
                 let id = next_id;
                 next_id += 1;
-                emit_text_box(&mut s, id, tb);
+                let link_rid = tb.link_uri.as_ref().map(|uri| {
+                    let rid = format!("rId{next_rid}");
+                    next_rid += 1;
+                    link_rels.push((rid.clone(), uri.clone()));
+                    rid
+                });
+                emit_text_box(&mut s, id, tb, link_rid.as_deref());
             }
             DrawCmd::Table(tbl) => {
                 let id = next_id;
@@ -697,7 +721,7 @@ fn build_slide_xml(
   <p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>
 </p:sld>"#,
     );
-    let rels = build_slide_rels(has_notes, slide_num, &media_rels);
+    let rels = build_slide_rels(has_notes, slide_num, &media_rels, &link_rels);
     (s, rels)
 }
 
@@ -819,7 +843,7 @@ fn emit_custom_polygon(
     );
 }
 
-fn emit_text_box(s: &mut String, id: u32, tb: &TextBoxCmd) {
+fn emit_text_box(s: &mut String, id: u32, tb: &TextBoxCmd, link_rid: Option<&str>) {
     if tb.lines.is_empty() {
         return;
     }
@@ -862,9 +886,14 @@ fn emit_text_box(s: &mut String, id: u32, tb: &TextBoxCmd) {
         body.push_str("</a:p>");
     }
 
+    let cnv_pr = if let Some(rid) = link_rid {
+        format!(r#"<p:cNvPr id="{id}" name="Text {id}"><a:hlinkClick r:id="{rid}"/></p:cNvPr>"#)
+    } else {
+        format!(r#"<p:cNvPr id="{id}" name="Text {id}"/>"#)
+    };
     let _ = writeln!(
         s,
-        r#"      <p:sp><p:nvSpPr><p:cNvPr id="{id}" name="Text {id}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="{}" y="{}"/><a:ext cx="{}" cy="{}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t"/><a:lstStyle/>{body}</p:txBody></p:sp>"#,
+        r#"      <p:sp><p:nvSpPr>{cnv_pr}<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="{}" y="{}"/><a:ext cx="{}" cy="{}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t"/><a:lstStyle/>{body}</p:txBody></p:sp>"#,
         pt_to_emu(box_x),
         pt_to_emu(tb.rect.y),
         pt_to_emu(box_w).max(1),

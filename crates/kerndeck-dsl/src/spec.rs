@@ -31,10 +31,10 @@ doc {
 - `card title="..." subtitle="..." tag="..." tone=default|accent|soft|dark|outline padding=14 grow=1 { ... }`
 
 ## Typography & Callouts (Inline `**bold**` & `` `code` `` supported)
-- `h1 "..."` / `h2 "..."` / `h3 "..."` / `text "..." size=13 color="#..." bold=true muted=true align=left|center|right`
+- `h1`..`h3` / `text "..." size=13 color="#..." bold=true italic=true link="https://..."`
 - `bullets ordered=false size=13 gap=6 { - "**Lead:** detail..." }`
 - `callout title="Insight" tone=accent|positive|warning|danger "Takeaway..."`
-- `quote "..." author="Name" role="CTO" tone=accent`
+- `quote "..." author="Name" role="CTO" tone=accent` | `toc title="Contents"` | `footnote "Source: ..."`
 - `badge "NEW" tone=accent|positive|warning|danger|neutral` | `divider` | `spacer size=12`
 
 ## Data Visualization & Commercial Widgets
