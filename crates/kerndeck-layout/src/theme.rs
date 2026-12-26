@@ -1,0 +1,445 @@
+//! Five consulting-firm and Silicon Valley keynote aesthetic themes with WCAG-verified palettes.
+
+use kerndeck_core::{Color, FontFamily, Shadow};
+use kerndeck_dsl::Tone;
+
+#[derive(Debug, Clone)]
+pub struct Theme {
+    pub name: &'static str,
+    pub display_name: &'static str,
+    pub description: &'static str,
+    pub is_dark: bool,
+
+    // Canvas & Cover
+    pub bg: Color,
+    pub bg_alt: Color,
+    pub cover_bg_start: Color,
+    pub cover_bg_end: Color,
+    pub cover_ink: Color,
+    pub cover_muted: Color,
+
+    // Surfaces & Borders
+    pub surface: Color,
+    pub surface_soft: Color,
+    pub surface_dark: Color,
+    pub border: Color,
+    pub divider: Color,
+
+    // Typography Ink
+    pub ink: Color,
+    pub ink_secondary: Color,
+    pub ink_muted: Color,
+
+    // Semantic Accents
+    pub accent: Color,
+    pub accent_secondary: Color,
+    pub accent_soft: Color,
+    pub positive: Color,
+    pub positive_soft: Color,
+    pub warning: Color,
+    pub warning_soft: Color,
+    pub danger: Color,
+    pub danger_soft: Color,
+
+    // Typography & Geometry
+    pub heading_family: FontFamily,
+    pub body_family: FontFamily,
+    pub card_radius: f32,
+    pub card_shadow: Option<Shadow>,
+
+    // Code Block Palette
+    pub code_bg: Color,
+    pub code_header_bg: Color,
+    pub code_ink: Color,
+    pub code_kw: Color,
+    pub code_str: Color,
+    pub code_num: Color,
+    pub code_comment: Color,
+    pub code_type: Color,
+
+    // Data Visualization Palette (6 distinct high-harmony series colors)
+    pub chart_palette: [Color; 6],
+}
+
+impl Theme {
+    pub fn by_name(name: &str) -> Self {
+        match name.trim().to_ascii_lowercase().as_str() {
+            "keynote-dark" | "keynote" | "dark" | "obsidian" => Self::keynote_dark(),
+            "editorial" | "research" | "swiss" | "report" => Self::editorial(),
+            "venture" | "vc" | "slate" | "indigo" => Self::venture(),
+            "ivory" | "warm" | "boardroom" | "serif" => Self::ivory(),
+            _ => Self::executive(),
+        }
+    }
+
+    pub fn with_accent_override(mut self, hex: Option<&str>) -> Self {
+        if let Some(h) = hex
+            && let Some(c) = Color::parse(h)
+        {
+            self.accent = c;
+            self.accent_soft = if self.is_dark {
+                c.lerp(self.surface, 0.78)
+            } else {
+                c.lerp(Color::WHITE, 0.88)
+            };
+            self.chart_palette[0] = c;
+        }
+        self
+    }
+
+    pub fn tone_colors(&self, tone: Tone) -> (Color, Color, Color) {
+        // Returns (surface_bg, accent_fg, border_color)
+        match tone {
+            Tone::Positive => (self.positive_soft, self.positive, self.positive.with_alpha(0.35)),
+            Tone::Warning => (self.warning_soft, self.warning, self.warning.with_alpha(0.35)),
+            Tone::Danger => (self.danger_soft, self.danger, self.danger.with_alpha(0.35)),
+            Tone::Accent => (self.accent_soft, self.accent, self.accent.with_alpha(0.4)),
+            Tone::Dark => (
+                self.surface_dark,
+                if self.is_dark { self.accent } else { Color::WHITE },
+                self.surface_dark.lighten(0.15),
+            ),
+            Tone::Soft => (self.surface_soft, self.ink, self.border),
+            Tone::Outline => (self.bg, self.ink, self.border),
+            Tone::Neutral => (self.surface_soft, self.ink_muted, self.border),
+            Tone::Default => (self.surface, self.accent, self.border),
+        }
+    }
+
+    /// 1. Executive Consulting (McKinsey / Goldman / BCG aesthetic)
+    pub fn executive() -> Self {
+        Self {
+            name: "executive",
+            display_name: "Executive Consulting",
+            description: "Crisp cool-white canvas, deep navy cover, cobalt blue authority — McKinsey & Goldman grade.",
+            is_dark: false,
+            bg: Color::rgb(248, 250, 252),
+            bg_alt: Color::rgb(241, 245, 249),
+            cover_bg_start: Color::rgb(11, 23, 54),
+            cover_bg_end: Color::rgb(20, 46, 98),
+            cover_ink: Color::rgb(248, 250, 252),
+            cover_muted: Color::rgb(186, 204, 232),
+            surface: Color::rgb(255, 255, 255),
+            surface_soft: Color::rgb(241, 245, 249),
+            surface_dark: Color::rgb(15, 23, 42),
+            border: Color::rgb(220, 228, 238),
+            divider: Color::rgb(203, 213, 225),
+            ink: Color::rgb(15, 23, 42),
+            ink_secondary: Color::rgb(51, 65, 85),
+            ink_muted: Color::rgb(71, 85, 105),
+            accent: Color::rgb(29, 78, 216),
+            accent_secondary: Color::rgb(2, 132, 199),
+            accent_soft: Color::rgb(235, 242, 255),
+            positive: Color::rgb(5, 122, 85),
+            positive_soft: Color::rgb(232, 249, 241),
+            warning: Color::rgb(180, 83, 9),
+            warning_soft: Color::rgb(254, 243, 222),
+            danger: Color::rgb(185, 28, 28),
+            danger_soft: Color::rgb(254, 234, 234),
+            heading_family: FontFamily::Sans,
+            body_family: FontFamily::Sans,
+            card_radius: 10.0,
+            card_shadow: Some(Shadow {
+                dx: 0.0,
+                dy: 3.0,
+                blur: 10.0,
+                color: Color::rgba(15, 23, 42, 16),
+            }),
+            code_bg: Color::rgb(15, 23, 42),
+            code_header_bg: Color::rgb(30, 41, 59),
+            code_ink: Color::rgb(226, 232, 240),
+            code_kw: Color::rgb(125, 211, 252),
+            code_str: Color::rgb(110, 231, 183),
+            code_num: Color::rgb(252, 211, 77),
+            code_comment: Color::rgb(148, 163, 184),
+            code_type: Color::rgb(196, 181, 253),
+            chart_palette: [
+                Color::rgb(29, 78, 216),
+                Color::rgb(14, 165, 233),
+                Color::rgb(13, 148, 136),
+                Color::rgb(217, 119, 6),
+                Color::rgb(99, 102, 241),
+                Color::rgb(219, 39, 119),
+            ],
+        }
+    }
+
+    /// 2. Keynote Dark (Apple / Linear / OpenAI Product Launch aesthetic)
+    pub fn keynote_dark() -> Self {
+        Self {
+            name: "keynote-dark",
+            display_name: "Keynote Dark",
+            description: "Obsidian deep-space canvas, luminous cyan & indigo accents, sleek glassmorphic cards.",
+            is_dark: true,
+            bg: Color::rgb(9, 13, 24),
+            bg_alt: Color::rgb(15, 22, 38),
+            cover_bg_start: Color::rgb(6, 10, 20),
+            cover_bg_end: Color::rgb(19, 28, 56),
+            cover_ink: Color::rgb(248, 250, 252),
+            cover_muted: Color::rgb(158, 174, 200),
+            surface: Color::rgb(17, 24, 39),
+            surface_soft: Color::rgb(23, 33, 52),
+            surface_dark: Color::rgb(11, 16, 28),
+            border: Color::rgb(42, 54, 78),
+            divider: Color::rgb(37, 49, 72),
+            ink: Color::rgb(245, 248, 255),
+            ink_secondary: Color::rgb(203, 213, 225),
+            ink_muted: Color::rgb(148, 163, 184),
+            accent: Color::rgb(56, 189, 248),
+            accent_secondary: Color::rgb(129, 140, 248),
+            accent_soft: Color::rgb(18, 42, 66),
+            positive: Color::rgb(52, 211, 153),
+            positive_soft: Color::rgb(14, 48, 42),
+            warning: Color::rgb(251, 191, 36),
+            warning_soft: Color::rgb(56, 42, 16),
+            danger: Color::rgb(251, 113, 133),
+            danger_soft: Color::rgb(62, 24, 35),
+            heading_family: FontFamily::Sans,
+            body_family: FontFamily::Sans,
+            card_radius: 12.0,
+            card_shadow: Some(Shadow {
+                dx: 0.0,
+                dy: 6.0,
+                blur: 16.0,
+                color: Color::rgba(0, 0, 0, 72),
+            }),
+            code_bg: Color::rgb(12, 17, 29),
+            code_header_bg: Color::rgb(24, 33, 52),
+            code_ink: Color::rgb(226, 232, 240),
+            code_kw: Color::rgb(125, 211, 252),
+            code_str: Color::rgb(110, 231, 183),
+            code_num: Color::rgb(253, 224, 71),
+            code_comment: Color::rgb(148, 163, 184),
+            code_type: Color::rgb(196, 181, 253),
+            chart_palette: [
+                Color::rgb(56, 189, 248),
+                Color::rgb(129, 140, 248),
+                Color::rgb(52, 211, 153),
+                Color::rgb(251, 191, 36),
+                Color::rgb(251, 113, 133),
+                Color::rgb(167, 139, 250),
+            ],
+        }
+    }
+
+    /// 3. Swiss Editorial / Equity & Technical Research Report
+    pub fn editorial() -> Self {
+        Self {
+            name: "editorial",
+            display_name: "Swiss Editorial Research",
+            description: "Print-grade white paper, Georgia/Songti serif authority, deep steel-navy & crimson accents.",
+            is_dark: false,
+            bg: Color::rgb(255, 255, 255),
+            bg_alt: Color::rgb(248, 249, 250),
+            cover_bg_start: Color::rgb(19, 34, 56),
+            cover_bg_end: Color::rgb(32, 54, 86),
+            cover_ink: Color::rgb(255, 255, 255),
+            cover_muted: Color::rgb(198, 210, 228),
+            surface: Color::rgb(250, 250, 252),
+            surface_soft: Color::rgb(243, 244, 246),
+            surface_dark: Color::rgb(24, 34, 52),
+            border: Color::rgb(214, 219, 226),
+            divider: Color::rgb(194, 200, 210),
+            ink: Color::rgb(17, 24, 39),
+            ink_secondary: Color::rgb(55, 65, 81),
+            ink_muted: Color::rgb(75, 85, 99),
+            accent: Color::rgb(30, 58, 95),
+            accent_secondary: Color::rgb(165, 28, 48),
+            accent_soft: Color::rgb(236, 241, 248),
+            positive: Color::rgb(15, 118, 110),
+            positive_soft: Color::rgb(232, 247, 245),
+            warning: Color::rgb(180, 83, 9),
+            warning_soft: Color::rgb(254, 244, 224),
+            danger: Color::rgb(165, 28, 48),
+            danger_soft: Color::rgb(252, 236, 238),
+            heading_family: FontFamily::Serif,
+            body_family: FontFamily::Sans,
+            card_radius: 6.0,
+            card_shadow: None,
+            code_bg: Color::rgb(22, 27, 38),
+            code_header_bg: Color::rgb(36, 44, 60),
+            code_ink: Color::rgb(230, 236, 245),
+            code_kw: Color::rgb(147, 197, 253),
+            code_str: Color::rgb(134, 239, 172),
+            code_num: Color::rgb(253, 224, 71),
+            code_comment: Color::rgb(156, 163, 175),
+            code_type: Color::rgb(216, 180, 254),
+            chart_palette: [
+                Color::rgb(30, 58, 95),
+                Color::rgb(165, 28, 48),
+                Color::rgb(15, 118, 110),
+                Color::rgb(180, 83, 9),
+                Color::rgb(79, 70, 229),
+                Color::rgb(100, 116, 139),
+            ],
+        }
+    }
+
+    /// 4. Venture Slate (Sequoia / a16z AI Infrastructure Fundraising Deck)
+    pub fn venture() -> Self {
+        Self {
+            name: "venture",
+            display_name: "Venture Indigo",
+            description: "Modern VC fundraising palette — clean mist canvas, electric indigo & emerald growth indicators.",
+            is_dark: false,
+            bg: Color::rgb(245, 247, 252),
+            bg_alt: Color::rgb(238, 242, 250),
+            cover_bg_start: Color::rgb(13, 16, 33),
+            cover_bg_end: Color::rgb(39, 32, 92),
+            cover_ink: Color::rgb(248, 250, 252),
+            cover_muted: Color::rgb(196, 202, 235),
+            surface: Color::rgb(255, 255, 255),
+            surface_soft: Color::rgb(238, 241, 252),
+            surface_dark: Color::rgb(17, 21, 44),
+            border: Color::rgb(218, 224, 240),
+            divider: Color::rgb(203, 210, 230),
+            ink: Color::rgb(15, 20, 40),
+            ink_secondary: Color::rgb(52, 60, 84),
+            ink_muted: Color::rgb(76, 86, 114),
+            accent: Color::rgb(79, 70, 229),
+            accent_secondary: Color::rgb(13, 148, 136),
+            accent_soft: Color::rgb(238, 237, 254),
+            positive: Color::rgb(5, 122, 85),
+            positive_soft: Color::rgb(232, 249, 241),
+            warning: Color::rgb(180, 83, 9),
+            warning_soft: Color::rgb(254, 243, 222),
+            danger: Color::rgb(190, 24, 93),
+            danger_soft: Color::rgb(253, 235, 243),
+            heading_family: FontFamily::Sans,
+            body_family: FontFamily::Sans,
+            card_radius: 12.0,
+            card_shadow: Some(Shadow {
+                dx: 0.0,
+                dy: 4.0,
+                blur: 12.0,
+                color: Color::rgba(30, 27, 75, 16),
+            }),
+            code_bg: Color::rgb(17, 20, 38),
+            code_header_bg: Color::rgb(30, 35, 62),
+            code_ink: Color::rgb(228, 233, 246),
+            code_kw: Color::rgb(165, 180, 252),
+            code_str: Color::rgb(110, 231, 183),
+            code_num: Color::rgb(252, 211, 77),
+            code_comment: Color::rgb(148, 163, 184),
+            code_type: Color::rgb(125, 211, 252),
+            chart_palette: [
+                Color::rgb(79, 70, 229),
+                Color::rgb(13, 148, 136),
+                Color::rgb(217, 119, 6),
+                Color::rgb(219, 39, 119),
+                Color::rgb(37, 99, 235),
+                Color::rgb(124, 58, 237),
+            ],
+        }
+    }
+
+    /// 5. Ivory Boardroom (Warm Architectural / Sovereign Wealth & Luxury Advisory)
+    pub fn ivory() -> Self {
+        Self {
+            name: "ivory",
+            display_name: "Ivory Boardroom",
+            description: "Warm alabaster paper, serif display titles, deep forest emerald & burnished amber.",
+            is_dark: false,
+            bg: Color::rgb(250, 248, 244),
+            bg_alt: Color::rgb(243, 239, 232),
+            cover_bg_start: Color::rgb(20, 36, 30),
+            cover_bg_end: Color::rgb(34, 58, 49),
+            cover_ink: Color::rgb(250, 248, 244),
+            cover_muted: Color::rgb(198, 212, 204),
+            surface: Color::rgb(255, 255, 255),
+            surface_soft: Color::rgb(244, 240, 233),
+            surface_dark: Color::rgb(28, 38, 34),
+            border: Color::rgb(228, 222, 212),
+            divider: Color::rgb(214, 206, 194),
+            ink: Color::rgb(28, 25, 23),
+            ink_secondary: Color::rgb(68, 64, 60),
+            ink_muted: Color::rgb(87, 83, 78),
+            accent: Color::rgb(20, 83, 45),
+            accent_secondary: Color::rgb(180, 83, 9),
+            accent_soft: Color::rgb(233, 244, 236),
+            positive: Color::rgb(21, 128, 61),
+            positive_soft: Color::rgb(233, 246, 237),
+            warning: Color::rgb(180, 83, 9),
+            warning_soft: Color::rgb(253, 242, 222),
+            danger: Color::rgb(185, 28, 28),
+            danger_soft: Color::rgb(253, 235, 235),
+            heading_family: FontFamily::Serif,
+            body_family: FontFamily::Sans,
+            card_radius: 8.0,
+            card_shadow: Some(Shadow {
+                dx: 0.0,
+                dy: 2.0,
+                blur: 8.0,
+                color: Color::rgba(28, 25, 23, 14),
+            }),
+            code_bg: Color::rgb(28, 32, 30),
+            code_header_bg: Color::rgb(42, 48, 45),
+            code_ink: Color::rgb(238, 236, 230),
+            code_kw: Color::rgb(134, 239, 172),
+            code_str: Color::rgb(253, 224, 71),
+            code_num: Color::rgb(253, 186, 116),
+            code_comment: Color::rgb(168, 162, 158),
+            code_type: Color::rgb(147, 197, 253),
+            chart_palette: [
+                Color::rgb(20, 83, 45),
+                Color::rgb(180, 83, 9),
+                Color::rgb(30, 64, 175),
+                Color::rgb(124, 45, 18),
+                Color::rgb(15, 118, 110),
+                Color::rgb(87, 83, 78),
+            ],
+        }
+    }
+}
+
+pub struct ThemeCatalog;
+
+impl ThemeCatalog {
+    pub fn all() -> [Theme; 5] {
+        [
+            Theme::executive(),
+            Theme::keynote_dark(),
+            Theme::editorial(),
+            Theme::venture(),
+            Theme::ivory(),
+        ]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn all_five_themes_pass_wcag_aa_contrast() {
+        for t in ThemeCatalog::all() {
+            assert!(
+                Color::contrast_ratio(t.ink, t.bg) >= 7.0,
+                "theme {} ink on bg failed AAA",
+                t.name
+            );
+            assert!(
+                Color::contrast_ratio(t.ink, t.surface) >= 7.0,
+                "theme {} ink on surface failed AAA",
+                t.name
+            );
+            assert!(
+                Color::contrast_ratio(t.ink_muted, t.surface) >= 4.5,
+                "theme {} muted ink on surface failed AA: {:.2}",
+                t.name,
+                Color::contrast_ratio(t.ink_muted, t.surface)
+            );
+            assert!(
+                Color::contrast_ratio(t.cover_ink, t.cover_bg_start) >= 7.0,
+                "theme {} cover ink failed",
+                t.name
+            );
+            assert!(
+                Color::contrast_ratio(t.cover_muted, t.cover_bg_end) >= 4.5,
+                "theme {} cover muted failed: {:.2}",
+                t.name,
+                Color::contrast_ratio(t.cover_muted, t.cover_bg_end)
+            );
+        }
+    }
+}

@@ -28,4 +28,15 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - `DSL_SPEC` verified strictly under 1,000 tokens (conservative token estimator < 700 tokens).
   - Full AST -> `.kd` serializer -> AST round-trip verified with zero fidelity loss.
 
+---
+
+## v0.4.0 — `kerndeck-layout`: 5 WCAG-Verified Themes, Flexbox/Grid Engine & Commercial Widgets
+- **Focus:** Built the complete adaptive layout compiler translating `.kd` AST into the unified `Scene` display list.
+- **Key Deliverables:**
+  - 5 consulting/keynote themes (`executive`, `keynote-dark`, `editorial`, `venture`, `ivory`), all unit-tested for WCAG AA/AAA ink/surface contrast.
+  - Two-pass Flexbox (`row`/`col`) & CSS Grid (`grid cols=... weights=[...]`) layout solver using true TrueType glyph measurement from `kerndeck-font`.
+  - Complete slide/page templates (`cover`, `section`, `hero`, `standard`, `closing`) + automatic multi-page report flow pagination (`pages { ... }`).
+  - Built-in vector visualizations (`bar`, `hbar`, `stacked`, `line`, `area`, `pie`, `donut`) and commercial widgets (`kpi` with sparklines, smart proportional `table`/`matrix`, horizontal & vertical `timeline`, `flow` diagrams with vector arrows, syntax-highlighted `code`, `callout`, `badge`).
+
+
 
