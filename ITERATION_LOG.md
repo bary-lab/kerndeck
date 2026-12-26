@@ -276,6 +276,16 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - 8-page Dark Keynote (`.pptx` + `.pdf` + **8× 1920×1080 PNG**): **`616.2 ms` → `119.8 ms`** (**5.14× faster**).
 - **Verification:** Visual audit via `read_file` confirmed pixel-identical light/dark shadows, gradients, and glyphs; full workspace tests + `clippy -D warnings` green.
 
+---
+
+## v3.2.0 — Typography Mastery: Optical Headline Balancing, Non-Breaking Unit Slashes & Inline Italic/Bold-Italic
+- **Focus:** Eliminated subtle typographic roughness observed during visual audit Pass 4 and elevated inline rich text across all three backends.
+- **Key Improvements:**
+  - **Smart Unit-Slash Protection (`kerndeck-font/src/wrap.rs`):** Short compound engineering/financial units (`145 tok/s`, `384 GB/s`, `Q1/Q2`, `A/B`, `24/7`) never break awkwardly after `/` (eliminating the `145 tok/\ns` split seen on Pitch Deck Page 4), while long URLs and file paths still wrap cleanly.
+  - **Optical Multi-Line Headline Balancing (`layout_balanced_text`):** Binary-search line-width balancing for 2–4 line titles (`SemanticKind::Title`) preserves exact vertical line count while equalizing line widths and removing single-word orphans.
+  - **Inline `*italic*` & `***bold-italic***` Markup:** Full support alongside `**bold**` and `` `code` `` without corrupting literal multiplication expressions (`2 * 3 * 4`), natively mapped to italic TrueType faces in PDF/PNG and `i="1"` in OOXML PPTX.
+- **Verification:** Added 3 new typography unit tests (37 total workspace tests green), `clippy -D warnings` clean, visually audited updated Pitch Deck Page 4 via `read_file`.
+
 
 
 

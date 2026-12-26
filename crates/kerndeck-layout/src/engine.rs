@@ -8,7 +8,7 @@ use kerndeck_core::{
     SemanticBox, SemanticKind, Stroke, TextAlign, TextBoxCmd, TextStyle,
 };
 use kerndeck_dsl::*;
-use kerndeck_font::{FontRegistry, layout_text, measure_single_line};
+use kerndeck_font::{FontRegistry, layout_balanced_text, layout_text, measure_single_line};
 
 pub struct LayoutCtx<'a> {
     pub fonts: &'a FontRegistry,
@@ -69,15 +69,27 @@ impl<'a> LayoutCtx<'a> {
         check_overlap: bool,
         check_margin: bool,
     ) -> f32 {
-        let measured = layout_text(
-            self.fonts,
-            text,
-            style,
-            rect.w,
-            align,
-            Point::new(rect.x, rect.y),
-            parse_markup,
-        );
+        let measured = if sem_kind == SemanticKind::Title {
+            layout_balanced_text(
+                self.fonts,
+                text,
+                style,
+                rect.w,
+                align,
+                Point::new(rect.x, rect.y),
+                parse_markup,
+            )
+        } else {
+            layout_text(
+                self.fonts,
+                text,
+                style,
+                rect.w,
+                align,
+                Point::new(rect.x, rect.y),
+                parse_markup,
+            )
+        };
         let paragraphs: Vec<String> = text.split('\n').map(ToString::to_string).collect();
         // Tight allocated rect: never claims empty slack below flow text (preventing false overlap),
         // while preserving `rect.h` cap so real overflow (`measured.height > rect.h`) is always caught!

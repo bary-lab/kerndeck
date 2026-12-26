@@ -102,7 +102,7 @@ pub struct RichSegment {
     pub style: TextStyle,
 }
 
-/// Parse lightweight inline markup (`**bold**` and `` `mono` ``) into styled segments.
+/// Parse lightweight inline markup (`***bold-italic***`, `**bold**`, `*italic*`, and `` `mono` ``) into styled segments.
 pub fn parse_inline_markup(input: &str, base: TextStyle) -> Vec<RichSegment> {
     let mut out = Vec::new();
     let mut cur = String::new();
@@ -110,6 +110,36 @@ pub fn parse_inline_markup(input: &str, base: TextStyle) -> Vec<RichSegment> {
     let mut i = 0;
 
     while i < chars.len() {
+        // Bold + Italic: ***...***
+        if i + 2 < chars.len()
+            && chars[i] == '*'
+            && chars[i + 1] == '*'
+            && chars[i + 2] == '*'
+            && let Some(close) = find_triple_star(&chars, i + 3)
+        {
+            if !cur.is_empty() {
+                out.push(RichSegment {
+                    text: std::mem::take(&mut cur),
+                    style: base,
+                });
+            }
+            let inner: String = chars[i + 3..close].iter().collect();
+            if !inner.is_empty() {
+                let mut st = base;
+                st.weight = if base.weight >= FontWeight::Bold {
+                    FontWeight::Black
+                } else {
+                    FontWeight::Bold
+                };
+                st.italic = true;
+                out.push(RichSegment {
+                    text: inner,
+                    style: st,
+                });
+            }
+            i = close + 3;
+            continue;
+        }
         // Bold: **...**
         if i + 1 < chars.len()
             && chars[i] == '*'
@@ -136,6 +166,31 @@ pub fn parse_inline_markup(input: &str, base: TextStyle) -> Vec<RichSegment> {
                 });
             }
             i = close + 2;
+            continue;
+        }
+        // Italic: *...* (must not have inner leading/trailing spaces so math `2 * 3 * 4` stays literal)
+        if chars[i] == '*'
+            && i + 2 < chars.len()
+            && !chars[i + 1].is_whitespace()
+            && chars[i + 1] != '*'
+            && let Some(close) = find_single_star(&chars, i + 1)
+        {
+            if !cur.is_empty() {
+                out.push(RichSegment {
+                    text: std::mem::take(&mut cur),
+                    style: base,
+                });
+            }
+            let inner: String = chars[i + 1..close].iter().collect();
+            if !inner.is_empty() {
+                let mut st = base;
+                st.italic = true;
+                out.push(RichSegment {
+                    text: inner,
+                    style: st,
+                });
+            }
+            i = close + 1;
             continue;
         }
         // Inline code: `...`
@@ -175,11 +230,39 @@ pub fn parse_inline_markup(input: &str, base: TextStyle) -> Vec<RichSegment> {
     out
 }
 
+fn find_triple_star(chars: &[char], start: usize) -> Option<usize> {
+    let mut j = start;
+    while j + 2 < chars.len() {
+        if chars[j] == '*' && chars[j + 1] == '*' && chars[j + 2] == '*' {
+            return Some(j);
+        }
+        j += 1;
+    }
+    None
+}
+
 fn find_double_star(chars: &[char], start: usize) -> Option<usize> {
     let mut j = start;
     while j + 1 < chars.len() {
         if chars[j] == '*' && chars[j + 1] == '*' {
             return Some(j);
+        }
+        j += 1;
+    }
+    None
+}
+
+fn find_single_star(chars: &[char], start: usize) -> Option<usize> {
+    let mut j = start;
+    while j < chars.len() {
+        if chars[j] == '\n' {
+            return None;
+        }
+        if chars[j] == '*' {
+            if j > start && !chars[j - 1].is_whitespace() && chars.get(j + 1) != Some(&'*') {
+                return Some(j);
+            }
+            return None;
         }
         j += 1;
     }
@@ -301,7 +384,10 @@ fn tokenize_rich_atoms(reg: &FontRegistry, segments: &[RichSegment]) -> Vec<Styl
                 continue;
             }
 
-            // Latin / numeric / symbol word chunk (splits after hyphens/slashes for clean wrapping).
+            // Latin / numeric / symbol word chunk:
+            // - Breaks after hyphens / em-dashes cleanly.
+            // - Keeps short unit slashes intact (`tok/s`, `GB/s`, `Q1/Q2`, `A/B`, `24/7`, `H200/B200`)
+            //   while still allowing long URLs and file paths to break after `/`.
             let mut buf = String::new();
             while i < chars.len() {
                 let c = chars[i];
@@ -319,8 +405,24 @@ fn tokenize_rich_atoms(reg: &FontRegistry, segments: &[RichSegment]) -> Vec<Styl
                 }
                 buf.push(c);
                 i += 1;
-                if matches!(c, '-' | '/' | '—') && i < chars.len() && !is_no_line_start(chars[i]) {
+                if matches!(c, '-' | '—') && i < chars.len() && !is_no_line_start(chars[i]) {
                     break;
+                }
+                if c == '/' && i < chars.len() && !is_no_line_start(chars[i]) {
+                    // Look ahead to see how long the segment after `/` is.
+                    let mut look = i;
+                    while look < chars.len()
+                        && !matches!(chars[look], ' ' | '\t' | '\n' | '\r' | '/' | '-')
+                        && !is_cjk_char(chars[look])
+                    {
+                        look += 1;
+                    }
+                    let tail_len = look - i;
+                    let total_token_len = buf.chars().count() + tail_len;
+                    // Only break after `/` for long paths/URLs, never short compound units like `tok/s` or `GB/s`.
+                    if total_token_len >= 12 && tail_len >= 4 {
+                        break;
+                    }
                 }
             }
             let width = measure_single_line(reg, &buf, &seg.style);
@@ -336,7 +438,7 @@ fn tokenize_rich_atoms(reg: &FontRegistry, segments: &[RichSegment]) -> Vec<Styl
     atoms
 }
 
-/// Lay out plain text (with optional inline `**bold**` / `` `code` `` markup) within `max_width` starting at `origin`.
+/// Lay out plain text (with optional inline `**bold**` / `*italic*` / `` `code` `` markup) within `max_width`.
 pub fn layout_text(
     reg: &FontRegistry,
     text: &str,
@@ -355,6 +457,68 @@ pub fn layout_text(
         }]
     };
     layout_rich_text(reg, &segments, style, max_width, align, origin)
+}
+
+/// Optically balanced multi-line headline layout (eliminates 1-word orphans on 2–4 line titles
+/// while strictly preserving the exact same line count and bounding box `max_width`).
+pub fn layout_balanced_text(
+    reg: &FontRegistry,
+    text: &str,
+    style: TextStyle,
+    max_width: f32,
+    align: TextAlign,
+    origin: Point,
+    parse_markup: bool,
+) -> MeasuredText {
+    let greedy = layout_text(reg, text, style, max_width, align, origin, parse_markup);
+    // Only balance multi-line headlines (2..=4 lines) without explicit hard newlines.
+    if greedy.lines.len() < 2 || greedy.lines.len() > 4 || text.contains('\n') {
+        return greedy;
+    }
+    let target_lines = greedy.lines.len();
+    let segments = if parse_markup {
+        parse_inline_markup(text, style)
+    } else {
+        vec![RichSegment {
+            text: text.to_string(),
+            style,
+        }]
+    };
+
+    // Binary search narrowest effective wrap width `w_opt` that preserves `target_lines`.
+    let mut lo = (max_width * 0.52).max(60.0);
+    let mut hi = max_width;
+    let mut best_w = max_width;
+    for _ in 0..8 {
+        let mid = (lo + hi) * 0.5;
+        let cand = layout_rich_text(reg, &segments, style, mid, TextAlign::Left, origin);
+        if cand.lines.len() <= target_lines {
+            best_w = mid;
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+    }
+    if (max_width - best_w) < 6.0 {
+        return greedy;
+    }
+    // Re-wrap at `best_w`, then re-align lines inside full `max_width` so Center/Right alignment stays centered in the box!
+    let mut balanced = layout_rich_text(reg, &segments, style, best_w, TextAlign::Left, origin);
+    if align != TextAlign::Left {
+        for line in &mut balanced.lines {
+            let new_x = match align {
+                TextAlign::Left => origin.x,
+                TextAlign::Center => origin.x + ((max_width - line.width) * 0.5).max(0.0),
+                TextAlign::Right => origin.x + (max_width - line.width).max(0.0),
+            };
+            let dx = new_x - line.x;
+            line.x = new_x;
+            for span in &mut line.spans {
+                span.x += dx;
+            }
+        }
+    }
+    balanced
 }
 
 pub fn layout_rich_text(
@@ -593,5 +757,49 @@ mod tests {
         let m = layout_text(&reg, url, style, 180.0, TextAlign::Left, Point::new(0.0, 0.0), false);
         assert!(m.lines.len() >= 3);
         assert!(m.width <= 185.0, "width exceeded box: {}", m.width);
+    }
+
+    #[test]
+    fn preserves_short_unit_slashes_like_tok_per_sec() {
+        let reg = FontRegistry::load_system();
+        let style = TextStyle {
+            size_pt: 11.0,
+            ..TextStyle::default()
+        };
+        let copy = "Memory-optimized pods sustain 145 tok/s per user at 128K context.";
+        let m = layout_text(&reg, copy, style, 172.0, TextAlign::Left, Point::new(0.0, 0.0), false);
+        for line in &m.lines {
+            let s: String = line.spans.iter().map(|sp| sp.text.as_str()).collect();
+            assert!(!s.ends_with("tok/"), "split unit slash awkwardly: '{s}'");
+        }
+    }
+
+    #[test]
+    fn parses_inline_italic_and_bold_italic_without_breaking_math() {
+        let base = TextStyle::default();
+        let segs = parse_inline_markup("Achieve *zero* overflow with ***full*** parity (2 * 3 * 4)", base);
+        assert!(segs.iter().any(|s| s.text == "zero" && s.style.italic && !s.style.weight.is_bold()));
+        assert!(segs.iter().any(|s| s.text == "full" && s.style.italic && s.style.weight.is_bold()));
+        let joined: String = segs.iter().map(|s| s.text.as_str()).collect();
+        assert!(joined.contains("2 * 3 * 4"));
+    }
+
+    #[test]
+    fn balances_multiline_headlines_to_eliminate_orphans() {
+        let reg = FontRegistry::load_system();
+        let style = TextStyle {
+            size_pt: 28.0,
+            weight: FontWeight::Bold,
+            ..TextStyle::default()
+        };
+        let title = "Photonic KV-Cache & Disaggregated Inference Architecture for AI";
+        let greedy = layout_text(&reg, title, style, 560.0, TextAlign::Center, Point::new(0.0, 0.0), false);
+        let balanced = layout_balanced_text(&reg, title, style, 560.0, TextAlign::Center, Point::new(0.0, 0.0), false);
+        assert_eq!(greedy.lines.len(), balanced.lines.len());
+        if balanced.lines.len() == 2 {
+            let g_diff = (greedy.lines[0].width - greedy.lines[1].width).abs();
+            let b_diff = (balanced.lines[0].width - balanced.lines[1].width).abs();
+            assert!(b_diff <= g_diff, "balanced lines should be at least as even as greedy: {b_diff} vs {g_diff}");
+        }
     }
 }
