@@ -8,12 +8,12 @@
 
 > **彻底终结 AI 生成 PPT 的文字溢出、框体重叠，以及 400 MB+ Chromium / LibreOffice 笨重导出管线。**
 >
-> 一份紧凑的声明式 `.kd` 源码（完整规范 `< 1,000 tokens`），基于**真实 TrueType 字形度量与中英混排断行引擎**，单次编译原生无损输出三大目标：
-> 1. **原生可编辑 `.pptx`（ISO/IEC 29500 OOXML）** — 完美支持 PowerPoint、Keynote 与 WPS 二次编辑，内含 `<a:latin>` + `<a:ea>` 中英双字体 Run、原生 `<a:tbl>` 数据表、`<p:grpSp>` 组合矢量图表与演讲者备注。
-> 2. **印刷级矢量 `.pdf`（PDF 1.7）** — 内置纯 Rust TrueType 字形子集化器（`CIDFontType2` + `Identity-H` + `ToUnicode` CMap），55 MB 系统 CJK 字体自动压缩至 `< 30 KB`，12 页双语路演 PDF 仅 `175 KB` 且支持全文中英文检索复制。
-> 3. **高清逐页 `.png` 审稿图** — 纯 Rust 解析抗锯齿 SDF 图形与 TTF 轮廓光栅化器，与 Poppler PDF 渲染达到 99.9%+ 像素一致性。
+> 一份紧凑的声明式 `.kd` 源码（完整规范 `< 1,000 tokens`），基于**真实 TrueType 字形度量、视觉平衡断行与中英混排引擎**，单次编译原生无损输出三大目标：
+> 1. **原生可编辑 `.pptx`（ISO/IEC 29500 OOXML）** — 完美支持 PowerPoint、Keynote 与 WPS 二次编辑，内含 `<a:latin>` + `<a:ea>` 中英双字体、原生 `<a:tbl>` 数据表、`--native-charts` 原生可编辑 `<c:chartSpace>` 图表或像素级 `<p:grpSp>` 矢量图、去重 `<p:pic>` PNG/JPEG 原生插图、外部超链接、动态同步品牌 `theme1.xml` 母版与演讲者备注。
+> 2. **印刷级矢量 `.pdf`（PDF 1.7）** — 内置纯 Rust TrueType 字形子集化器（`CIDFontType2` + `Identity-H` + `ToUnicode` CMap），55 MB 系统 CJK 字体自动压缩至 `< 30 KB`，支持原生 JPEG/PNG（含透明 `/SMask`）插图、可点击目录与超链接（`/Link`）、矢量渐变、`/Outlines` 书签及完整 `/Info` 元数据。
+> 3. **多核并行高清 `.png` 审稿图** — 纯 Rust 无锁并行 SDF + TTF 轮廓光栅化器，12 页 1080p `.png` + `.pptx` + `.pdf` 三端齐发仅 **`160.7 ms`**（**比 Chrome 仅导出单个 `.pdf` 还快 3.5×**）。
 
-![KernDeck 5 套商业咨询与发布会级内置主题](assets/themes_gallery.png)
+![KernDeck 7 套商业咨询、金融研报与发布会级内置主题](assets/themes_gallery.png)
 
 ---
 
@@ -23,48 +23,55 @@
 
 | 评估维度 | **KernDeck (`release-lite`)** | `python-pptx 1.0.2` | `ReportLab 5.2.0` | `Chrome 159 Headless` |
 | :--- | :--- | :--- | :--- | :--- |
-| **单二进制 / 运行时磁盘体积** | **0.70 MB** 全功能（**0.67 MB** 轻量档） | 92.8 MB（132×） | 76.0 MB（108×） | 1,504.4 MB（2,146×） |
+| **单二进制 / 运行时磁盘体积** | **0.80 MB** 全功能（**0.75 MB** 轻量档） | 90.9 MB（114×） | 74.7 MB（94×） | 1,504.4 MB（1,888×） |
 | **外部运行时依赖** | **0**（全工作区仅 2 个 Rust crate：`ttf-parser`、`miniz_oxide`） | Python + lxml + Pillow | Python + Pillow | 完整 Chromium 浏览器 |
-| **CLI 冷启动耗时（中位数）** | **1.83–4.36 ms** | 127.1 ms | 110.1 ms | 734.7 ms（空白 PDF 启动） |
-| **12 页中英双语融资路演 Deck** | **32.2 ms** `.pptx` · **38.3 ms** `.pdf` · **47.2 ms** **双端同时导出** | 139.9 ms（仅 `.pptx`） | 不支持 | 714.5 ms（仅 `.pdf`） |
-| **6 页 A4 深度技术财务研报** | **38.5 ms** `.pdf` · **46.4 ms** **`.pptx + .pdf` 双端** | 不支持 | 246.1 ms（仅 `.pdf`） | 716.5 ms（仅 `.pdf`） |
-| **10 项 AI 极端混沌负载零缺陷率** | **10 / 10 (100.0%)**（4.3–19.4 ms 收敛） | **0 / 10 (0.0%)** | 不适用 | **0 / 10 (0.0%)** |
+| **CLI 冷启动耗时（15 次中位数）** | **1.72 ms** | 64.1 ms（37×） | 36.4 ms（21×） | 512.8 ms（298×） |
+| **12 页双语路演（`.pptx` + `.pdf`）** | **28.9 ms** `.pptx` · **31.3 ms** `.pdf` · **38.4 ms** **双端齐发** | 94.7 ms（仅 `.pptx`） | 不支持 | 568.0 ms（仅 `.pdf`） |
+| **12 页双语路演（含 12× 1080p PNG）** | **160.7 ms**（`.pptx` + `.pdf` + 12× 并行 `.png`） | 不支持 | 不支持 | 不支持 |
+| **6 页 A4 深度技术财务研报** | **32.3 ms** `.pdf` · **35.5 ms** **`.pptx + .pdf` 双端** | 不支持 | 188.3 ms（仅 `.pdf`） | 594.7 ms（仅 `.pdf`） |
+| **12 项 AI 极端混沌负载零缺陷率** | **12 / 12 (100.0%)**（3.3–16.8 ms 收敛） | **0 / 12 (0.0%)** | 不适用 | **0 / 12 (0.0%)** |
 
 完整同机实测环境、脚本与原始 JSON 数据见 [`BENCHMARK_REPORT.md`](BENCHMARK_REPORT.md) 与 [`benchmarks/run_ab_benchmark.py`](benchmarks/run_ab_benchmark.py)。
 
 ---
 
-## 杀手级特性：`eval --autofix` 确定性版面质检与零溢出自愈
+## 杀手级特性：`eval --autofix` 确定性版面质检、留白遥测与自愈
 
-传统 `python-pptx` 盲目硬编码坐标、浏览器导出直接静默裁切（`overflow: hidden`）；而 KernDeck 基于真实字形包围盒与 WCAG 2.1 亮度公式逐元素精准检测 5 类版面缺陷：
+传统 `python-pptx` 盲目硬编码坐标、浏览器导出直接静默裁切（`overflow: hidden`）；而 KernDeck 基于真实字形包围盒、WCAG 2.1 亮度公式与 **48×27 网格留白遥测** 逐元素精准审计：
 
 - **`text_overflow`**：精确捕捉文字水平或垂直超出容器边界。
 - **`element_overlap`**：检测卡片、列容器、标题、图表与标注框之间的像素级重叠碰撞。
 - **`margin_violation`**：防止内容越过安全留白边界或撞击页脚/页码区。
 - **`font_too_small`**：强制守护商业演示可读字号下限（PPT 正文 `>= 10.0pt`，A4 研报 `>= 8.5pt`）。
-- **`wcag_contrast`**：严格校验 WCAG 2.1 AA 对比度（正文 `>= 4.5:1`，大字/粗体 `>= 3.0:1`），亮色表头自动翻转高对比深邃文字。
+- **`wcag_contrast`**：严格校验 WCAG 2.1 AA 对比度（正文 `>= 4.5:1`，大字/粗体 `>= 3.0:1`），自动翻转极性。
+- **`composition` 构图遥测**：在 `eval --json` 与 MCP `eval_layout` 中输出每页 `whitespace_pct` 留白率、中英双语字数、视觉锚点检测与密度优化建议。
 
-执行 `--autofix` 后，引擎按确定性流水线自动修复对比度、抬升过小字号、无损微调间距，并对超载组件执行**基于权重的语义智能拆页**（保留引语与首段上下文、自动为拆页表格复用表头、均匀拆分长列表/卡片网格/代码块/时间轴），直至收敛到 **`0` 缺陷（100/100 满分）**。
+执行 `--autofix` 后，引擎按确定性流水线自动修复对比度、抬升过小字号、无损微调间距，并对超载组件执行**基于权重的语义智能拆页**（长列表、带自动复用表头的超大表格、卡片网格、进度条列表、代码块、时间轴与长段落），直至收敛到 **`0` 缺陷（100/100 满分）**。
 
 ![KernDeck eval --autofix 修复前后对比图](assets/autofix_before_after.png)
 
 ---
 
-## 商业级实战大样本（全部 0 缺陷 + 逐页人工视觉审稿）
+## 商业级实战大样本（7 份源码 · 40 页全覆盖 · 全部 0 缺陷人工审稿）
 
-仓库 [`examples/`](examples/) 内置 5 份完整商业示范文件，全部通过 `kerndeck eval` **0 缺陷满分**、OOXML 严格结构校验及 Poppler 中英文 PDF 文本抽取验证：
+仓库 [`examples/`](examples/) 内置 7 份商业示范文件，全部通过 `kerndeck eval` **0 缺陷满分**、OOXML 严格结构校验及 Poppler 中英文 PDF 文本抽取验证：
 
-| 示范案例 | 源码文件 | 页数 | 三端实测体积 | 主题 |
+| 示范案例 | 源码文件 | 页数 | 核心特性覆盖 | 主题 |
 | :--- | :--- | :-: | :--- | :--- |
-| **1. AI 基础设施 B 轮融资路演 Deck（中英双语）** | [`examples/01_ai_infra_pitch_deck.kd`](examples/01_ai_infra_pitch_deck.kd) | 12 | `53.8 KB` `.pptx` · `175.0 KB` `.pdf` · 12× 1080p PNG | `executive` |
-| **2. 分布式 AI 推理架构与财务深度研报（A4）** | [`examples/02_tech_financial_research_report.kd`](examples/02_tech_financial_research_report.kd) | 6 | `176.3 KB` `.pdf` · `34.9 KB` `.pptx` · 6× 高清 PNG | `editorial` |
-| **3. 极简深色硬件新品发布会 Keynote（`NOVA-X1`）** | [`examples/03_dark_product_launch_keynote.kd`](examples/03_dark_product_launch_keynote.kd) | 8 | `31.4 KB` `.pptx` · `151.2 KB` `.pdf` · 8× 1080p PNG | `keynote-dark` |
-| **4. 主题巡礼：`venture` & `ivory`** | [`examples/04_theme_venture.kd`](examples/04_theme_venture.kd)、[`examples/05_theme_ivory.kd`](examples/05_theme_ivory.kd) | 2 + 2 | 原生 `.pptx` + `.pdf` + `.png` | `venture`, `ivory` |
+| **1. AI 基础设施 B 轮融资路演 Deck（中英双语）** | [`examples/01_ai_infra_pitch_deck.kd`](examples/01_ai_infra_pitch_deck.kd) | 12 | `54.4 KB` `.pptx` · `176.2 KB` `.pdf` · 趋势 KPI、7 种图表、Rust 高亮、备注 | `executive` |
+| **2. 分布式 AI 推理架构与财务深度研报（A4）** | [`examples/02_tech_financial_research_report.kd`](examples/02_tech_financial_research_report.kd) | 6 | `188.3 KB` `.pdf` · `35.8 KB` `.pptx` · 机构来源脚注、DCF 估值敏感性矩阵 | `editorial` |
+| **3. 极简深色硬件新品发布会 Keynote（`NOVA-X1`）** | [`examples/03_dark_product_launch_keynote.kd`](examples/03_dark_product_launch_keynote.kd) | 8 | `31.9 KB` `.pptx` · `151.3 KB` `.pdf` · 径向光晕暗夜主视觉、参数矩阵 | `keynote-dark` |
+| **4. 机构级战略与 EBITDA 价值桥分析报告** | [`examples/06_consulting_strategy_bridge.kd`](examples/06_consulting_strategy_bridge.kd) | 8 | 可点击 `toc`、麦肯锡 `waterfall` 瀑布桥、气泡 `scatter`、`progress`、`quote`、原生 `image`、SQL+Rust `code`、`link` | `financial` |
+| **5. 主题巡礼：`venture` / `ivory` / `swiss`** | [`04_theme_venture.kd`](examples/04_theme_venture.kd)、[`05_theme_ivory.kd`](examples/05_theme_ivory.kd)、[`07_theme_swiss.kd`](examples/07_theme_swiss.kd) | 2+2+2 | 7 套主题完整 WCAG 对比度与三端一致性覆盖 | `venture`, `ivory`, `swiss` |
 
 <table>
   <tr>
     <td width="50%"><img src="assets/showcase_pitch_p01.png" alt="中英双语融资路演封面" /><br/><sub><b>样本 1（第 1 页）：</b>中英双语 B 轮融资路演封面（<code>executive</code>）</sub></td>
-    <td width="50%"><img src="assets/showcase_pitch_p06.png" alt="ARR 增长与 KPI 卡片" /><br/><sub><b>样本 1（第 6 页）：</b>带迷你趋势图的 KPI 卡片 + 面积折线图（<code>executive</code>）</sub></td>
+    <td width="50%"><img src="assets/showcase_pitch_p04.png" alt="技术架构流与代码高亮" /><br/><sub><b>样本 1（第 4 页）：</b>解耦式推理架构流 + Rust 语法高亮代码块（<code>executive</code>）</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="assets/showcase_strategy_p03.png" alt="EBITDA 瀑布价值桥与估值倍数表" /><br/><sub><b>样本 4（第 3 页）：</b>Adjusted EBITDA 瀑布桥 + 同业估值表 + 来源脚注（<code>financial</code>）</sub></td>
+    <td width="50%"><img src="assets/showcase_strategy_p04.png" alt="气泡前沿图与 OKR 进度条" /><br/><sub><b>样本 4（第 4 页）：</b>多维气泡前沿图 + OKR 进度条 + 衬线拉引语（<code>financial</code>）</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="assets/showcase_keynote_p02.png" alt="深色新品发布会主视觉" /><br/><sub><b>样本 3（第 2 页）：</b>径向光晕极简深色新品发布主视觉（<code>keynote-dark</code>）</sub></td>
@@ -74,7 +81,7 @@
 
 <p align="center">
   <img src="assets/showcase_report_p05.png" alt="A4 财务预测与 DCF 估值研报" width="58%" /><br/>
-  <sub><b>样本 2（第 5 页）：</b>机构级 A4 财务模型与 DCF 敏感性矩阵（<code>editorial</code> 衬线中英混排）</sub>
+  <sub><b>样本 2（第 5 页）：</b>机构级 A4 财务模型、DCF 敏感性矩阵与估值方法论脚注（<code>editorial</code> 衬线中英混排）</sub>
 </p>
 
 ---
@@ -83,34 +90,44 @@
 
 ### 1. 编译超轻量生产二进制
 ```bash
-# 全功能档（0.70 MB）：PPTX + 矢量 PDF + 原生 PNG + Eval/Autofix + Inspect + MCP
+# 全功能档（0.80 MB）：PPTX + 原生图表 + 矢量 PDF + 多核并行 PNG + Eval/Diff + MCP
 cargo build --profile release-lite -p kerndeck-cli
 
-# 极简轻量档（0.67 MB）：PPTX + 矢量 PDF + Eval/Autofix + Inspect + MCP（裁剪 PNG 光栅化器）
+# 极简轻量档（0.75 MB）：PPTX + 原生图表 + 矢量 PDF + Eval/Diff + MCP（裁剪 PNG 光栅化器）
 cargo build --profile release-lite -p kerndeck-cli --no-default-features
 ```
 
-### 2. 三端编译、版面质检、一键自愈与合规校验
+### 2. 脚手架初始化、三端编译、质检自愈、回归对比与实时预览
 ```bash
-# 一键将单份 .kd 编译为可编辑 .pptx、印刷级矢量 .pdf 及 1920×1080 审稿 .png
+# 一键初始化商业模板（deck | report | keynote | strategy）
+./target/release-lite/kerndeck init strategy my_board_deck.kd
+
+# 将单份 .kd 编译为可编辑 .pptx、印刷级矢量 .pdf 及 1920×1080 并行审稿 .png
 ./target/release-lite/kerndeck build examples/01_ai_infra_pitch_deck.kd -o out/pitch -s 2.0
 
-# 执行版面质检（文字溢出 / 框体重叠 / 安全边距 / 字号下限 / WCAG 对比度）
-./target/release-lite/kerndeck eval benchmarks/chaos_demo.kd
+# 导出带原生双击可编辑 DrawingML <c:chartSpace> 数据图表的 .pptx
+./target/release-lite/kerndeck build examples/01_ai_infra_pitch_deck.kd -o out/pitch -f pptx --native-charts
 
-# 自动迭代修复直至 0 缺陷，并将修复后的规范 DSL 写回文件
+# 版面质检 + 留白构图遥测（溢出 / 重叠 / 边距 / 字号 / WCAG 对比度 / 留白率）
+./target/release-lite/kerndeck eval examples/06_consulting_strategy_bridge.kd --json
+
+# 自动迭代自愈直至 0 缺陷，并将规范 DSL 写回文件
 ./target/release-lite/kerndeck eval benchmarks/chaos_demo.kd --autofix --write fixed.kd
 
-# 编译时自动开启 --autofix 零溢出安全门禁
-./target/release-lite/kerndeck build benchmarks/chaos_demo.kd --autofix -o out/fixed
+# 对比两版 .kd 的版面几何偏移、留白变化与 QA 缺陷回归
+./target/release-lite/kerndeck diff old.kd new.kd --strict
 
-# 直接校验生成的 OOXML .pptx 或 PDF 1.7 规范结构
+# 规范格式化 & 亚 40ms 实时监听热重载
+./target/release-lite/kerndeck fmt my_board_deck.kd --write
+./target/release-lite/kerndeck watch my_board_deck.kd -o out/live -f png
+
+# 直接校验生成的 OOXML .pptx（含 native_charts / media）或 PDF 1.7 规范结构
 ./target/release-lite/kerndeck inspect out/pitch/01_ai_infra_pitch_deck.pptx
 ./target/release-lite/kerndeck inspect out/pitch/01_ai_infra_pitch_deck.pdf
 ```
 
 ### 3. 接入 AI Agent（极简 5 工具 MCP stdio 服务）
-KernDeck 内置零依赖 **MCP JSON-RPC 2.0 stdio 服务**，仅暴露 5 个高内聚工具（`get_dsl_spec`、`list_themes`、`eval_layout`、`autofix_document`、`render_document`），上下文开销极低：
+KernDeck 内置零依赖 **MCP JSON-RPC 2.0 stdio 服务**，仅暴露 5 个高内聚工具（`get_dsl_spec`、`list_themes`、`eval_layout`、`autofix_document`、`render_document`）：
 
 ```json
 {
@@ -123,11 +140,11 @@ KernDeck 内置零依赖 **MCP JSON-RPC 2.0 stdio 服务**，仅暴露 5 个高�
 }
 ```
 
-### 4. 一键运行全量工程门禁
+### 4. 一键运行全量工程发布门禁
 ```bash
 ./scripts/check_release_gates.sh
 ```
-自动验证：工作区 34 项单元/OOXML/Poppler PDF/百页压测/混沌测试/MCP E2E（`-D warnings`）、`clippy --all-targets -D warnings`、轻量档 `<= 1.2 MB`、全功能档 `<= 2.5 MB`、冷启动 `< 20 ms` 及 5 份示例 0 缺陷满分。
+自动验证：工作区 46 项单元/OOXML/原生图表/Poppler PDF/200 页压测/混沌测试/MCP E2E（`-D warnings`）、`clippy --all-targets -D warnings`、轻量档 `<= 1.2 MB`、全功能档 `<= 2.5 MB`、冷启动 `< 20 ms`、`init`/`fmt --check` 以及全部 7 份示例（40 页）0 缺陷满分。
 
 ---
 
@@ -135,13 +152,13 @@ KernDeck 内置零依赖 **MCP JSON-RPC 2.0 stdio 服务**，仅暴露 5 个高�
 
 | Crate | 核心职责 | 第三方依赖 |
 | :--- | :--- | :--- |
-| `kerndeck-core` | RGBA 色彩与 WCAG 2.1 算法、统一 `Scene` 渲染指令流、零依赖 JSON、CRC32、Deflate/Zlib、XML 校验器 | `miniz_oxide` |
-| `kerndeck-font` | 惰性按需加载系统 TTF/TTC、中英混排与中文避头尾（Kinsoku）、行内 `**加粗**`/`` `代码` ``、纯 Rust TTF 子集化 | `ttf-parser` |
-| `kerndeck-dsl` | 手写递归下降 `.kd` 解析器、AST、确定性序列化器（支撑 `--autofix` 回写）与 `< 1,000 tokens` AI 规范 | 无 |
-| `kerndeck-layout` | 两阶段 Flexbox/Grid 弹性布局、A4 研报自动流式分页、5 套主题、7 种商业矢量图表及全套商业组件 | 无 |
-| `kerndeck-eval` | 精确碰撞/溢出/边距/字号/WCAG 检测引擎 + 权重感知多策略 `--autofix` 求解器 | 无 |
-| `kerndeck-pptx` | 原生 ISO/IEC 29500 OOXML `.pptx` 编译器（`<a:tbl>`、`<p:grpSp>`、`<a:ea>`、备注页）与严格校验器 | 无 |
-| `kerndeck-pdf` | PDF 1.7 矢量编译器（子集化 `CIDFontType2`、`Identity-H`、`ToUnicode`、矢量渐变、书签）与 xref 校验器 | 无 |
-| `kerndeck-png` | 纯 Rust 解析抗锯齿圆角 SDF、高斯阴影、TTF 扫描线轮廓光栅化器与 PNG 编码器 | 无 |
-| `kerndeck-mcp` | 极简 5 工具 MCP JSON-RPC 2.0 stdio 服务器 | 无 |
-| `kerndeck-cli` | 统一命令行入口（`build` / `eval` / `inspect` / `spec` / `themes` / `mcp`）与 `full`/`lite` 编译档位 | 无 |
+| `kerndeck-core` | RGBA/WCAG 算法、统一 `Scene`/`NativeChart`、纯 Rust PNG/JPEG 解码、JSON、CRC32、Deflate、XML 校验器 | `miniz_oxide` |
+| `kerndeck-font` | 惰性跨平台 TTF/TTC 加载、中英避头尾（Kinsoku）、视觉平衡标题、非断行单位斜杠、`*斜体*`/`**粗体**`/`` `代码` ``、TTF 子集化 | `ttf-parser` |
+| `kerndeck-dsl` | 手写递归下降 `.kd` 解析器、AST、规范格式化序列化器（支撑 `fmt` 与 `--autofix`）与 `< 1,000 tokens` AI 规范 | 无 |
+| `kerndeck-layout` | 两阶段 Flexbox/Grid 弹性布局、A4 研报自动分页、7 套主题、9 种图表及 `toc`/`quote`/`progress`/`image`/`footnote` 组件 | 无 |
+| `kerndeck-eval` | 精确碰撞/溢出/边距/字号/WCAG 检测 + 48×27 构图留白遥测 + 权重感知 `--autofix` 求解器 | 无 |
+| `kerndeck-pptx` | 原生 ISO/IEC 29500 OOXML 编译器（`<a:tbl>`、`<c:chartSpace>`、`<p:grpSp>`、`<p:pic>`、动态 `theme1.xml`、超链接、备注）与校验器 | 无 |
+| `kerndeck-pdf` | PDF 1.7 矢量编译器（子集化 `CIDFontType2`、`ToUnicode`、可点击 `/Link`、JPEG/PNG `/XObject`、`/Outlines`、`/Info`）与校验器 | 无 |
+| `kerndeck-png` | 纯 Rust `std::thread::scope` 多核并行 SDF + TTF 扫描线光栅化器与自适应 RGB8/RGBA8 PNG 编码器 | 无 |
+| `kerndeck-mcp` | 极简 5 工具 MCP JSON-RPC 2.0 stdio 服务器（支持 `native_charts`、`autofix` 与构图遥测） | 无 |
+| `kerndeck-cli` | 统一命令行入口（`build`/`eval`/`diff`/`inspect`/`init`/`fmt`/`watch`/`spec`/`themes`/`mcp`）与 `full`/`lite` 档位 | 无 |

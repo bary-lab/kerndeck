@@ -1,6 +1,6 @@
 # KernDeck DSL (`.kd`) & Tooling Reference
 
-> **AI Token Budget:** Run `kerndeck spec` (or call MCP tool `get_dsl_spec`) to retrieve the ultra-compact `< 1,000`-token system prompt spec. This document provides the full human & agent reference for every syntax element, widget, theme, CLI flag, and MCP method.
+> **AI Token Budget:** Run `kerndeck spec` (or call MCP tool `get_dsl_spec`) to retrieve the ultra-compact `< 1,000`-token system prompt spec. This document provides the complete reference for every syntax block, chart type, widget, theme, CLI command, and MCP method.
 
 ---
 
@@ -9,24 +9,29 @@
 ```kd
 doc {
   kind: deck                  // deck | report
-  theme: executive            // executive | keynote-dark | editorial | venture | ivory
+  theme: executive            // executive | keynote-dark | editorial | venture | ivory | swiss | financial
   size: 16:9                  // 16:9 | 4:3 | a4 | letter
   title: "Series B Deck"
   subtitle: "Optional Subtitle"
   author: "Helios AI · Q4 2026"
+  subject: "Institutional Financing Presentation"     // embedded in PDF /Info & OOXML core.xml
+  keywords: "AI Infra, KV-Cache, Series B"            // embedded in PDF /Info & OOXML core.xml
   footer: "CONFIDENTIAL"
+  accent: "#1D4ED8"           // optional brand accent override (auto-enforces WCAG AA contrast!)
   font_scale: 1.0             // optional global typographic scale (0.65..1.5)
 }
 ```
 
-### Built-In Consulting & Keynote Themes
+### 7 Built-In WCAG-Verified Themes
 | Theme Slug | Aesthetic Profile | Best For |
 | :--- | :--- | :--- |
 | `executive` | Crisp Alabaster + Deep Navy (`#0B1E3F`) + Sapphire (`#1D4ED8`) | Board decks, Series A–C fundraising, McKinsey-style strategy |
 | `keynote-dark` | Obsidian (`#090D18`) + Electric Cyan (`#38BDF8`) + Violet Glow | Hardware launches, AI developer keynotes, dark-room demos |
-| `editorial` | Clean White + Georgia / Songti SC Serif + Ink Navy (`#1E3A8A`) | Equity research reports, A4 whitepapers, technical briefings |
+| `editorial` | Clean White + Georgia / Songti SC Serif + Ink Navy (`#1E3A5F`) | Equity research reports, A4 whitepapers, technical briefings |
 | `venture` | Deep Indigo (`#1E1B4B`) + Venture Violet (`#6366F1`) + Cyan | High-growth startup narratives, product vision decks |
 | `ivory` | Warm Ivory (`#FAF8F3`) + Forest Emerald (`#14332A`) + Amber | Sovereign funds, private equity, luxury strategy reviews |
+| `swiss` | Pure White + Jet Black (`#0A0A0A`) + Vermilion (`#DC2626`), sharp 3pt radii, zero drop shadows | Bauhaus design reviews, architectural & engineering specs |
+| `financial` | Warm Salmon-Parchment (`#FFF6EE`) + Deep Burgundy (`#881337`) + Oxford Navy + Serif Display | FT-grade institutional financial bridges, M&A memos, earnings decks |
 
 ---
 
@@ -47,7 +52,7 @@ doc {
 
 ## 3. Flexbox & Grid Layout Containers
 
-Never hardcode `x, y, width, height` pixels. Compose responsive structures with:
+Never hardcode pixel coordinates. Compose responsive structures with:
 
 ```kd
 row gap=14 align=stretch grow=1 {
@@ -62,89 +67,96 @@ grid cols=3 weights=[1.2, 1, 1] gap=14 grow=1 {
 }
 ```
 - `align`: `stretch` (default) | `start` | `center` | `end`
-- `tone` (cards/callouts/badges/KPIs): `default` | `accent` | `soft` | `dark` | `outline` | `positive` | `warning` | `danger` | `neutral`
+- `tone`: `default` | `accent` | `soft` | `dark` | `outline` | `positive` | `warning` | `danger` | `neutral`
 
 ---
 
-## 4. Typography, Bullets, Callouts & Badges
+## 4. Typography, Links, Footnotes, Pull-Quotes & Clickable TOC
 
-Inline formatting is supported inside `text`, `bullets`, and `callout`:
-- `**bold phrase**` renders in semi-bold/bold weight.
-- `` `inline_code()` `` renders in monospace with subtle tint pill.
+Inline formatting is supported inside `text`, `bullets`, `callout`, and `quote`:
+- `**bold**`, `*italic*`, `***bold italic***`, and `` `inline_code()` ``.
+- Short unit slash expressions (`145 tok/s`, `384 GB/s`, `A/B`, `Q1/Q2`) never break mid-unit, and 2–4 line slide titles use optical line balancing to eliminate single-word orphans.
 
 ```kd
 h1 "Section Headline"
 h2 "Subsection Heading"
 h3 "Card Group Heading"
-text "Body copy with **bold emphasis** and `zero_copy()` inline code." size=12.5 color="#0F172A" bold=false muted=false align=left
+text "Read the full benchmark at **kerndeck.dev**." link="https://kerndeck.dev" size=12 color="#1D4ED8"
 
 bullets ordered=false size=12.5 gap=6 {
   - "**Point One:** Full bilingual 中英混排自动断行 with CJK kinsoku rules."
   - "**Point Two:** Measured strictly from TrueType glyph advances and kerning."
 }
 
+quote author="Dr. Elena Vance" role="VP AI Infrastructure, Global Tier-1 Bank" tone=accent "Helios cut our 128K reasoning P99 latency by **73%** while saving **$4.8M/yr** across our trading clusters."
+
+toc title="Executive Agenda"
+
 callout title="Key Takeaway" tone=accent "Deterministic multi-target compilation guarantees parity across PPTX, PDF, and PNG."
+footnote "Source: Bloomberg consensus multiples, SEC 10-K filings, and Meridian Advisory DCF model (Dec 2026)."
 badge "ZERO OVERFLOW" tone=positive
 divider
 spacer size=10
 ```
+- `toc` auto-discovers document pages, renders dotted editorial leaders, and emits real clickable PDF `/Link /Dest` internal page jumps.
+- `link="https://..."` emits clickable PDF `/URI` annotations and OOXML `<a:hlinkClick>` external relationships.
 
 ---
 
-## 5. Data Visualization & Commercial Widgets
+## 5. Native Images, KPIs, 9 Chart Types & Commercial Widgets
 
-### KPI Cards (with Optional Vector Sparklines)
+### Native PNG & JPEG Images (Zero-Crate Pure-Rust Pipeline)
+```kd
+image "assets/architecture.png" caption="Production Topology" fit=contain radius=10 height=240 grow=1
+```
+- `fit`: `contain` (letterbox preserving aspect ratio, tight caption snapping) | `cover` (center-cropped rounded frame).
+- Embedded natively across PPTX (`ppt/media/imageN.*` + `<p:pic>` with `<a:srcRect>`), PDF (`/XObject /Image` + alpha `/SMask`), and PNG (bilinear RGBA compositor with SDF rounded clip).
+
+### KPI Cards & Metric Progress Bars
 ```kd
 kpi "$48.2M" label="Annualized ARR" delta="+380% YoY" sub="Q4 2026" tone=positive spark=[8.4, 13.2, 19.8, 28.5, 38.4, 48.2]
-```
 
-### 7 Native Vector Chart Types (`bar | hbar | stacked | line | area | pie | donut`)
-```kd
-chart area title="Quarterly ARR Velocity ($M)" subtitle="Q1'25 – Q4'26" unit="M" legend=true height=220 grow=1 {
-  labels: ["Q1'25", "Q2'25", "Q3'25", "Q4'25", "Q1'26", "Q2'26"]
-  series "Total ARR" color="#1D4ED8": [8.4, 13.2, 19.8, 28.5, 38.4, 48.2]
-  series "On-Prem" color="#0F766E": [5.2, 8.9, 13.4, 19.8, 28.1, 38.6]
+progress title="Q4 2026 Operational OKRs" {
+  bar "H200 Fleet Effective Utilization" value=81.4 max=100 display="81.4%" tone=positive
+  bar "RDMA KV-Cache Prefix Hit Rate" value=93.2 max=100 display="93.2%" tone=accent
+  bar "Sovereign Compliance Rollout" value=88 max=100 display="88%" tone=warning
 }
 ```
-- **Automatic smart formatting:** preserves 2-decimal precision for small values (`$0.24`, `$1.15`), vertical endpoint de-collision on multi-series line/area charts, and grouped bar value labels.
 
-### Tables & Comparison Matrices
+### 9 Vector & Native OOXML Chart Types
+Supported `chart <kind>`: `bar`, `hbar`, `stacked`, `line`, `area`, `pie`, `donut`, `waterfall`, `scatter`.
+
 ```kd
-table title="Five-Year Financial Model ($M)" highlight_col=3 compact=false {
+// McKinsey Financial Value Bridge (first & last bars anchor as Total/Base; intermediate bars float +/-)
+chart waterfall title="Adjusted EBITDA Bridge ($M)" subtitle="FY25A -> FY26E" unit="M" height=240 grow=1 {
+  labels: ["FY25 EBITDA", "Volume", "Pricing", "R&D OpEx", "FY26 EBITDA"]
+  series "Bridge": [42, 28.5, 14.2, -11.7, 73]
+}
+
+// Multi-Dimensional Bubble / Scatter Frontier (points: [X, Y] or [X, Y, BubbleSize])
+chart scatter title="Cost vs. P99 Throughput Frontier" subtitle="X: P99 TTFT (ms) · Y: Throughput (k tok/s)" height=240 grow=1 {
+  series "Helios Fabric" color="#881337": [112, 182, 48]
+  series "SGLang+IB" color="#0F2A4A": [248, 120, 26]
+  series "vLLM Raw" color="#047857": [412, 94, 20]
+}
+```
+- Pass `--native-charts` to `kerndeck build` (or `"native_charts": true` in MCP `render_document`) to emit native double-click-editable OOXML `<c:chartSpace>` charts for `bar`, `hbar`, `stacked`, `line`, `area`, `pie`, and `donut`!
+
+### Tables, Comparison Matrices, Timelines, Flows & Multi-Language Code
+```kd
+table title="Five-Year Financial Model ($M)" highlight_col=3 compact=true {
   headers: ["Metric", "FY25A", "FY26A", "FY27E", "FY28E"]
   row: ["Ending ARR", "$20.2", "$48.2", "$115.0", "$238.0"]
   row: ["Gross Margin", "71.2%", "78.4%", "82.0%", "84.5%"]
 }
 
-matrix title="Capability Matrix" highlight_col=1 {
-  headers: ["Capability", "KernDeck", "python-pptx", "Chrome PDF"]
-  row: ["Editable OOXML .pptx", "✓ Native", "✓ Native", "✕ None"]
-  row: ["Zero-Overflow Autofix", "✓ 100%", "✕ None", "✕ None"]
-}
-```
-- Columns with `>= 75%` numeric values right-align automatically; mixed comparison columns left-align cleanly; `✓` / `✕` / `◐` receive semantic color badges.
-
-### Timelines, Architecture Flows & Syntax-Highlighted Code
-```kd
-timeline title="2026–2027 Roadmap" direction=horizontal {
-  item "Q4 2026" title="SDK Preview" desc="Rust + Python SDK release" status=done
-  item "Q1 2027" title="Pre-Orders" desc="Global online store opens" status=active
-  item "Q2 2027" title="Mass Shipping" desc="Volume appliance rollout" status=next
-}
-
-flow title="Inference Pipeline" direction=horizontal {
-  step "01" title="Ingest" desc="Zero-copy RPC" tag="0.2ms" tone=accent
-  step "02" title="KV Route" desc="RDMA prefix hit" tag="1.1ms" tone=positive
-  step "03" title="Decode" desc="FP8 tensor core" tag="68 tok/s" tone=default
-}
-
-code lang="rust" title="router.rs" size=10 """
-pub fn route_zero_copy(req: &Request) -> ClusterId {
-    let prefix_hash = req.kv_prefix_hash();
-    RING.lookup_rdma_owner(prefix_hash)
-}
+code lang="sql" title="cohort_retention.sql" size=9.2 """
+-- Enterprise net dollar retention rollup
+SELECT cohort_qtr, ROUND(SUM(arr_now) / SUM(arr_base) * 100, 1) AS ndr_pct
+FROM enterprise_arr WHERE arr_base >= 250000 GROUP BY 1;
 """
 ```
+- Multi-language syntax highlighter covers **Rust**, **Python**, **TypeScript/JS**, **Go**, and **SQL** (`--` comments, single/double strings, keywords, types, numbers).
 
 ---
 
@@ -152,21 +164,25 @@ pub fn route_zero_copy(req: &Request) -> ClusterId {
 
 | Command | Purpose |
 | :--- | :--- |
-| `kerndeck build <in.kd> [-o DIR] [-f pptx,pdf,png] [-s 2.0] [--autofix] [--json]` | Compile `.kd` into one or all three targets |
-| `kerndeck eval <in.kd> [--autofix] [--write fixed.kd] [--json]` | Run layout & WCAG QA (`exit 0` iff `0` defects) |
-| `kerndeck inspect <file.pptx\|file.pdf> [--json]` | Validate OOXML OPC/XML or PDF 1.7 xref/font structure |
+| `kerndeck build <in.kd> [-o DIR] [-f pptx,pdf,png] [-s 2.0] [--autofix] [--native-charts] [--json]` | Compile `.kd` into one or all three targets |
+| `kerndeck eval <in.kd> [--autofix] [--write fixed.kd] [--json]` | Run layout, WCAG QA & whitespace telemetry (`exit 0` iff `0` defects) |
+| `kerndeck diff <old.kd> <new.kd> [--json] [--strict]` | Compare page deltas, QA defects, whitespace & geometric shifts |
+| `kerndeck inspect <file.pptx\|file.pdf> [--json]` | Validate OOXML OPC/charts/media/XML or PDF 1.7 xref/font structure |
+| `kerndeck init <deck\|report\|keynote\|strategy> [out.kd]` | Scaffold a clean, zero-defect commercial starter `.kd` file |
+| `kerndeck fmt <in.kd> [--write\|--check]` | Canonically format `.kd` source or verify formatting in CI |
+| `kerndeck watch <in.kd> [-o DIR] [-f pptx,pdf,png] [--interval-ms 250]` | Zero-dependency live-reload rebuild watcher |
 | `kerndeck spec` | Print `< 1,000`-token AI DSL specification |
-| `kerndeck themes [--json]` | List all 5 themes with palette metadata |
+| `kerndeck themes [--json]` | List all 7 built-in themes with palette metadata |
 | `kerndeck mcp` | Run slim 5-tool MCP JSON-RPC 2.0 stdio server |
 
 ---
 
 ## 7. Slim 5-Tool MCP Server Protocol
 
-KernDeck communicates over standard newline-delimited JSON-RPC 2.0 (`stdin`/`stdout`). Exposed tools:
+KernDeck communicates over newline-delimited JSON-RPC 2.0 (`stdin`/`stdout`). Exposed tools:
 
-1. **`get_dsl_spec`** — Returns the `< 1,000`-token `.kd` syntax reference.
-2. **`list_themes`** — Returns all 5 themes with dark/light flags and hex color tokens.
-3. **`eval_layout`** (`{ "dsl": "..." }`) — Parses, lays out, and returns structured defect telemetry + QA score (`0..100`).
-4. **`autofix_document`** (`{ "dsl": "..." }`) — Runs iterative `--autofix` and returns repaired `dsl` + final `0`-defect QA report.
-5. **`render_document`** (`{ "dsl": "...", "out_dir": "...", "stem": "...", "formats": ["pptx","pdf","png"], "scale": 2.0, "autofix": true }`) — Compiles directly to disk and returns output file paths, byte sizes, and QA metrics.
+1. **`get_dsl_spec`** — Returns the `< 1,000`-token `.kd` syntax specification.
+2. **`list_themes`** — Returns all 7 themes with dark/light flags and hex color tokens.
+3. **`eval_layout`** (`{ "source": "..." }`) — Parses, lays out, and returns structured defect telemetry, QA score (`0..100`), and per-page `composition` whitespace/word-count analytics.
+4. **`autofix_document`** (`{ "source": "..." }`) — Runs iterative `--autofix` and returns `fixed_source` + final `0`-defect QA report.
+5. **`render_document`** (`{ "source": "...", "out_dir": "...", "stem": "...", "formats": ["pptx","pdf","png"], "scale": 2.0, "autofix": true, "native_charts": false }`) — Compiles directly to disk and returns output file paths, byte sizes, and QA metrics.
