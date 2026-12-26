@@ -86,3 +86,14 @@ When an LLM generates a presentation via `python-pptx`, `PptxGenJS`, or HTML/CSS
 2. **Single Source of Geometric Truth:** All three backends (`.pptx`, `.pdf`, `.png`) render the **exact same** laid-out `Scene` (`Rect`, positioned lines, vector paths, charts, theme tokens) measured with the **exact same** font engine.
 3. **Zero-Defect Guarantee:** Every deck or report can pass through `kerndeck eval --autofix`, which detects every geometric, typographic, and WCAG defect and deterministically repairs it (contrast adjustment → typographic/gap tuning → grid reflow → smart slide/page splitting) until `defects == 0`.
 4. **Designer-First Aesthetics:** Ship 5 consulting-grade and Silicon Valley keynote themes (`executive`, `keynote-dark`, `editorial`, `venture`, `ivory`) with optical whitespace, crisp typographic hierarchy, subtle elevation shadows, and publication-grade data visualization.
+
+---
+
+## 6. Post-Build Empirical Validation (Same-Machine A/B Confirmation)
+
+Following full implementation through `v2.4.0`, every differentiation hypothesis above was verified empirically on **Apple M5 (macOS 26.3.1)** (see [`BENCHMARK_REPORT.md`](BENCHMARK_REPORT.md) for raw data and reproducible scripts):
+
+- **Binary Size Target (`<= 2.5 MB` full / `<= 1.2 MB` lite):** Achieved **`0.70 MB`** (`735,456 B`) full and **`0.67 MB`** (`702,192 B`) lite — **132× smaller** than `python-pptx` (`92.8 MB` runtime stack) and **2,146× smaller** than Chrome (`1,504.4 MB`).
+- **Cold-Start Target (`< 20 ms`):** Achieved **`1.83 ms`** isolated median (**`4.36 ms`** full-suite median) vs `127.1 ms` (`python-pptx`) and `734.7 ms` (Chrome Headless blank PDF boot).
+- **Throughput & Dual-Output Advantage:** Compiles a 12-page bilingual Pitch Deck to **both** editable `.pptx` (`53.8 KB`) and subsetted CJK+Latin vector `.pdf` (`175.0 KB`) simultaneously in **`47.2 ms`** (`32.2 ms` `.pptx` only — **4.34× faster** than `python-pptx`; `38.3 ms` `.pdf` only — **18.65× faster** than Chrome PDF).
+- **Zero-Overflow AI Reliability:** Achieved **10 / 10 (100.0%)** zero-defect convergence across 10 adversarial AI failure cases (`99 → 0` defects in `4.3–19.4 ms`) vs **0 / 10 (0.0%)** for both fixed-box `python-pptx` and fixed-viewport Chrome HTML-to-PDF.

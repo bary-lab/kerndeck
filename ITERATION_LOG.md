@@ -245,6 +245,12 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - `02_tech_financial_research_report_p05.png`: Verified right-aligned income statement & DCF tables + de-collided `348M` / `297.5M` chart labels.
   - `assets/themes_gallery.png`: Visually inspected all 5 built-in themes side-by-side (`executive`, `keynote-dark`, `editorial`, `venture`, `ivory`).
 
+---
+
+## v2.5.0 — World-Class Bilingual Documentation (`README.md`, `README_ZH.md`, `DSL_REFERENCE.md`)
+- **Focus:** Authored complete English (`README.md`) and Chinese (`README_ZH.md`) flagship product documentation embedding all curated visual assets (`themes_gallery.png`, `benchmark_comparison.png`, `autofix_before_after.png`, and showcase pages), full syntax & MCP reference (`DSL_REFERENCE.md`), and updated `COMPETITOR_ANALYSIS.md` with empirical post-build A/B validation results.
+- **Verification:** Cross-checked all relative asset paths, CLI command flags, MCP tool schemas, and benchmark figures against `benchmarks/results.json`; workspace tests and `clippy -D warnings` green.
+
 
 
 
