@@ -388,7 +388,7 @@ mod tests {
                 }
             }
             assert!(!gids.is_empty());
-            let sub = subset_truetype(loaded, &gids).expect("subset should succeed");
+            let sub = subset_truetype(&loaded, &gids).expect("subset should succeed");
             // Subset must be tiny (< 30 KB even from a 55 MB CJK TTC!).
             assert!(
                 sub.ttf_bytes.len() < 30_000,

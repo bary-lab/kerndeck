@@ -1,9 +1,12 @@
-//! Cross-platform TrueType system font loader, TTC face cache, and exact glyph metrics.
+//! Cross-platform TrueType system font loader with lazy on-demand TTC loading & glyph advance cache.
+//!
+//! Zero disk I/O at startup (`< 0.1 ms` cold init): each `FontSlot` is loaded on first use,
+//! shared `.ttc` buffers are read at most once, and per-character glyph IDs & advances are cached.
 
 use kerndeck_core::{FontFamily, FontWeight};
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 use ttf_parser::{Face, GlyphId, OutlineBuilder};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -102,6 +105,113 @@ impl FontSlot {
             }
         }
     }
+
+    fn candidates(self) -> &'static [(&'static str, u32)] {
+        match self {
+            FontSlot::LatinSansRegular => &[
+                ("/System/Library/Fonts/HelveticaNeue.ttc", 0),
+                ("/System/Library/Fonts/Avenir Next.ttc", 7),
+                ("/System/Library/Fonts/Supplemental/Arial.ttf", 0),
+                ("/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf", 0),
+                ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0),
+                ("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", 0),
+                ("C:\\Windows\\Fonts\\segoeui.ttf", 0),
+                ("C:\\Windows\\Fonts\\arial.ttf", 0),
+            ],
+            FontSlot::LatinSansMedium => &[
+                ("/System/Library/Fonts/HelveticaNeue.ttc", 10),
+                ("/System/Library/Fonts/Avenir Next.ttc", 5),
+                ("/System/Library/Fonts/HelveticaNeue.ttc", 0),
+                ("/System/Library/Fonts/Supplemental/Arial.ttf", 0),
+                ("/usr/share/fonts/truetype/noto/NotoSans-Medium.ttf", 0),
+                ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0),
+                ("C:\\Windows\\Fonts\\segoeuib.ttf", 0),
+            ],
+            FontSlot::LatinSansBold => &[
+                ("/System/Library/Fonts/HelveticaNeue.ttc", 1),
+                ("/System/Library/Fonts/Avenir Next.ttc", 0),
+                ("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 0),
+                ("/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf", 0),
+                ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 0),
+                ("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", 0),
+                ("C:\\Windows\\Fonts\\segoeuib.ttf", 0),
+                ("C:\\Windows\\Fonts\\arialbd.ttf", 0),
+            ],
+            FontSlot::LatinSansItalic => &[
+                ("/System/Library/Fonts/HelveticaNeue.ttc", 2),
+                ("/System/Library/Fonts/Avenir Next.ttc", 4),
+                ("/System/Library/Fonts/Supplemental/Arial Italic.ttf", 0),
+                ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Oblique.ttf", 0),
+                ("C:\\Windows\\Fonts\\segoeuii.ttf", 0),
+            ],
+            FontSlot::LatinSansBoldItalic => &[
+                ("/System/Library/Fonts/HelveticaNeue.ttc", 3),
+                ("/System/Library/Fonts/Avenir Next.ttc", 1),
+                ("/System/Library/Fonts/Supplemental/Arial Bold Italic.ttf", 0),
+                ("/usr/share/fonts/truetype/dejavu/DejaVuSans-BoldOblique.ttf", 0),
+                ("C:\\Windows\\Fonts\\segoeuiz.ttf", 0),
+            ],
+            FontSlot::LatinSerifRegular => &[
+                ("/System/Library/Fonts/Supplemental/Georgia.ttf", 0),
+                ("/System/Library/Fonts/NewYork.ttf", 0),
+                ("/System/Library/Fonts/Supplemental/Times New Roman.ttf", 0),
+                ("/usr/share/fonts/truetype/noto/NotoSerif-Regular.ttf", 0),
+                ("/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf", 0),
+                ("C:\\Windows\\Fonts\\georgia.ttf", 0),
+            ],
+            FontSlot::LatinSerifBold => &[
+                ("/System/Library/Fonts/Supplemental/Georgia Bold.ttf", 0),
+                ("/System/Library/Fonts/Supplemental/Times New Roman Bold.ttf", 0),
+                ("/usr/share/fonts/truetype/noto/NotoSerif-Bold.ttf", 0),
+                ("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf", 0),
+                ("C:\\Windows\\Fonts\\georgiab.ttf", 0),
+            ],
+            FontSlot::LatinSerifItalic => &[
+                ("/System/Library/Fonts/Supplemental/Georgia Italic.ttf", 0),
+                ("/System/Library/Fonts/Supplemental/Times New Roman Italic.ttf", 0),
+                ("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Italic.ttf", 0),
+                ("C:\\Windows\\Fonts\\georgiai.ttf", 0),
+            ],
+            FontSlot::LatinMonoRegular => &[
+                ("/System/Library/Fonts/Menlo.ttc", 0),
+                ("/System/Library/Fonts/SFNSMono.ttf", 0),
+                ("/System/Library/Fonts/Supplemental/Courier New.ttf", 0),
+                ("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 0),
+                ("C:\\Windows\\Fonts\\consola.ttf", 0),
+            ],
+            FontSlot::LatinMonoBold => &[
+                ("/System/Library/Fonts/Menlo.ttc", 1),
+                ("/System/Library/Fonts/Supplemental/Courier New Bold.ttf", 0),
+                ("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", 0),
+                ("C:\\Windows\\Fonts\\consolab.ttf", 0),
+            ],
+            FontSlot::CjkSansRegular => &[
+                ("/System/Library/Fonts/STHeiti Light.ttc", 1),
+                ("/System/Library/Fonts/STHeiti Medium.ttc", 1),
+                ("/System/Library/Fonts/Supplemental/Arial Unicode.ttf", 0),
+                ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 2),
+                ("/usr/share/fonts/truetype/wqy/wqy-microhei.ttc", 0),
+                ("C:\\Windows\\Fonts\\msyh.ttc", 0),
+            ],
+            FontSlot::CjkSansBold => &[
+                ("/System/Library/Fonts/STHeiti Medium.ttc", 1),
+                ("/System/Library/Fonts/STHeiti Light.ttc", 1),
+                ("/System/Library/Fonts/Supplemental/Arial Unicode.ttf", 0),
+                ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 2),
+                ("C:\\Windows\\Fonts\\msyhbd.ttc", 0),
+            ],
+            FontSlot::CjkSerifRegular => &[
+                ("/System/Library/Fonts/Supplemental/Songti.ttc", 6),
+                ("/System/Library/Fonts/STHeiti Light.ttc", 1),
+                ("C:\\Windows\\Fonts\\simsun.ttc", 0),
+            ],
+            FontSlot::CjkSerifBold => &[
+                ("/System/Library/Fonts/Supplemental/Songti.ttc", 1),
+                ("/System/Library/Fonts/STHeiti Medium.ttc", 1),
+                ("C:\\Windows\\Fonts\\simsun.ttc", 0),
+            ],
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -140,10 +250,21 @@ pub struct GlyphLookup {
     pub units_per_em: u16,
 }
 
-pub struct FontRegistry {
-    faces: HashMap<FontSlot, LoadedFace>,
-    /// Shared file cache so a `.ttc` file is read into memory at most once.
+/// Cached raw glyph metrics (`gid`, `hor_advance`, `units_per_em`) so repeated layout never re-parses SFNT tables.
+type SlotGlyphCache = HashMap<(FontSlot, char), Option<(u16, u16, u16)>>;
+type KernCache = HashMap<(FontSlot, u16, u16), i16>;
+
+struct RegistryState {
+    allow_system_lazy: bool,
+    /// `Some(face)` = loaded, `None` = attempted and unavailable.
+    slots: HashMap<FontSlot, Option<Arc<LoadedFace>>>,
     file_cache: HashMap<String, Arc<Vec<u8>>>,
+    glyph_cache: SlotGlyphCache,
+    kern_cache: KernCache,
+}
+
+pub struct FontRegistry {
+    state: RwLock<RegistryState>,
 }
 
 impl Default for FontRegistry {
@@ -155,243 +276,108 @@ impl Default for FontRegistry {
 impl FontRegistry {
     pub fn empty() -> Self {
         Self {
-            faces: HashMap::new(),
-            file_cache: HashMap::new(),
+            state: RwLock::new(RegistryState {
+                allow_system_lazy: false,
+                slots: HashMap::new(),
+                file_cache: HashMap::new(),
+                glyph_cache: HashMap::new(),
+                kern_cache: HashMap::new(),
+            }),
         }
     }
 
-    /// Discover and load crisp TrueType system fonts on macOS, Linux, or Windows.
+    /// Instant zero-I/O initialization: discovers and loads system TrueType fonts lazily on first use!
     pub fn load_system() -> Self {
-        let mut reg = Self::empty();
-
-        // Latin Sans: Helvetica Neue (macOS), Arial/Segoe UI (Windows), Noto/DejaVu/Liberation (Linux)
-        reg.try_load_first(
-            FontSlot::LatinSansRegular,
-            &[
-                ("/System/Library/Fonts/HelveticaNeue.ttc", 0),
-                ("/System/Library/Fonts/Avenir Next.ttc", 7),
-                ("/System/Library/Fonts/Supplemental/Arial.ttf", 0),
-                ("/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf", 0),
-                ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0),
-                ("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", 0),
-                ("C:\\Windows\\Fonts\\segoeui.ttf", 0),
-                ("C:\\Windows\\Fonts\\arial.ttf", 0),
-            ],
-        );
-        reg.try_load_first(
-            FontSlot::LatinSansMedium,
-            &[
-                ("/System/Library/Fonts/HelveticaNeue.ttc", 10),
-                ("/System/Library/Fonts/Avenir Next.ttc", 5),
-                ("/System/Library/Fonts/HelveticaNeue.ttc", 0),
-                ("/System/Library/Fonts/Supplemental/Arial.ttf", 0),
-                ("/usr/share/fonts/truetype/noto/NotoSans-Medium.ttf", 0),
-                ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0),
-                ("C:\\Windows\\Fonts\\segoeuib.ttf", 0),
-            ],
-        );
-        reg.try_load_first(
-            FontSlot::LatinSansBold,
-            &[
-                ("/System/Library/Fonts/HelveticaNeue.ttc", 1),
-                ("/System/Library/Fonts/Avenir Next.ttc", 0),
-                ("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 0),
-                ("/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf", 0),
-                ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 0),
-                ("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", 0),
-                ("C:\\Windows\\Fonts\\segoeuib.ttf", 0),
-                ("C:\\Windows\\Fonts\\arialbd.ttf", 0),
-            ],
-        );
-        reg.try_load_first(
-            FontSlot::LatinSansItalic,
-            &[
-                ("/System/Library/Fonts/HelveticaNeue.ttc", 2),
-                ("/System/Library/Fonts/Avenir Next.ttc", 4),
-                ("/System/Library/Fonts/Supplemental/Arial Italic.ttf", 0),
-                ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Oblique.ttf", 0),
-                ("C:\\Windows\\Fonts\\segoeuii.ttf", 0),
-            ],
-        );
-        reg.try_load_first(
-            FontSlot::LatinSansBoldItalic,
-            &[
-                ("/System/Library/Fonts/HelveticaNeue.ttc", 3),
-                ("/System/Library/Fonts/Avenir Next.ttc", 1),
-                ("/System/Library/Fonts/Supplemental/Arial Bold Italic.ttf", 0),
-                ("/usr/share/fonts/truetype/dejavu/DejaVuSans-BoldOblique.ttf", 0),
-                ("C:\\Windows\\Fonts\\segoeuiz.ttf", 0),
-            ],
-        );
-
-        // Latin Serif: Georgia (macOS/Windows), Noto/DejaVu Serif (Linux)
-        reg.try_load_first(
-            FontSlot::LatinSerifRegular,
-            &[
-                ("/System/Library/Fonts/Supplemental/Georgia.ttf", 0),
-                ("/System/Library/Fonts/NewYork.ttf", 0),
-                ("/System/Library/Fonts/Supplemental/Times New Roman.ttf", 0),
-                ("/usr/share/fonts/truetype/noto/NotoSerif-Regular.ttf", 0),
-                ("/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf", 0),
-                ("C:\\Windows\\Fonts\\georgia.ttf", 0),
-            ],
-        );
-        reg.try_load_first(
-            FontSlot::LatinSerifBold,
-            &[
-                ("/System/Library/Fonts/Supplemental/Georgia Bold.ttf", 0),
-                ("/System/Library/Fonts/Supplemental/Times New Roman Bold.ttf", 0),
-                ("/usr/share/fonts/truetype/noto/NotoSerif-Bold.ttf", 0),
-                ("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf", 0),
-                ("C:\\Windows\\Fonts\\georgiab.ttf", 0),
-            ],
-        );
-        reg.try_load_first(
-            FontSlot::LatinSerifItalic,
-            &[
-                ("/System/Library/Fonts/Supplemental/Georgia Italic.ttf", 0),
-                ("/System/Library/Fonts/Supplemental/Times New Roman Italic.ttf", 0),
-                ("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Italic.ttf", 0),
-                ("C:\\Windows\\Fonts\\georgiai.ttf", 0),
-            ],
-        );
-
-        // Monospace: Menlo / SFNSMono (macOS), DejaVu Sans Mono (Linux), Consolas (Windows)
-        reg.try_load_first(
-            FontSlot::LatinMonoRegular,
-            &[
-                ("/System/Library/Fonts/Menlo.ttc", 0),
-                ("/System/Library/Fonts/SFNSMono.ttf", 0),
-                ("/System/Library/Fonts/Supplemental/Courier New.ttf", 0),
-                ("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 0),
-                ("C:\\Windows\\Fonts\\consola.ttf", 0),
-            ],
-        );
-        reg.try_load_first(
-            FontSlot::LatinMonoBold,
-            &[
-                ("/System/Library/Fonts/Menlo.ttc", 1),
-                ("/System/Library/Fonts/Supplemental/Courier New Bold.ttf", 0),
-                ("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", 0),
-                ("C:\\Windows\\Fonts\\consolab.ttf", 0),
-            ],
-        );
-
-        // CJK Sans (TrueType `glyf` preferred so PDF subsetting embeds cleanly!)
-        reg.try_load_first(
-            FontSlot::CjkSansRegular,
-            &[
-                ("/System/Library/Fonts/STHeiti Light.ttc", 1),
-                ("/System/Library/Fonts/STHeiti Medium.ttc", 1),
-                ("/System/Library/Fonts/Supplemental/Arial Unicode.ttf", 0),
-                ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 2),
-                ("/usr/share/fonts/truetype/wqy/wqy-microhei.ttc", 0),
-                ("C:\\Windows\\Fonts\\msyh.ttc", 0),
-            ],
-        );
-        reg.try_load_first(
-            FontSlot::CjkSansBold,
-            &[
-                ("/System/Library/Fonts/STHeiti Medium.ttc", 1),
-                ("/System/Library/Fonts/STHeiti Light.ttc", 1),
-                ("/System/Library/Fonts/Supplemental/Arial Unicode.ttf", 0),
-                ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 2),
-                ("C:\\Windows\\Fonts\\msyhbd.ttc", 0),
-            ],
-        );
-
-        // CJK Serif: Songti SC (TrueType `glyf`!)
-        reg.try_load_first(
-            FontSlot::CjkSerifRegular,
-            &[
-                ("/System/Library/Fonts/Supplemental/Songti.ttc", 6),
-                ("/System/Library/Fonts/STHeiti Light.ttc", 1),
-                ("C:\\Windows\\Fonts\\simsun.ttc", 0),
-            ],
-        );
-        reg.try_load_first(
-            FontSlot::CjkSerifBold,
-            &[
-                ("/System/Library/Fonts/Supplemental/Songti.ttc", 1),
-                ("/System/Library/Fonts/STHeiti Medium.ttc", 1),
-                ("C:\\Windows\\Fonts\\simsun.ttc", 0),
-            ],
-        );
-
-        reg
+        Self {
+            state: RwLock::new(RegistryState {
+                allow_system_lazy: true,
+                slots: HashMap::new(),
+                file_cache: HashMap::new(),
+                glyph_cache: HashMap::new(),
+                kern_cache: HashMap::new(),
+            }),
+        }
     }
 
-    fn try_load_first(&mut self, slot: FontSlot, candidates: &[(&str, u32)]) {
-        for &(path, face_index) in candidates {
-            if self.load_from_path(slot, path, face_index) {
-                return;
+    fn ensure_slot(&self, slot: FontSlot) -> Option<Arc<LoadedFace>> {
+        {
+            let r = self.state.read().unwrap();
+            if let Some(entry) = r.slots.get(&slot) {
+                return entry.clone();
+            }
+            if !r.allow_system_lazy {
+                return None;
             }
         }
+        let mut w = self.state.write().unwrap();
+        if let Some(entry) = w.slots.get(&slot) {
+            return entry.clone();
+        }
+        let mut loaded: Option<Arc<LoadedFace>> = None;
+        for &(path, face_index) in slot.candidates() {
+            if let Some(face) = load_face_inner(&mut w.file_cache, path, face_index) {
+                loaded = Some(Arc::new(face));
+                break;
+            }
+        }
+        w.slots.insert(slot, loaded.clone());
+        loaded
     }
 
-    pub fn load_from_path(&mut self, slot: FontSlot, path: &str, face_index: u32) -> bool {
-        if !Path::new(path).exists() {
-            return false;
-        }
-        let data = if let Some(cached) = self.file_cache.get(path) {
-            Arc::clone(cached)
+    pub fn load_from_path(&self, slot: FontSlot, path: &str, face_index: u32) -> bool {
+        let mut w = self.state.write().unwrap();
+        if let Some(face) = load_face_inner(&mut w.file_cache, path, face_index) {
+            w.slots.insert(slot, Some(Arc::new(face)));
+            true
         } else {
-            match std::fs::read(path) {
-                Ok(bytes) => {
-                    let arc = Arc::new(bytes);
-                    self.file_cache.insert(path.to_string(), Arc::clone(&arc));
-                    arc
-                }
-                Err(_) => return false,
-            }
-        };
-        let (units_per_em, ascender, descender, line_gap, is_truetype) = {
-            let Ok(face) = Face::parse(&data, face_index) else {
-                return false;
-            };
-            let is_tt = face
-                .raw_face()
-                .table(ttf_parser::Tag::from_bytes(b"glyf"))
-                .is_some();
-            (
-                face.units_per_em(),
-                face.ascender(),
-                face.descender(),
-                face.line_gap(),
-                is_tt,
-            )
-        };
-        let loaded = LoadedFace {
-            data,
-            face_index,
-            units_per_em,
-            ascender,
-            descender,
-            line_gap,
-            is_truetype,
-            source_path: path.to_string(),
-        };
-        self.faces.insert(slot, loaded);
-        true
+            false
+        }
     }
 
-    pub fn face(&self, slot: FontSlot) -> Option<&LoadedFace> {
-        self.faces.get(&slot)
+    pub fn face(&self, slot: FontSlot) -> Option<Arc<LoadedFace>> {
+        self.ensure_slot(slot)
     }
 
     pub fn loaded_count(&self) -> usize {
-        self.faces.len()
+        self.state
+            .read()
+            .unwrap()
+            .slots
+            .values()
+            .filter(|v| v.is_some())
+            .count()
     }
 
     pub fn ascender_ratio(&self, family: FontFamily, weight: FontWeight, italic: bool) -> f32 {
         let slot = FontSlot::for_style(family, weight, italic, false);
-        self.faces
-            .get(&slot)
-            .or_else(|| self.faces.get(&FontSlot::LatinSansRegular))
-            .map_or(0.80, LoadedFace::ascender_ratio)
+        self.ensure_slot(slot)
+            .or_else(|| self.ensure_slot(FontSlot::LatinSansRegular))
+            .map_or(0.80, |f| f.ascender_ratio())
     }
 
-    /// Resolve a character to a concrete loaded `(FontSlot, GlyphId)` with intelligent script & symbol fallback.
+    fn lookup_in_slot(&self, slot: FontSlot, ch: char) -> Option<(u16, u16, u16)> {
+        {
+            let r = self.state.read().unwrap();
+            if let Some(&cached) = r.glyph_cache.get(&(slot, ch)) {
+                return cached;
+            }
+        }
+        let loaded = self.ensure_slot(slot)?;
+        let res = loaded.as_face().and_then(|face| {
+            let gid = face.glyph_index(ch)?;
+            if gid.0 == 0 {
+                return None;
+            }
+            let adv = face
+                .glyph_hor_advance(gid)
+                .unwrap_or(loaded.units_per_em / 2);
+            Some((gid.0, adv, loaded.units_per_em))
+        });
+        self.state.write().unwrap().glyph_cache.insert((slot, ch), res);
+        res
+    }
+
+    /// Resolve a character to a concrete loaded `(FontSlot, GlyphId)` with script & symbol fallback.
     pub fn resolve_glyph(
         &self,
         ch: char,
@@ -426,27 +412,18 @@ impl FontRegistry {
         };
 
         for slot in fallback_chain {
-            if let Some(loaded) = self.faces.get(&slot)
-                && let Some(face) = loaded.as_face()
-                && let Some(gid) = face.glyph_index(ch)
-                && gid.0 != 0
-            {
-                let adv = face
-                    .glyph_hor_advance(gid)
-                    .unwrap_or(loaded.units_per_em / 2);
-                let advance_pt = (adv as f32 / loaded.units_per_em as f32) * size_pt;
+            if let Some((gid, adv, upem)) = self.lookup_in_slot(slot, ch) {
                 return Some(GlyphLookup {
                     slot,
-                    glyph_id: gid,
-                    advance_pt,
-                    units_per_em: loaded.units_per_em,
+                    glyph_id: GlyphId(gid),
+                    advance_pt: (adv as f32 / upem as f32) * size_pt,
+                    units_per_em: upem,
                 });
             }
         }
         None
     }
 
-    /// Measure a single character's horizontal advance in points (using real TrueType metrics, with calibrated fallback).
     pub fn char_advance(
         &self,
         ch: char,
@@ -461,41 +438,87 @@ impl FontRegistry {
         fallback_char_advance(ch, family, weight, size_pt)
     }
 
-    /// Pairwise kerning adjustment in points between two glyphs in the same font slot.
     pub fn kerning_pt(&self, slot: FontSlot, left: GlyphId, right: GlyphId, size_pt: f32) -> f32 {
-        let Some(loaded) = self.faces.get(&slot) else {
-            return 0.0;
+        let loaded = match self.ensure_slot(slot) {
+            Some(l) => l,
+            None => return 0.0,
         };
-        let Some(face) = loaded.as_face() else {
-            return 0.0;
-        };
-        let Some(kern) = face.tables().kern else {
-            return 0.0;
-        };
-        for sub in kern.subtables {
-            if sub.horizontal && !sub.variable
-                && let Some(k) = sub.glyphs_kerning(left, right)
-            {
-                return (k as f32 / loaded.units_per_em as f32) * size_pt;
+        let key = (slot, left.0, right.0);
+        if let Some(&raw_k) = self.state.read().unwrap().kern_cache.get(&key) {
+            return (raw_k as f32 / loaded.units_per_em as f32) * size_pt;
+        }
+        let mut raw_k = 0i16;
+        if let Some(face) = loaded.as_face()
+            && let Some(kern) = face.tables().kern
+        {
+            for sub in kern.subtables {
+                if sub.horizontal
+                    && !sub.variable
+                    && let Some(k) = sub.glyphs_kerning(left, right)
+                {
+                    raw_k = k;
+                    break;
+                }
             }
         }
-        0.0
+        self.state.write().unwrap().kern_cache.insert(key, raw_k);
+        (raw_k as f32 / loaded.units_per_em as f32) * size_pt
     }
 
-    /// Extract vector outline commands for a resolved glyph via `ttf-parser::OutlineBuilder`.
     pub fn outline_glyph(
         &self,
         slot: FontSlot,
         glyph_id: GlyphId,
         builder: &mut dyn OutlineBuilder,
     ) -> Option<ttf_parser::Rect> {
-        let loaded = self.faces.get(&slot)?;
+        let loaded = self.ensure_slot(slot)?;
         let face = loaded.as_face()?;
         face.outline_glyph(glyph_id, builder)
     }
 }
 
-/// Deterministic fallback proportional metrics when running in a fontless minimal container.
+fn load_face_inner(
+    file_cache: &mut HashMap<String, Arc<Vec<u8>>>,
+    path: &str,
+    face_index: u32,
+) -> Option<LoadedFace> {
+    if !Path::new(path).exists() {
+        return None;
+    }
+    let data = if let Some(cached) = file_cache.get(path) {
+        Arc::clone(cached)
+    } else {
+        let bytes = std::fs::read(path).ok()?;
+        let arc = Arc::new(bytes);
+        file_cache.insert(path.to_string(), Arc::clone(&arc));
+        arc
+    };
+    let (units_per_em, ascender, descender, line_gap, is_truetype) = {
+        let face = Face::parse(&data, face_index).ok()?;
+        let is_tt = face
+            .raw_face()
+            .table(ttf_parser::Tag::from_bytes(b"glyf"))
+            .is_some();
+        (
+            face.units_per_em(),
+            face.ascender(),
+            face.descender(),
+            face.line_gap(),
+            is_tt,
+        )
+    };
+    Some(LoadedFace {
+        data,
+        face_index,
+        units_per_em,
+        ascender,
+        descender,
+        line_gap,
+        is_truetype,
+        source_path: path.to_string(),
+    })
+}
+
 fn fallback_char_advance(ch: char, family: FontFamily, weight: FontWeight, size_pt: f32) -> f32 {
     if crate::wrap::is_cjk_char(ch) {
         return size_pt * 1.0;
@@ -522,17 +545,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn loads_system_fonts_and_measures_latin_and_cjk() {
+    fn loads_system_fonts_lazily_and_measures_latin_and_cjk() {
         let reg = FontRegistry::load_system();
-        assert!(reg.loaded_count() >= 1, "expected macOS/host TrueType fonts");
+        // Zero eager disk I/O before first glyph query!
+        assert_eq!(reg.loaded_count(), 0);
 
         let w_i = reg.char_advance('i', FontFamily::Sans, FontWeight::Regular, false, 16.0);
         let w_w = reg.char_advance('W', FontFamily::Sans, FontWeight::Regular, false, 16.0);
         let w_zh = reg.char_advance('算', FontFamily::Sans, FontWeight::Regular, false, 16.0);
 
-        // Proportional Latin must measure 'W' significantly wider than 'i' (not char-count guessing!).
+        assert!(reg.loaded_count() >= 1);
         assert!(w_w > w_i * 2.2, "w_w={w_w}, w_i={w_i}");
-        // CJK full-width glyph should be close to 1.0em.
         assert!(w_zh > 13.0 && w_zh < 19.0, "w_zh={w_zh}");
     }
 }

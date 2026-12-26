@@ -171,7 +171,7 @@ fn embed_fonts(
             continue;
         };
 
-        let Ok(sub) = subset_truetype(loaded, gids) else {
+        let Ok(sub) = subset_truetype(&loaded, gids) else {
             map.insert(
                 *slot,
                 EmbeddedFont {

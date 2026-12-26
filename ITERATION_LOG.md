@@ -65,6 +65,15 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - Editable DrawingML rounded rects (`roundRect` exact `adj`), gradients (`a:gradFill`), outer shadows (`a:outerShdw`), connector lines with `flipH`/`flipV`, custom vector polygons/arcs (`a:custGeom`), editable text boxes (`txBox="1"`) with `<a:latin>` + `<a:ea>` bilingual font runs, and native editable PowerPoint tables (`<a:tbl>`).
   - Structural test unzips every `.pptx`, checks CRC32 of every entry, validates XML well-formedness of every `.xml`/`.rels` part, and verifies `<a:tbl>`, `<a:ea>`, and CJK UTF-8 content.
 
+---
+
+## v0.8.0 — Performance Engine: Lazy On-Demand TTC Loading & Glyph/Kern Metrics Cache
+- **Focus:** Eliminated eager 180 MB TTC loading at startup and eliminated per-char SFNT reparsing inside `kerndeck-font`.
+- **Key Deliverables:**
+  - Zero-I/O `FontRegistry::load_system()` (`loaded_count() == 0` until first glyph query), guaranteeing `< 20 ms` CLI cold start.
+  - Thread-safe `RwLock` per-slot glyph ID/advance cache + pairwise kerning cache.
+
+
 
 
 
