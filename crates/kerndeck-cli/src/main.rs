@@ -39,6 +39,7 @@ fn main() -> ExitCode {
         "inspect" => cmd_inspect(&args[1..]),
         "init" => cmd_init(&args[1..]),
         "fmt" => cmd_fmt(&args[1..]),
+        "diff" => cmd_diff(&args[1..]),
         "watch" => cmd_watch(&args[1..]),
         "mcp" => {
             if let Err(e) = kerndeck_mcp::run_stdio_server() {
@@ -68,6 +69,7 @@ USAGE:\n\
   kerndeck inspect <file.pptx|pdf>      Validate OOXML/PDF compliance and print stats\n\
   kerndeck init    <template> [out.kd]  Scaffold starter deck/report/keynote/strategy\n\
   kerndeck fmt     <input.kd> [OPTIONS] Deterministically format .kd source (--write|--check)\n\
+  kerndeck diff    <old.kd> <new.kd>    Compare QA defects, whitespace & layout shifts (--json)\n\
   kerndeck watch   <input.kd> [OPTIONS] Sub-40ms live-reload authoring watcher\n\
   kerndeck spec                         Print compact (<1,000-token) AI DSL specification\n\
   kerndeck themes [--json]              List all 7 built-in consulting & keynote themes\n\
@@ -803,5 +805,202 @@ fn cmd_watch(args: &[String]) -> ExitCode {
             println!("\n[watch] Change detected -> rebuilding...");
             let _ = cmd_build(&build_args);
         }
+    }
+}
+
+fn cmd_diff(args: &[String]) -> ExitCode {
+    let mut paths: Vec<PathBuf> = Vec::new();
+    let mut as_json = false;
+    let mut strict = false;
+
+    for arg in args {
+        match arg.as_str() {
+            "--json" => as_json = true,
+            "--strict" => strict = true,
+            a if !a.starts_with('-') => paths.push(PathBuf::from(a)),
+            other => {
+                eprintln!("Unknown diff option: {other}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+    if paths.len() != 2 {
+        eprintln!("Usage: kerndeck diff <old.kd> <new.kd> [--json] [--strict]");
+        return ExitCode::FAILURE;
+    }
+
+    let load_scene = |p: &Path, fonts: &FontRegistry| -> Result<kerndeck_core::Scene, String> {
+        let src = std::fs::read_to_string(p)
+            .map_err(|e| format!("Failed to read {}: {e}", p.display()))?;
+        let mut doc = parse_document(&src).map_err(|e| e.to_string())?;
+        doc.base_dir = p.parent().map(|d| d.display().to_string());
+        Ok(layout_document(&doc, fonts))
+    };
+
+    let fonts = FontRegistry::load_system();
+    let old_scene = match load_scene(&paths[0], &fonts) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let new_scene = match load_scene(&paths[1], &fonts) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let old_rep = evaluate_scene(&old_scene);
+    let new_rep = evaluate_scene(&new_scene);
+    let page_delta = new_scene.pages.len() as i64 - old_scene.pages.len() as i64;
+    let defect_delta = new_rep.total_defects() as i64 - old_rep.total_defects() as i64;
+    let score_delta = new_rep.score as i64 - old_rep.score as i64;
+
+    let max_pages = old_scene.pages.len().max(new_scene.pages.len());
+    let mut page_diffs = Vec::new();
+    let mut changed_count = 0usize;
+
+    for idx in 0..max_pages {
+        let pno = idx + 1;
+        let old_p = old_scene.pages.get(idx);
+        let new_p = new_scene.pages.get(idx);
+        let old_c = old_rep.composition.get(idx);
+        let new_c = new_rep.composition.get(idx);
+        let old_def = old_rep.defects.iter().filter(|d| d.page == pno).count() as i64;
+        let new_def = new_rep.defects.iter().filter(|d| d.page == pno).count() as i64;
+
+        let (status, max_shift_pt, ws_delta, word_delta, title_new) = match (old_p, new_p) {
+            (None, Some(np)) => (
+                "added",
+                0.0_f32,
+                new_c.map_or(0.0, |c| c.whitespace_pct),
+                new_c.map_or(0_i64, |c| c.word_count as i64),
+                np.title.clone(),
+            ),
+            (Some(op), None) => (
+                "removed",
+                0.0_f32,
+                -old_c.map_or(0.0, |c| c.whitespace_pct),
+                -old_c.map_or(0_i64, |c| c.word_count as i64),
+                op.title.clone(),
+            ),
+            (Some(op), Some(np)) => {
+                let mut old_by_key: std::collections::HashMap<(u8, String, usize), kerndeck_core::Rect> =
+                    std::collections::HashMap::new();
+                let mut old_counts: std::collections::HashMap<(u8, String), usize> =
+                    std::collections::HashMap::new();
+                for ob in &op.boxes {
+                    let k = (ob.kind as u8, ob.label.clone());
+                    let occ = *old_counts.entry(k.clone()).and_modify(|c| *c += 1).or_insert(0);
+                    old_by_key.insert((k.0, k.1, occ), ob.rect);
+                }
+                let mut new_counts: std::collections::HashMap<(u8, String), usize> =
+                    std::collections::HashMap::new();
+                let mut shift = 0.0_f32;
+                for nb in &np.boxes {
+                    let k = (nb.kind as u8, nb.label.clone());
+                    let occ = *new_counts.entry(k.clone()).and_modify(|c| *c += 1).or_insert(0);
+                    if let Some(orect) = old_by_key.get(&(k.0, k.1, occ)) {
+                        let d = (nb.rect.x - orect.x)
+                            .abs()
+                            .max((nb.rect.y - orect.y).abs())
+                            .max((nb.rect.w - orect.w).abs())
+                            .max((nb.rect.h - orect.h).abs());
+                        if d > shift {
+                            shift = d;
+                        }
+                    }
+                }
+                let ws_d = new_c.map_or(0.0, |c| c.whitespace_pct)
+                    - old_c.map_or(0.0, |c| c.whitespace_pct);
+                let w_d = new_c.map_or(0_i64, |c| c.word_count as i64)
+                    - old_c.map_or(0_i64, |c| c.word_count as i64);
+                let changed = op.title != np.title
+                    || old_def != new_def
+                    || shift > 0.5
+                    || ws_d.abs() > 0.5
+                    || w_d != 0
+                    || op.boxes.len() != np.boxes.len();
+                (
+                    if changed { "modified" } else { "unchanged" },
+                    shift,
+                    ws_d,
+                    w_d,
+                    np.title.clone(),
+                )
+            }
+            (None, None) => continue,
+        };
+        if status != "unchanged" {
+            changed_count += 1;
+        }
+        page_diffs.push(Json::obj(vec![
+            ("page", Json::Number(pno as f64)),
+            ("status", Json::str(status)),
+            ("title", Json::str(title_new)),
+            ("defect_delta", Json::Number(new_def.saturating_sub(old_def) as f64)),
+            ("max_shift_pt", Json::Number((max_shift_pt as f64 * 10.0).round() / 10.0)),
+            ("whitespace_delta_pct", Json::Number((ws_delta as f64 * 10.0).round() / 10.0)),
+            ("word_delta", Json::Number(word_delta as f64)),
+        ]));
+    }
+
+    if as_json {
+        let out = Json::obj(vec![
+            ("old_pages", Json::Number(old_scene.pages.len() as f64)),
+            ("new_pages", Json::Number(new_scene.pages.len() as f64)),
+            ("page_delta", Json::Number(page_delta as f64)),
+            ("old_defects", Json::Number(old_rep.total_defects() as f64)),
+            ("new_defects", Json::Number(new_rep.total_defects() as f64)),
+            ("defect_delta", Json::Number(defect_delta as f64)),
+            ("old_score", Json::Number(old_rep.score as f64)),
+            ("new_score", Json::Number(new_rep.score as f64)),
+            ("score_delta", Json::Number(score_delta as f64)),
+            ("changed_pages", Json::Number(changed_count as f64)),
+            ("pages", Json::Array(page_diffs)),
+        ]);
+        println!("{}", out.to_pretty_string());
+    } else {
+        println!(
+            "KernDeck Diff: {} -> {} page(s) ({:+}), defects {} -> {} ({:+}), score {} -> {} ({:+}) | {} page(s) changed",
+            old_scene.pages.len(),
+            new_scene.pages.len(),
+            page_delta,
+            old_rep.total_defects(),
+            new_rep.total_defects(),
+            defect_delta,
+            old_rep.score,
+            new_rep.score,
+            score_delta,
+            changed_count
+        );
+        for p in &page_diffs {
+            let st = p.get("status").and_then(Json::as_str).unwrap_or("unchanged");
+            if st == "unchanged" {
+                continue;
+            }
+            let pno = p.get("page").and_then(Json::as_f64).unwrap_or(0.0) as usize;
+            let title = p.get("title").and_then(Json::as_str).unwrap_or("");
+            let dd = p.get("defect_delta").and_then(Json::as_f64).unwrap_or(0.0) as i64;
+            let sh = p.get("max_shift_pt").and_then(Json::as_f64).unwrap_or(0.0);
+            let wd = p.get("word_delta").and_then(Json::as_f64).unwrap_or(0.0) as i64;
+            let ws = p
+                .get("whitespace_delta_pct")
+                .and_then(Json::as_f64)
+                .unwrap_or(0.0);
+            println!(
+                "  [p{pno:02} {st:<8}] \"{title}\" | defects {:+}, shift {:.1}pt, words {:+}, whitespace {:+.1}%",
+                dd, sh, wd, ws
+            );
+        }
+    }
+
+    if strict && defect_delta > 0 {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
     }
 }

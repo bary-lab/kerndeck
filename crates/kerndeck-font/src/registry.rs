@@ -113,8 +113,12 @@ impl FontSlot {
                 ("/System/Library/Fonts/Avenir Next.ttc", 7),
                 ("/System/Library/Fonts/Supplemental/Arial.ttf", 0),
                 ("/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf", 0),
+                ("/usr/share/fonts/noto/NotoSans-Regular.ttf", 0),
+                ("/usr/share/fonts/google-noto/NotoSans-Regular.ttf", 0),
                 ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0),
+                ("/usr/share/fonts/TTF/DejaVuSans.ttf", 0),
                 ("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", 0),
+                ("/usr/share/fonts/liberation-sans/LiberationSans-Regular.ttf", 0),
                 ("C:\\Windows\\Fonts\\segoeui.ttf", 0),
                 ("C:\\Windows\\Fonts\\arial.ttf", 0),
             ],
@@ -132,8 +136,12 @@ impl FontSlot {
                 ("/System/Library/Fonts/Avenir Next.ttc", 0),
                 ("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 0),
                 ("/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf", 0),
+                ("/usr/share/fonts/noto/NotoSans-Bold.ttf", 0),
+                ("/usr/share/fonts/google-noto/NotoSans-Bold.ttf", 0),
                 ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 0),
+                ("/usr/share/fonts/TTF/DejaVuSans-Bold.ttf", 0),
                 ("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", 0),
+                ("/usr/share/fonts/liberation-sans/LiberationSans-Bold.ttf", 0),
                 ("C:\\Windows\\Fonts\\segoeuib.ttf", 0),
                 ("C:\\Windows\\Fonts\\arialbd.ttf", 0),
             ],
@@ -156,14 +164,20 @@ impl FontSlot {
                 ("/System/Library/Fonts/NewYork.ttf", 0),
                 ("/System/Library/Fonts/Supplemental/Times New Roman.ttf", 0),
                 ("/usr/share/fonts/truetype/noto/NotoSerif-Regular.ttf", 0),
+                ("/usr/share/fonts/noto/NotoSerif-Regular.ttf", 0),
                 ("/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf", 0),
+                ("/usr/share/fonts/TTF/DejaVuSerif.ttf", 0),
+                ("/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf", 0),
                 ("C:\\Windows\\Fonts\\georgia.ttf", 0),
             ],
             FontSlot::LatinSerifBold => &[
                 ("/System/Library/Fonts/Supplemental/Georgia Bold.ttf", 0),
                 ("/System/Library/Fonts/Supplemental/Times New Roman Bold.ttf", 0),
                 ("/usr/share/fonts/truetype/noto/NotoSerif-Bold.ttf", 0),
+                ("/usr/share/fonts/noto/NotoSerif-Bold.ttf", 0),
                 ("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf", 0),
+                ("/usr/share/fonts/TTF/DejaVuSerif-Bold.ttf", 0),
+                ("/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf", 0),
                 ("C:\\Windows\\Fonts\\georgiab.ttf", 0),
             ],
             FontSlot::LatinSerifItalic => &[
@@ -177,6 +191,8 @@ impl FontSlot {
                 ("/System/Library/Fonts/SFNSMono.ttf", 0),
                 ("/System/Library/Fonts/Supplemental/Courier New.ttf", 0),
                 ("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 0),
+                ("/usr/share/fonts/TTF/DejaVuSansMono.ttf", 0),
+                ("/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf", 0),
                 ("C:\\Windows\\Fonts\\consola.ttf", 0),
             ],
             FontSlot::LatinMonoBold => &[
@@ -190,7 +206,10 @@ impl FontSlot {
                 ("/System/Library/Fonts/STHeiti Medium.ttc", 1),
                 ("/System/Library/Fonts/Supplemental/Arial Unicode.ttf", 0),
                 ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 2),
+                ("/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc", 2),
+                ("/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc", 2),
                 ("/usr/share/fonts/truetype/wqy/wqy-microhei.ttc", 0),
+                ("/usr/share/fonts/wenquanyi/wqy-zenhei/wqy-zenhei.ttc", 0),
                 ("C:\\Windows\\Fonts\\msyh.ttc", 0),
             ],
             FontSlot::CjkSansBold => &[
@@ -198,16 +217,25 @@ impl FontSlot {
                 ("/System/Library/Fonts/STHeiti Light.ttc", 1),
                 ("/System/Library/Fonts/Supplemental/Arial Unicode.ttf", 0),
                 ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 2),
+                ("/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc", 2),
+                ("/usr/share/fonts/google-noto-cjk/NotoSansCJK-Bold.ttc", 2),
+                ("/usr/share/fonts/truetype/wqy/wqy-microhei.ttc", 0),
                 ("C:\\Windows\\Fonts\\msyhbd.ttc", 0),
             ],
             FontSlot::CjkSerifRegular => &[
                 ("/System/Library/Fonts/Supplemental/Songti.ttc", 6),
                 ("/System/Library/Fonts/STHeiti Light.ttc", 1),
+                ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc", 2),
+                ("/usr/share/fonts/noto-cjk/NotoSerifCJK-Regular.ttc", 2),
+                ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 2),
                 ("C:\\Windows\\Fonts\\simsun.ttc", 0),
             ],
             FontSlot::CjkSerifBold => &[
                 ("/System/Library/Fonts/Supplemental/Songti.ttc", 1),
                 ("/System/Library/Fonts/STHeiti Medium.ttc", 1),
+                ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc", 2),
+                ("/usr/share/fonts/noto-cjk/NotoSerifCJK-Bold.ttc", 2),
+                ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 2),
                 ("C:\\Windows\\Fonts\\simsun.ttc", 0),
             ],
         }
@@ -557,5 +585,23 @@ mod tests {
         assert!(reg.loaded_count() >= 1);
         assert!(w_w > w_i * 2.2, "w_w={w_w}, w_i={w_i}");
         assert!(w_zh > 13.0 && w_zh < 19.0, "w_zh={w_zh}");
+    }
+
+    #[test]
+    fn headless_empty_registry_provides_proportional_synthetic_metrics() {
+        let reg = FontRegistry::empty();
+        assert_eq!(reg.loaded_count(), 0);
+        let w_i = reg.char_advance('i', FontFamily::Sans, FontWeight::Regular, false, 16.0);
+        let w_w = reg.char_advance('W', FontFamily::Sans, FontWeight::Regular, false, 16.0);
+        let w_b = reg.char_advance('A', FontFamily::Sans, FontWeight::Bold, false, 16.0);
+        let w_r = reg.char_advance('A', FontFamily::Sans, FontWeight::Regular, false, 16.0);
+        let w_m1 = reg.char_advance('i', FontFamily::Mono, FontWeight::Regular, false, 16.0);
+        let w_m2 = reg.char_advance('W', FontFamily::Mono, FontWeight::Regular, false, 16.0);
+        let w_zh = reg.char_advance('算', FontFamily::Sans, FontWeight::Regular, false, 16.0);
+
+        assert!(w_w > w_i * 2.5);
+        assert!(w_b > w_r);
+        assert!((w_m1 - w_m2).abs() < 0.01, "monospace fallback must stay fixed-width");
+        assert!((w_zh - 16.0).abs() < 0.01, "CJK fallback must be full-em");
     }
 }
