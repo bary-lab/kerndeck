@@ -16,21 +16,25 @@ fn repo_root() -> PathBuf {
 }
 
 #[test]
-fn all_five_showcase_decks_compile_to_valid_ooxml_pptx() {
+fn all_seven_showcase_decks_compile_to_valid_ooxml_pptx() {
     let fonts = FontRegistry::load_system();
     let root = repo_root();
     let cases = [
-        ("examples/01_ai_infra_pitch_deck.kd", 12, 2, 1),
-        ("examples/02_tech_financial_research_report.kd", 6, 4, 0),
-        ("examples/03_dark_product_launch_keynote.kd", 8, 1, 0),
-        ("examples/04_theme_venture.kd", 2, 0, 0),
-        ("examples/05_theme_ivory.kd", 2, 1, 0),
+        ("examples/01_ai_infra_pitch_deck.kd", 12, 2, 1, 0),
+        ("examples/02_tech_financial_research_report.kd", 6, 4, 0, 0),
+        ("examples/03_dark_product_launch_keynote.kd", 8, 1, 0, 0),
+        ("examples/04_theme_venture.kd", 2, 0, 0, 0),
+        ("examples/05_theme_ivory.kd", 2, 1, 0, 0),
+        ("examples/06_consulting_strategy_bridge.kd", 8, 1, 1, 1),
+        ("examples/07_theme_swiss.kd", 2, 0, 0, 0),
     ];
 
-    for (rel, expected_slides, min_tables, min_notes) in cases {
-        let src = std::fs::read_to_string(root.join(rel))
+    for (rel, expected_slides, min_tables, min_notes, min_images) in cases {
+        let full_path = root.join(rel);
+        let src = std::fs::read_to_string(&full_path)
             .unwrap_or_else(|e| panic!("failed to read {rel}: {e}"));
-        let doc = parse_document(&src).unwrap_or_else(|e| panic!("parse {rel}: {e}"));
+        let mut doc = parse_document(&src).unwrap_or_else(|e| panic!("parse {rel}: {e}"));
+        doc.base_dir = full_path.parent().map(|p| p.display().to_string());
         let scene = layout_document(&doc, &fonts);
         let pptx = compile_pptx(&scene).unwrap_or_else(|e| panic!("compile pptx {rel}: {e}"));
         let audit = verify_pptx_package(&pptx)
@@ -46,6 +50,11 @@ fn all_five_showcase_decks_compile_to_valid_ooxml_pptx() {
             audit.notes_count >= min_notes,
             "{rel} expected >= {min_notes} notesSlides, got {}",
             audit.notes_count
+        );
+        assert!(
+            audit.image_count >= min_images,
+            "{rel} expected >= {min_images} <p:pic> images, got {}",
+            audit.image_count
         );
         assert!(audit.text_box_count > 10, "{rel} expected editable text boxes");
         assert!(audit.group_count >= 1, "{rel} expected grouped <p:grpSp> charts/diagrams");

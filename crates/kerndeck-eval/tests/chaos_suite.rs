@@ -260,3 +260,116 @@ fn stress_100_slide_bilingual_deck_compiles_fast_with_zero_defects() {
     let pdf_audit = verify_pdf_structure(&pdf).expect("verify 100-slide pdf");
     assert_eq!(pdf_audit.page_count, 100);
 }
+
+#[test]
+fn chaos_16_progress_bars_and_waterfall_autofix_zero_defects() {
+    let mut items = String::new();
+    for i in 1..=16 {
+        items.push_str(&format!(
+            "    item \"OKR Metric #{i:02} — 推理吞吐与集群可用性达成率\" value={} max=100 display=\"{}%\" tone=positive\n",
+            55 + (i * 2) % 45,
+            55 + (i * 2) % 45
+        ));
+    }
+    let src = format!(
+        "doc {{ kind: deck theme: financial size: 16:9 title: \"Progress Chaos\" }}\n\
+         slide \"16-Item Crammed OKR Scorecard\" {{\n\
+           progress title=\"Q4 Engineering OKRs\" {{\n\
+         {items}\
+           }}\n\
+         }}\n"
+    );
+    let doc = parse_document(&src).expect("parse");
+    let fonts = FontRegistry::load_system();
+    let outcome = autofix_document(&doc, &fonts);
+    assert!(outcome.initial_report.total_defects() > 0, "expected initial overflow");
+    assert_eq!(
+        outcome.final_report.total_defects(),
+        0,
+        "expected 0 defects after autofix: {:#?}",
+        outcome.final_report.defects
+    );
+    assert!(outcome.document.slides.len() >= 2, "expected smart split");
+}
+
+#[test]
+fn eval_composition_telemetry_detects_text_density_and_whitespace() {
+    let dense_words = "enterprise ".repeat(210);
+    let src = format!(
+        "doc {{ kind: deck theme: swiss size: 16:9 title: \"Density Check\" }}\n\
+         slide \"Wall of Text\" {{\n\
+           text \"{dense_words}\" size=11\n\
+         }}\n"
+    );
+    let doc = parse_document(&src).expect("parse");
+    let fonts = FontRegistry::load_system();
+    let scene = layout_document(&doc, &fonts);
+    let report = evaluate_scene(&scene);
+    assert_eq!(report.composition.len(), 1);
+    let comp = &report.composition[0];
+    assert!(comp.word_count >= 200, "expected >=200 words, got {}", comp.word_count);
+    assert!(!comp.has_visual_anchor);
+    assert!(
+        comp.advice.iter().any(|a| a.contains("density") || a.contains("visual anchor")),
+        "expected composition design advice, got {:?}",
+        comp.advice
+    );
+}
+
+#[test]
+fn verify_all_seven_examples_pass_eval_with_zero_defects() {
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .to_path_buf();
+    let fonts = FontRegistry::load_system();
+    let files = [
+        "examples/01_ai_infra_pitch_deck.kd",
+        "examples/02_tech_financial_research_report.kd",
+        "examples/03_dark_product_launch_keynote.kd",
+        "examples/04_theme_venture.kd",
+        "examples/05_theme_ivory.kd",
+        "examples/06_consulting_strategy_bridge.kd",
+        "examples/07_theme_swiss.kd",
+    ];
+    for rel in files {
+        let path = root.join(rel);
+        let src = std::fs::read_to_string(&path).expect("read example");
+        let mut doc = parse_document(&src).expect("parse example");
+        doc.base_dir = path.parent().map(|p| p.display().to_string());
+        let scene = layout_document(&doc, &fonts);
+        let report = evaluate_scene(&scene);
+        assert_eq!(
+            report.total_defects(),
+            0,
+            "{rel} had QA defects: {:#?}",
+            report.defects
+        );
+    }
+}
+
+#[test]
+fn stress_200_slide_deck_layouts_and_evaluates_with_zero_defects() {
+    let mut src = String::from(
+        "doc { kind: deck theme: swiss size: 16:9 title: \"200-Slide Mega Stress\" footer: \"KERNDECK\" }\n",
+    );
+    for i in 1..=200 {
+        src.push_str(&format!(
+            "slide \"Slide #{i:03} · Global Scale Benchmark\" {{\n\
+               row gap=12 {{\n\
+                 kpi \"{i}x\" label=\"Throughput\" delta=\"+{i}%\" tone=positive\n\
+                 kpi \"99.98%\" label=\"SLA\" delta=\"Verified\" tone=accent\n\
+               }}\n\
+               text \"Deterministic pure-Rust typesetting scales effortlessly to 200 slides with zero layout drift.\" size=12\n\
+             }}\n"
+        ));
+    }
+    let doc = parse_document(&src).expect("parse 200 slides");
+    let fonts = FontRegistry::load_system();
+    let scene = layout_document(&doc, &fonts);
+    assert_eq!(scene.pages.len(), 200);
+    let report = evaluate_scene(&scene);
+    assert_eq!(report.total_defects(), 0);
+}

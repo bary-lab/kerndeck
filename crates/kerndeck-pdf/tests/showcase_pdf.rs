@@ -17,20 +17,24 @@ fn repo_root() -> PathBuf {
 }
 
 #[test]
-fn all_five_showcases_produce_compact_spec_valid_searchable_pdfs() {
+fn all_seven_showcases_produce_compact_spec_valid_searchable_pdfs() {
     let fonts = FontRegistry::load_system();
     let root = repo_root();
     let cases = [
-        ("examples/01_ai_infra_pitch_deck.kd", 12, "Helios Fabric", "确定性光互连"),
-        ("examples/02_tech_financial_research_report.kd", 6, "Distributed AI Inference", "财务研报"),
-        ("examples/03_dark_product_launch_keynote.kd", 8, "NOVA-X1", "端侧多模态"),
-        ("examples/04_theme_venture.kd", 2, "Sequoia-Grade", "中英双语"),
-        ("examples/05_theme_ivory.kd", 2, "Ivory Theme", "暖调象牙白"),
+        ("examples/01_ai_infra_pitch_deck.kd", 12, "Helios Fabric", "确定性光互连", 250_000usize),
+        ("examples/02_tech_financial_research_report.kd", 6, "Distributed AI Inference", "财务研报", 250_000),
+        ("examples/03_dark_product_launch_keynote.kd", 8, "NOVA-X1", "端侧多模态", 250_000),
+        ("examples/04_theme_venture.kd", 2, "Sequoia-Grade", "中英双语", 250_000),
+        ("examples/05_theme_ivory.kd", 2, "Ivory Theme", "暖调象牙白", 250_000),
+        ("examples/06_consulting_strategy_bridge.kd", 8, "Adjusted EBITDA Bridge", "资本配置战略", 450_000),
+        ("examples/07_theme_swiss.kd", 2, "Precision Grids", "瑞士朱红高亮", 250_000),
     ];
 
-    for (rel, expected_pages, expect_en, expect_zh) in cases {
-        let src = std::fs::read_to_string(root.join(rel)).expect("read showcase");
-        let doc = parse_document(&src).expect("parse");
+    for (rel, expected_pages, expect_en, expect_zh, max_bytes) in cases {
+        let full_path = root.join(rel);
+        let src = std::fs::read_to_string(&full_path).expect("read showcase");
+        let mut doc = parse_document(&src).expect("parse");
+        doc.base_dir = full_path.parent().map(|p| p.display().to_string());
         let scene = layout_document(&doc, &fonts);
         let pdf = compile_pdf(&scene, &fonts).expect("compile pdf");
 
@@ -40,8 +44,8 @@ fn all_five_showcases_produce_compact_spec_valid_searchable_pdfs() {
         assert!(audit.embedded_fonts >= 2, "{rel} expected embedded TrueType CIDFontType2 subsets");
         assert!(audit.tounicode_cmaps >= 2, "{rel} expected ToUnicode CMaps");
         assert!(
-            audit.bytes < 250_000,
-            "{rel} PDF too large ({} bytes); TrueType subsetting should stay compact",
+            audit.bytes < max_bytes,
+            "{rel} PDF too large ({} bytes >= {max_bytes}); TrueType subsetting should stay compact",
             audit.bytes
         );
 

@@ -373,6 +373,18 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - Tuned Showcase #4 Page 7 SQL & Rust blocks to unwrap cleanly onto single crisp lines with full syntax highlighting and status footers.
 - **Verification:** All 10 new pages = **0 defects (100/100)**; `kerndeck inspect` + Poppler `pdfinfo` validated all metadata, media rels, and PDF 1.7 structure; workspace tests + `clippy -D warnings` green.
 
+---
+
+## v4.2.0 — All-7-Showcase OOXML & Poppler PDF Regression Lock (40 Pages) + 200-Slide Stress & Composition Tests
+- **Focus:** Expanded automated integration & stress coverage to lock all 7 showcase files (40 total slides/pages), new v3.3–v4.0 widgets, and 200-slide scale.
+- **New Automated Tests (44 total workspace tests green, 0 warnings):**
+  - `all_seven_showcase_decks_compile_to_valid_ooxml_pptx` (40 slides, including `<p:pic>` embedded media + dynamic `theme1.xml`).
+  - `all_seven_showcases_produce_compact_spec_valid_searchable_pdfs` (40 pages audited by `verify_pdf_structure()` + Poppler `pdfinfo`/`pdftotext`).
+  - `chaos_16_progress_bars_and_waterfall_autofix_zero_defects`.
+  - `eval_composition_telemetry_detects_text_density_and_whitespace`.
+  - `verify_all_seven_examples_pass_eval_with_zero_defects`.
+  - `stress_200_slide_deck_layouts_and_evaluates_with_zero_defects`.
+
 
 
 
