@@ -125,6 +125,20 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - Eliminated code wrapping on Page 4 (`kv_router.rs`), added verified ROI callouts to Case Studies (Page 9), and eliminated widow word on Page 12 with 3 luminous closing KPI cards.
 - **Verification:** `eval` = **0 defects (100/100)**; visual audit of Pages 2, 4, 6, 7, 8, 9, 12 confirmed crisp alignment and typography.
 
+---
+
+## v1.3.0 — Showcase #2: 6-Page A4 Technical Architecture & Financial Research Report PDF + Poppler Cross-Check
+- **Focus:** Authored `examples/02_tech_financial_research_report.kd` (6 A4 pages using `editorial` Georgia/Songti Serif theme), upgraded portrait/narrow-column layout metrics, and verified all 6 native PNGs + Poppler `pdftoppm`/`pdfinfo` renders via `read_file`.
+- **Engine Upgrades for Portrait Reports:**
+  - Stacked narrow-portrait cover meta/footer (`size.w < 680pt`), dynamic wrapped height calculation for `kpi` labels, `table` multi-line titles, and narrow `flow` boxes with adaptive tag sizing.
+  - Balanced 52%/48% A4 running header tracks.
+- **Metrics:** `eval` = **0 defects (100/100)**; `176.2 KB` searchable vector PDF (Georgia + Helvetica Neue + Menlo + STHeiti + Songti subsets), `pdfinfo` = 6 pages A4 `595.28 × 841.89 pt`, Poppler `pdftoppm` matches native PNG pixel-for-pixel.
+- **Visual Audit Findings Queued for v1.4.0:**
+  1. De-collide adjacent Line/Area chart endpoint labels (`297.5M` vs `348M` dot on Page 5).
+  2. Preserve 2-decimal precision for small currency/metric values (`$0.24`, `$0.58`, `$0.78`, `$1.15` on Page 4).
+  3. Vertically center multi-line table header cells using measured height (Page 4 Table 3.1).
+
+
 
 
 

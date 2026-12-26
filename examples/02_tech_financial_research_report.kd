@@ -1,0 +1,177 @@
+doc {
+  kind: report
+  theme: editorial
+  size: a4
+  title: "Global AI Inference Fabrics: Architecture & Financial Research"
+  subtitle: "深度技术架构与财务研报 — 2026–2030 推理算力互联经济学"
+  author: "Meridian Systems Research · Equity & Infrastructure Desk"
+  footer: "MERIDIAN RESEARCH · INSTITUTIONAL REPORT · DEC 2026"
+}
+
+page cover {
+  kicker: "DEEP RESEARCH REPORT · SYSTEMS & EQUITY · Q4 2026"
+  title: "Distributed AI Inference Fabrics: Silicon Economics & 2026–2030 Outlook"
+  subtitle: "深度技术架构与财务研报：超大规模推理集群的互联瓶颈、单位 Token 经济学与五年现金流估值模型"
+  meta: "Meridian Systems Research  |  Semiconductors & AI Infrastructure  |  December 2026"
+
+  grid cols=3 gap=12 {
+    kpi "$312B" label="2029E Inference Spend" delta="+48% 5Y CAGR" tone=accent spark=[38, 69, 118, 184, 246, 312]
+    kpi "$0.24" label="Optical Fabric / 1M Tok" delta="-69% vs RoCEv2" tone=positive
+    kpi "84.5%" label="Mature Software GM" delta="Rule of 80 Profile" tone=positive
+  }
+}
+
+page "1. Executive Summary & Investment Thesis" {
+  kicker: "SECTION 1 · EXECUTIVE SUMMARY"
+  subtitle: "Reasoning models and persistent coding agents have inverted the AI data-center cost curve from FLOPS-bound training to memory- and interconnect-bound inference."
+
+  text "Across 42 enterprise and hyperscaler cluster audits conducted in H2 2026, **KV-cache recomputation and tail-latency congestion account for 58–64% of wasted GPU expenditure**. While next-generation accelerators (NVIDIA B200/Rubin, AMD MI350X) tripled FP4 compute throughput, inter-rack Ethernet fabrics failed to scale deterministic low-jitter state transfer for 64K–256K context windows."
+
+  text "本研报通过底层硬件微架构建模与 5 年财务现金流测算得出核心结论：**解耦式 Prefill/Decode 调度 + 确定性光互连 KV 池化层** 将在 2026–2029 年成为 AI 基础设施栈利润率最高的软件定义控制平面，具备 80%+ 毛利率与 140%+ 净留存率特征。"
+
+  grid cols=4 gap=10 {
+    kpi "68%" label="Inference Share '28E" delta="+26 pts vs '25" tone=accent
+    kpi "3.48×" label="128K Goodput Lift" delta="H200 Fleet Audit" tone=positive
+    kpi "10.8 mo" label="Median CAC Payback" delta="Top-Decile Infra" tone=positive
+    kpi "14.2×" label="Target EV / NTM ARR" delta="DCF Base Case" tone=accent
+  }
+
+  chart stacked title="Global Hyperscaler AI Compute Spend: Training vs. Inference ($B)" subtitle="Source: Meridian Systems Research, IDC & public cloud CapEx disclosures (2024–2029E)" unit="B" height=225 {
+    labels: ["2024A", "2025A", "2026E", "2027E", "2028E", "2029E"]
+    series "Production Inference" color="#1E3A5F": [38, 69, 118, 184, 246, 312]
+    series "Foundation Training" color="#94A3B8": [64, 82, 96, 108, 118, 126]
+  }
+
+  callout title="Core Analytical Conclusion" tone=accent "As multi-turn reasoning models consume 10–30× more output tokens per query than 2024 chatbots, **cost per million SLA-compliant tokens (goodput)** replaces raw TFLOPS as the decisive enterprise procurement KPI."
+}
+
+page "2. Systems Architecture: Overcoming the Memory & Interconnect Wall" gap=11 {
+  kicker: "SECTION 2 · TECHNICAL ARCHITECTURE"
+  subtitle: "Disaggregating compute-intensive prefill from bandwidth-bound decode over zero-copy optical RDMA eliminates head-of-line blocking."
+
+  flow title="Reference Disaggregated Inference Control & Data Plane" {
+    step "L1" title="Radix Prefix Index" desc="Global hash tree locates warm KV blocks across 1,024 GPUs in **80 μs**." tag="80 μs" tone=accent
+    step "L2" title="Prefill Pod" desc="Chunked prefill saturates 94% FLOPS without stalling active decoders." tag="94% FLOPS" tone=default
+    step "L3" title="Optical RDMA" desc="800G photonic lanes stream paged KV directly between HBM3e banks." tag="800G" tone=positive
+    step "L4" title="Decode Pool" desc="Continuous batching + draft tokens sustain **145 tok/s** per stream." tag="145 tok/s" tone=accent
+  }
+
+  text "**Why Conventional Ethernet/RoCEv2 Fails at 128K Context:** A single 671B MoE request at 128K sequence length materializes **4.8 GB of KV state**. Transferring bursty gigabyte payloads over lossy Ethernet triggers PFC pause storms and ECN backoff oscillation, inflating P99 Time-to-First-Token (TTFT) from 110 ms to > 400 ms. Hardware-paced optical circuits paired with a lock-free Rust data plane eliminate kernel context switches."
+
+  code lang="rust" title="disaggregated_scheduler.rs — Lock-Free KV Paging Core" size=8.2 """
+// Zero-allocation KV-cache placement across disaggregated pods
+pub fn schedule(req: &InferenceReq, mesh: &OpticalMesh) -> DispatchPlan {
+    let warm = mesh.radix_prefix_match(&req.token_hashes);
+    if warm.coverage_ratio() >= 0.85 {
+        return DispatchPlan::DirectDecode { target: warm.owner_pod };
+    }
+    let pre  = mesh.select_prefill_pod(req.prompt_len, Qos::Strict);
+    let dec  = mesh.select_decode_pod(pre.domain, req.max_kv_pages);
+    let lane = mesh.reserve_optical_lane(pre.id, dec.id, req.kv_bytes());
+    DispatchPlan::Streamed { pre, dec, lane, p99_budget_ms: 120 }
+}
+"""
+
+  table title="Table 2.1 — Architectural Comparison of Production Serving Planes" highlight_col=1 compact=true {
+    headers: ["Architectural Layer", "Optical Disaggregated Fabric", "Co-Located vLLM (RoCEv2)", "Monolithic TensorRT-LLM"]
+    row: ["KV-Cache Scope", "Global Rack/Cluster Pool", "Single-Node Local HBM", "Static Partitioned Node"]
+    row: ["Prefill/Decode Interference", "Zero (Physically Isolated)", "Severe (Chunked Stalls)", "Moderate (Manual Tuning)"]
+    row: ["Control Plane Overhead", "< 0.4 ms (Native Rust)", "8–22 ms (Python GIL/IPC)", "2–6 ms (C++ Broker)"]
+    row: ["Multi-Vendor GPU Portability", "NVIDIA + AMD + Custom ASIC", "CUDA + ROCm (Partial)", "NVIDIA Exclusive Lock-In"]
+  }
+}
+
+page "3. Production Benchmarks & Unit Token Economics" {
+  kicker: "SECTION 3 · PERFORMANCE & UNIT ECONOMICS"
+  subtitle: "Cluster-scale telemetry on 64× H200 SXM nodes running DeepSeek-R1-671B under realistic 64K–128K agentic traffic traces."
+
+  row gap=14 {
+    chart bar title="Sustained Goodput (k tok/s)" subtitle="64× H200 · P99 TTFT < 150ms" unit="k" height=215 grow=1.05 {
+      labels: ["4K", "32K", "64K", "128K"]
+      series "Optical Fabric" color="#1E3A5F": [182, 146, 118, 94]
+      series "vLLM RoCEv2" color="#A51C30": [92, 58, 39, 27]
+    }
+    chart hbar title="Cost per 1M Reasoning Tokens ($)" subtitle="Amortized 3-Yr GPU + Power + Net" unit="$" height=215 grow=0.95 {
+      labels: ["Optical Fabric", "Proprietary IB", "vLLM + RoCE", "Cloud API"]
+      series "Cost": [0.24, 0.58, 0.78, 1.15]
+    }
+  }
+
+  table title="Table 3.1 — End-to-End Latency Percentiles & Fleet Utilization (128K Context, 256 Concurrent Agents)" highlight_col=1 compact=true {
+    headers: ["Serving Architecture", "P50 TTFT", "P95 TTFT", "P99 TTFT", "TPOT (ms)", "GPU Util %", "Cost / 1M Tok"]
+    row: ["Optical Disaggregated Fabric", "42 ms", "84 ms", "112 ms", "6.8 ms", "76.4%", "$0.24"]
+    row: ["SGLang + InfiniBand NDR", "78 ms", "186 ms", "248 ms", "10.4 ms", "54.2%", "$0.58"]
+    row: ["vLLM + Standard RoCEv2", "118 ms", "295 ms", "412 ms", "14.9 ms", "39.1%", "$0.78"]
+    row: ["Managed Hyperscaler API", "164 ms", "460 ms", "680 ms", "18.2 ms", "N/A", "$1.15"]
+  }
+
+  card title="Key Economic Drivers Behind the 4.2× TCO Gap" tone=soft {
+    bullets {
+      - "**Prefix Cache Hit Rate (79% vs. 24%):** Sharing KV prefixes across the entire 64-node rack eliminates 3.1× redundant prefill FLOPS on multi-turn repository coding and enterprise RAG queries."
+      - "**HBM3e Bandwidth Unlock:** Isolating decode pods raises effective batch size from 18 to 64 concurrent sequences without breaching the 150 ms interactive TTFT ceiling — directly doubling token throughput per watt."
+      - "**资本开支递延效应 (CapEx Deferral):** For an enterprise running 512× H200 GPUs ($18.4M CapEx + $2.6M annual power/colo), raising fleet goodput utilization from 39% to 76% yields **$9.8M in immediate avoided hardware spend**."
+    }
+  }
+}
+
+page "4. Five-Year Financial Model & DCF Valuation" {
+  kicker: "SECTION 4 · FINANCIAL MODEL & VALUATION"
+  subtitle: "Operating leverage from recurring socket-based infrastructure licensing drives 84.5% gross margins and positive FCF by FY2028."
+
+  table title="Table 4.1 — Consolidated Income Statement & Cash Flow Projection ($M, USD)" highlight_col=3 compact=true {
+    headers: ["Line Item ($M)", "FY2025A", "FY2026A", "FY2027E", "FY2028E", "FY2029E"]
+    row: ["Ending ARR", "$20.2", "$48.2", "$115.0", "$238.0", "$412.0"]
+    row: ["Recognized Revenue", "$14.6", "$36.4", "$88.5", "$192.0", "$348.0"]
+    row: ["YoY Revenue Growth", "+185%", "+149%", "+143%", "+117%", "+81%"]
+    row: ["Gross Profit", "$10.4", "$28.5", "$72.6", "$162.2", "$297.5"]
+    row: ["Gross Margin (%)", "71.2%", "78.4%", "82.0%", "84.5%", "85.5%"]
+    row: ["R&D Expense", "$11.4", "$18.9", "$31.9", "$53.8", "$83.5"]
+    row: ["Sales & Marketing", "$6.7", "$13.8", "$30.1", "$57.6", "$94.0"]
+    row: ["Operating Income (EBIT)", "-$9.9", "-$8.7", "-$5.3", "+$26.9", "+$87.0"]
+    row: ["Free Cash Flow (FCF)", "-$11.2", "-$6.4", "-$1.8", "+$31.4", "+$96.2"]
+  }
+
+  chart area title="Revenue vs. Gross Profit Expansion Trajectory ($M)" subtitle="FY2025A – FY2029E · Operating inflection reached in H2 FY2027" unit="M" height=195 {
+    labels: ["FY25A", "FY26A", "FY27E", "FY28E", "FY29E"]
+    series "Recognized Revenue" color="#1E3A5F": [14.6, 36.4, 88.5, 192.0, 348.0]
+    series "Gross Profit" color="#0F766E": [10.4, 28.5, 72.6, 162.2, 297.5]
+  }
+
+  matrix title="Table 4.2 — DCF Implied Enterprise Value Sensitivity ($B, Base Case = $1.63B @ 11.5% WACC)" highlight_col=2 compact=true {
+    headers: ["WACC \\ Terminal Growth", "3.0% TGR", "4.0% TGR (Base)", "5.0% TGR"]
+    row: ["10.5% WACC (Bull)", "$1.74B", "$1.96B", "$2.28B"]
+    row: ["11.5% WACC (Base)", "$1.46B", "$1.63B", "$1.85B"]
+    row: ["12.5% WACC (Bear)", "$1.25B", "$1.38B", "$1.54B"]
+  }
+}
+
+page "5. Risk Assessment, Catalysts & Disclosures" {
+  kicker: "SECTION 5 · RISKS & CATALYSTS"
+  subtitle: "Balanced evaluation of silicon ecosystem risks alongside 24-month commercial adoption catalysts."
+
+  grid cols=2 gap=14 {
+    card title="Technical & Supply Chain Risks" tag="MONITOR" tone=warning {
+      bullets {
+        - "**Hyperscaler Internal Fabrics:** Custom NVLink-72 and TPU optical slices reduce third-party attach inside mega-cloud internal fleets."
+        - "**光模块供应链瓶颈:** Co-packaged optics (CPO) laser yield constraints could defer 1.6T NIC volume ramp by 1–2 quarters."
+        - "**Open-Source Catch-Up:** vLLM / SGLang community RDMA transfers may narrow single-rack performance gaps on small models."
+      }
+    }
+    card title="Commercial & Financial Risks" tag="MITIGATED" tone=soft {
+      bullets {
+        - "**Customer Concentration:** Top-5 frontier labs represent 34% of Q4'26 ARR; OEM server bundling diversifies base toward < 20% by FY28."
+        - "**硬件周期波动:** Macro deceleration in enterprise AI CapEx could lengthen median sales cycles from 68 days toward 95–110 days."
+        - "**长周期硬件验证:** Tier-1 server OEM qualification cycles require disciplined firmware QA and multi-quarter working capital."
+      }
+    }
+  }
+
+  timeline title="2026–2028 Industry Inflection Catalysts" direction=vertical {
+    item "Q4 2026" title="Enterprise Agentic Reasoning Wave" desc="Multi-step coding & financial research agents push average prompt contexts above 64K tokens across Fortune 500 deployments." status=done
+    item "Q2 2027" title="1.6T Optical Fabric & Multi-Vendor Reference Racks" desc="First OEM-bundled disaggregated inference appliances ship with unified NVIDIA B200 + AMD MI350X scheduling." status=active
+    item "Q4 2027" title="Sovereign AI Cloud Standardization" desc="Regional telecom and financial clouds mandate air-gapped deterministic P99 SLA compliance for mission-critical inference." status=next
+    item "H2 2028" title="Rule-of-80 Public-Scale Cash Generation" desc="Software gross margins surpass 84% with > $30M positive annual Free Cash Flow and global multi-region footprint." status=next
+  }
+
+  callout title="Important Research Disclosures & Methodology" tone=neutral "This report was typeset and verified natively by **KernDeck** (zero-overflow pure-Rust PDF 1.7 + TrueType CIDFontType2 engine). Financial projections represent illustrative institutional research scenarios based on H2 2026 production benchmark audits and public infrastructure CapEx filings. Not investment advice."
+}

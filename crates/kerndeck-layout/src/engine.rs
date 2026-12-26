@@ -535,13 +535,18 @@ fn render_cover_slide(
         );
     }
 
-    // Bottom meta rule + author/meta line
-    let meta_y = size.h - margin.bottom - 28.0;
+    // Bottom meta rule + author/meta line (stacked cleanly on narrow portrait pages like A4)
+    let is_narrow = size.w < 680.0;
+    let meta_y = if is_narrow {
+        size.h - margin.bottom - 38.0
+    } else {
+        size.h - margin.bottom - 28.0
+    };
     ctx.commands.push(DrawCmd::Line {
         x1: left,
-        y1: meta_y - 12.0,
+        y1: meta_y - 10.0,
         x2: size.w - margin.right,
-        y2: meta_y - 12.0,
+        y2: meta_y - 10.0,
         stroke: Stroke::solid(t.cover_ink.with_alpha(0.18), 0.75),
     });
     let meta_left = if !slide.meta.is_empty() {
@@ -554,15 +559,16 @@ fn render_cover_slide(
             family: t.body_family,
             weight: FontWeight::Medium,
             italic: false,
-            size_pt: ctx.scaled(11.5),
+            size_pt: ctx.scaled(if is_narrow { 9.8 } else { 11.5 }),
             line_height: 1.3,
-            letter_spacing: 0.3,
+            letter_spacing: 0.2,
             color: t.cover_muted,
         };
+        let mw = if is_narrow { content_w } else { content_w * 0.54 };
         ctx.emit_text(
             meta_left,
             ms,
-            Rect::new(left, meta_y, content_w * 0.54, 24.0),
+            Rect::new(left, meta_y, mw, 26.0),
             TextAlign::Left,
             bg_color,
             false,
@@ -578,16 +584,21 @@ fn render_cover_slide(
             family: t.body_family,
             weight: FontWeight::Medium,
             italic: false,
-            size_pt: ctx.scaled(9.8),
+            size_pt: ctx.scaled(if is_narrow { 8.8 } else { 9.8 }),
             line_height: 1.3,
-            letter_spacing: 0.7,
+            letter_spacing: 0.6,
             color: t.cover_muted,
+        };
+        let (fx, fy, fw, fa) = if is_narrow {
+            (left, meta_y + 18.0, content_w, TextAlign::Left)
+        } else {
+            (left + content_w * 0.54, meta_y, content_w * 0.46, TextAlign::Right)
         };
         ctx.emit_text(
             &doc.footer,
             fs,
-            Rect::new(left + content_w * 0.54, meta_y, content_w * 0.46, 24.0),
-            TextAlign::Right,
+            Rect::new(fx, fy, fw, 22.0),
+            fa,
             bg_color,
             false,
             SemanticKind::Chrome,
@@ -987,16 +998,16 @@ fn render_standard_page(
             family: t.body_family,
             weight: FontWeight::Medium,
             italic: false,
-            size_pt: 8.5,
+            size_pt: 8.0,
             line_height: 1.2,
-            letter_spacing: 0.6,
+            letter_spacing: 0.4,
             color: t.ink_muted,
         };
         if !doc.title.is_empty() {
             ctx.emit_text(
                 &doc.title,
                 hdr_style,
-                Rect::new(x, hdr_y, w * 0.62, 14.0),
+                Rect::new(x, hdr_y, w * 0.52, 16.0),
                 TextAlign::Left,
                 bg_color,
                 false,
@@ -1016,7 +1027,7 @@ fn render_standard_page(
             ctx.emit_text(
                 right_label,
                 hdr_style,
-                Rect::new(x + w * 0.62, hdr_y, w * 0.38, 14.0),
+                Rect::new(x + w * 0.52, hdr_y, w * 0.48, 16.0),
                 TextAlign::Right,
                 bg_color,
                 false,

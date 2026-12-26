@@ -141,11 +141,25 @@ pub fn render_bullets(
 // KPI Cards (with trend badges and vector sparklines)
 // ─────────────────────────────────────────────────────────────────────────────
 
-pub fn measure_kpi_height(ctx: &LayoutCtx<'_>, k: &KpiNode, _avail_w: f32) -> f32 {
-    let base = if ctx.doc_kind == DocKind::Report { 74.0 } else { 88.0 };
-    let extra_spark = if k.spark.len() >= 2 { 16.0 } else { 0.0 };
+pub fn measure_kpi_height(ctx: &LayoutCtx<'_>, k: &KpiNode, avail_w: f32) -> f32 {
+    let inner_w = (avail_w - 28.0).max(40.0);
+    let label_st = TextStyle {
+        family: ctx.theme.body_family,
+        weight: FontWeight::Medium,
+        italic: false,
+        size_pt: ctx.scaled(if ctx.doc_kind == DocKind::Report { 9.0 } else { 10.2 }),
+        line_height: 1.2,
+        letter_spacing: 0.15,
+        color: ctx.theme.ink_muted,
+    };
+    let lh = layout_text(ctx.fonts, &k.label, label_st, inner_w, TextAlign::Left, Point::default(), false)
+        .height
+        .max(12.0);
+    let val_h = if ctx.doc_kind == DocKind::Report { 26.0 } else { 31.0 };
+    let delta_h = if k.delta.is_empty() { 0.0 } else { 22.0 };
+    let extra_spark = if k.spark.len() >= 2 { 10.0 } else { 0.0 };
     let extra_sub = if !k.sub.is_empty() { 13.0 } else { 0.0 };
-    base + extra_spark + extra_sub
+    22.0 + lh + 5.0 + val_h + delta_h + extra_spark + extra_sub
 }
 
 pub fn render_kpi(ctx: &mut LayoutCtx<'_>, k: &KpiNode, rect: Rect, overlap_group: u32) {
@@ -176,20 +190,20 @@ pub fn render_kpi(ctx: &mut LayoutCtx<'_>, k: &KpiNode, rect: Rect, overlap_grou
     let inner_w = (rect.w - pad_x * 2.0).max(40.0);
     let kgroup = ctx.alloc_group();
 
-    // Label row (top)
+    // Label row (top — auto-sized height so narrow portrait KPI cards never overflow)
     let label_style = TextStyle {
         family: t.body_family,
         weight: FontWeight::Medium,
         italic: false,
-        size_pt: ctx.scaled(if ctx.doc_kind == DocKind::Report { 9.2 } else { 10.2 }),
+        size_pt: ctx.scaled(if ctx.doc_kind == DocKind::Report { 9.0 } else { 10.2 }),
         line_height: 1.2,
-        letter_spacing: 0.2,
+        letter_spacing: 0.15,
         color: t.ink_muted,
     };
     let lh = ctx.emit_text(
         &k.label,
         label_style,
-        Rect::new(inner_x, rect.y + pad_y, inner_w, 16.0),
+        Rect::new(inner_x, rect.y + pad_y, inner_w, 30.0),
         TextAlign::Left,
         bg,
         false,
@@ -445,7 +459,21 @@ fn compute_table_geometry(
         row_heights.push(max_h + pad_y * 2.0);
     }
 
-    let title_h = if tbl.title.is_empty() { 0.0 } else { 22.0 };
+    let title_h = if tbl.title.is_empty() {
+        0.0
+    } else {
+        let tst = TextStyle {
+            family: ctx.theme.heading_family,
+            weight: FontWeight::Bold,
+            italic: false,
+            size_pt: ctx.scaled(if ctx.doc_kind == DocKind::Report { 11.2 } else { 12.5 }),
+            line_height: 1.25,
+            letter_spacing: -0.1,
+            color: ctx.theme.ink,
+        };
+        let tm = layout_text(ctx.fonts, &tbl.title, tst, avail_w, TextAlign::Left, Point::default(), false);
+        tm.height + 6.0
+    };
     (col_widths, row_heights, title_h, cell_pt)
 }
 
@@ -476,15 +504,15 @@ pub fn render_table(ctx: &mut LayoutCtx<'_>, tbl: &TableNode, rect: Rect, overla
             family: t.heading_family,
             weight: FontWeight::Bold,
             italic: false,
-            size_pt: ctx.scaled(12.5),
-            line_height: 1.2,
+            size_pt: ctx.scaled(if ctx.doc_kind == DocKind::Report { 11.2 } else { 12.5 }),
+            line_height: 1.25,
             letter_spacing: -0.1,
             color: t.ink,
         };
         ctx.emit_text(
             &tbl.title,
             tst,
-            Rect::new(rect.x, rect.y, rect.w, 18.0),
+            Rect::new(rect.x, rect.y, rect.w, title_h),
             TextAlign::Left,
             t.bg,
             false,
@@ -1034,18 +1062,29 @@ pub fn measure_flow_height(ctx: &LayoutCtx<'_>, f: &FlowNode, avail_w: f32) -> f
         title_h + f.steps.len() as f32 * 56.0 + (f.steps.len().saturating_sub(1) as f32) * 16.0
     } else {
         let n = f.steps.len();
-        let arrow_gap = 22.0;
+        let arrow_gap = if avail_w < 600.0 { 14.0 } else { 22.0 };
         let box_w = ((avail_w - arrow_gap * (n.saturating_sub(1) as f32)) / n as f32).max(60.0);
+        let pad = if avail_w < 600.0 { 8.0 } else { 10.0 };
+        let inner_w = (box_w - pad * 2.0).max(36.0);
+        let title_st = TextStyle {
+            family: ctx.theme.heading_family,
+            weight: FontWeight::Bold,
+            size_pt: ctx.scaled(if ctx.doc_kind == DocKind::Report { 10.2 } else { 11.5 }),
+            line_height: 1.24,
+            ..TextStyle::default()
+        };
         let desc_st = TextStyle {
             family: ctx.theme.body_family,
-            size_pt: ctx.scaled(10.0),
+            size_pt: ctx.scaled(if ctx.doc_kind == DocKind::Report { 8.8 } else { 9.8 }),
             line_height: 1.35,
             ..TextStyle::default()
         };
         let mut max_h = 84.0_f32;
         for step in &f.steps {
-            let m = layout_text(ctx.fonts, &step.desc, desc_st, box_w - 20.0, TextAlign::Left, Point::default(), true);
-            max_h = max_h.max(58.0 + m.height);
+            let tm = layout_text(ctx.fonts, &step.title, title_st, inner_w, TextAlign::Left, Point::default(), false);
+            let dm = layout_text(ctx.fonts, &step.desc, desc_st, inner_w, TextAlign::Left, Point::default(), true);
+            let hdr_h = if !step.badge.is_empty() || !step.tag.is_empty() { 22.0 } else { 0.0 };
+            max_h = max_h.max(pad * 2.0 + hdr_h + tm.height + 4.0 + dm.height + 4.0);
         }
         title_h + max_h
     }
@@ -1111,7 +1150,7 @@ pub fn render_flow(
             }
         }
     } else {
-        let arrow_gap = 22.0;
+        let arrow_gap = if rect.w < 600.0 { 14.0 } else { 22.0 };
         let box_w = ((rect.w - arrow_gap * (n.saturating_sub(1) as f32)) / n as f32).max(60.0);
         let box_h = (rect.bottom() - y).max(76.0);
         for (i, step) in f.steps.iter().enumerate() {
@@ -1122,8 +1161,8 @@ pub fn render_flow(
                 let ay = y + box_h * 0.5;
                 draw_arrow(
                     ctx,
-                    Point::new(bx + box_w + 3.0, ay),
-                    Point::new(bx + box_w + arrow_gap - 3.0, ay),
+                    Point::new(bx + box_w + 2.0, ay),
+                    Point::new(bx + box_w + arrow_gap - 2.0, ay),
                     t.accent,
                 );
             }
@@ -1154,11 +1193,12 @@ fn draw_flow_step_box(ctx: &mut LayoutCtx<'_>, step: &FlowStep, rect: Rect, grou
         shadow: t.card_shadow,
     });
 
-    let pad = 10.0;
+    let pad = if rect.w < 135.0 { 8.0 } else { 10.0 };
     let mut y = rect.y + pad;
 
     // Badge + Tag top row
     if !step.badge.is_empty() || !step.tag.is_empty() {
+        let mut badge_w = 0.0_f32;
         if !step.badge.is_empty() {
             let bbg = accent_fg;
             let bfg = Color::ensure_wcag_contrast(Color::WHITE, bbg, 4.5);
@@ -1166,15 +1206,16 @@ fn draw_flow_step_box(ctx: &mut LayoutCtx<'_>, step: &FlowStep, rect: Rect, grou
                 family: t.body_family,
                 weight: FontWeight::Bold,
                 italic: false,
-                size_pt: ctx.scaled(8.8),
+                size_pt: ctx.scaled(8.4),
                 line_height: 1.15,
-                letter_spacing: 0.3,
+                letter_spacing: 0.2,
                 color: bfg,
             };
-            let bw = (measure_single_line(ctx.fonts, &step.badge, &bst) + 12.0).max(22.0);
+            let bw = (measure_single_line(ctx.fonts, &step.badge, &bst) + 10.0).max(20.0);
+            badge_w = bw + 4.0;
             ctx.commands.push(DrawCmd::Rect {
-                rect: Rect::new(rect.x + pad, y, bw, 17.0),
-                radius: 8.5,
+                rect: Rect::new(rect.x + pad, y, bw, 16.0),
+                radius: 8.0,
                 fill: Some(Fill::Solid(bbg)),
                 stroke: None,
                 shadow: None,
@@ -1182,7 +1223,7 @@ fn draw_flow_step_box(ctx: &mut LayoutCtx<'_>, step: &FlowStep, rect: Rect, grou
             ctx.emit_text(
                 &step.badge,
                 bst,
-                Rect::new(rect.x + pad + 6.0, y + 3.0, bw - 12.0, 11.0),
+                Rect::new(rect.x + pad + 5.0, y + 2.8, bw - 10.0, 11.0),
                 TextAlign::Center,
                 bbg,
                 false,
@@ -1194,19 +1235,25 @@ fn draw_flow_step_box(ctx: &mut LayoutCtx<'_>, step: &FlowStep, rect: Rect, grou
             );
         }
         if !step.tag.is_empty() {
-            let tst = TextStyle {
+            let mut tag_pt = ctx.scaled(if rect.w < 135.0 { 7.6 } else { 8.4 });
+            let tag_avail = (rect.w - pad * 2.0 - badge_w).max(24.0);
+            let mut tst = TextStyle {
                 family: FontFamily::Mono,
                 weight: FontWeight::Bold,
                 italic: false,
-                size_pt: ctx.scaled(8.5),
+                size_pt: tag_pt,
                 line_height: 1.15,
                 letter_spacing: 0.0,
                 color: Color::ensure_wcag_contrast(accent_fg, box_bg, 4.5),
             };
+            while tag_pt > 7.5 && measure_single_line(ctx.fonts, &step.tag, &tst) > tag_avail {
+                tag_pt -= 0.4;
+                tst.size_pt = tag_pt;
+            }
             ctx.emit_text(
                 &step.tag,
                 tst,
-                Rect::new(rect.x + pad + 34.0, y + 2.5, (rect.w - pad * 2.0 - 34.0).max(20.0), 13.0),
+                Rect::new(rect.x + pad + badge_w, y + 2.5, tag_avail, 14.0),
                 TextAlign::Right,
                 box_bg,
                 false,
@@ -1227,7 +1274,7 @@ fn draw_flow_step_box(ctx: &mut LayoutCtx<'_>, step: &FlowStep, rect: Rect, grou
         family: t.heading_family,
         weight: FontWeight::Bold,
         italic: false,
-        size_pt: ctx.scaled(11.5),
+        size_pt: ctx.scaled(if ctx.doc_kind == DocKind::Report { 10.2 } else { 11.5 }),
         line_height: 1.24,
         letter_spacing: 0.0,
         color: fg_main,
@@ -1235,7 +1282,7 @@ fn draw_flow_step_box(ctx: &mut LayoutCtx<'_>, step: &FlowStep, rect: Rect, grou
     let th = ctx.emit_text(
         &step.title,
         title_st,
-        Rect::new(rect.x + pad, y, rect.w - pad * 2.0, 28.0),
+        Rect::new(rect.x + pad, y, rect.w - pad * 2.0, 40.0),
         TextAlign::Left,
         box_bg,
         false,
@@ -1251,7 +1298,7 @@ fn draw_flow_step_box(ctx: &mut LayoutCtx<'_>, step: &FlowStep, rect: Rect, grou
         family: t.body_family,
         weight: FontWeight::Regular,
         italic: false,
-        size_pt: ctx.scaled(9.8),
+        size_pt: ctx.scaled(if ctx.doc_kind == DocKind::Report { 8.8 } else { 9.8 }),
         line_height: 1.35,
         letter_spacing: 0.0,
         color: fg_sub,
