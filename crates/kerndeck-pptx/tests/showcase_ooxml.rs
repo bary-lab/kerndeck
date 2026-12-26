@@ -73,3 +73,26 @@ slide "Embedded Visuals" {
     assert_eq!(audit.slide_count, 1);
     assert_eq!(audit.image_count, 2, "expected 2 <p:pic> elements");
 }
+
+#[test]
+fn dynamic_ooxml_theme_syncs_brand_colors_and_fonts_into_theme1_xml() {
+    let fonts = FontRegistry::load_system();
+    let src = r##"
+doc { kind: deck theme: financial size: 16:9 title: "FT Brand Sync" }
+slide "Q4 EBITDA" { text "Hello" }
+"##;
+    let doc = parse_document(src).expect("parse");
+    let scene = layout_document(&doc, &fonts);
+    let pptx = compile_pptx(&scene).expect("compile pptx");
+    verify_pptx_package(&pptx).expect("valid OOXML");
+    let entries = kerndeck_pptx::zip::read_zip_entries(&pptx).expect("zip read");
+    let theme_xml = entries
+        .iter()
+        .find(|e| e.name == "ppt/theme/theme1.xml")
+        .map(|e| std::str::from_utf8(&e.data).unwrap())
+        .expect("theme1.xml present");
+    assert!(theme_xml.contains("Institutional Financial"));
+    assert!(theme_xml.contains("881337"), "expected financial burgundy accent1");
+    assert!(theme_xml.contains("Georgia"), "expected serif majorFont");
+    assert!(theme_xml.contains("Songti SC"), "expected CJK serif ea font");
+}

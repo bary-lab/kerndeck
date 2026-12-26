@@ -358,6 +358,12 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - Non-blocking actionable `advice` warnings for overly dense text walls (>180 deck words), crowded whitespace (<16%), or text-only slides lacking visual anchors.
 - **Verification:** Workspace tests + `clippy -D warnings` green; verified `kerndeck eval examples/01_ai_infra_pitch_deck.kd --json` emits per-page composition telemetry alongside 0 defects.
 
+---
+
+## v4.0.0 — Dynamic OOXML Master Theme Synchronization (`ppt/theme/theme1.xml`)
+- **Focus:** Replaced static Office theme XML with dynamic `SceneTheme` palette and font-scheme synthesis so PowerPoint, Keynote, and WPS inherit the exact KernDeck theme colors (`dk1/lt1/dk2/lt2/accent1..6/hlink`) and major/minor Latin+EA fonts during live post-export editing.
+- **Verification:** Added `dynamic_ooxml_theme_syncs_brand_colors_and_fonts_into_theme1_xml` integration test (40 workspace tests green), `clippy -D warnings` clean.
+
 
 
 

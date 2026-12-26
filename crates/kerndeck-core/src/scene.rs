@@ -377,6 +377,19 @@ pub struct PageScene {
 }
 
 #[derive(Debug, Clone)]
+pub struct SceneTheme {
+    pub name: String,
+    pub dk1: Color,
+    pub lt1: Color,
+    pub dk2: Color,
+    pub lt2: Color,
+    pub accents: [Color; 6],
+    pub hlink: Color,
+    pub heading_family: FontFamily,
+    pub body_family: FontFamily,
+}
+
+#[derive(Debug, Clone)]
 pub struct Scene {
     pub title: String,
     pub subtitle: String,
@@ -385,5 +398,6 @@ pub struct Scene {
     pub keywords: String,
     pub kind: DocKind,
     pub theme_name: String,
+    pub theme: SceneTheme,
     pub pages: Vec<PageScene>,
 }

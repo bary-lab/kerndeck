@@ -11,6 +11,7 @@ pub use geom::{Edges, PageSize, Point, Rect, Size};
 pub use image::{DecodedImage, ImageFit, ImageFormat, ImageInfo, compute_image_fit, decode_png_rgba, inspect_image_bytes};
 pub use scene::{
     DocKind, DrawCmd, Fill, FontFamily, FontWeight, Gradient, ImageCmd, LinkAction,
-    PageAnnotation, PageScene, PathOp, PositionedLine, PositionedSpan, Scene, SemanticBox,
-    SemanticKind, Shadow, Stroke, TableCellRender, TableCmd, TextAlign, TextBoxCmd, TextStyle,
+    PageAnnotation, PageScene, PathOp, PositionedLine, PositionedSpan, Scene, SceneTheme,
+    SemanticBox, SemanticKind, Shadow, Stroke, TableCellRender, TableCmd, TextAlign, TextBoxCmd,
+    TextStyle,
 };

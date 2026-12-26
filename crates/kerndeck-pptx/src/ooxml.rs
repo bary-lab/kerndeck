@@ -6,7 +6,8 @@ use kerndeck_core::geom::pt_to_emu;
 use kerndeck_core::xml::escape_xml;
 use kerndeck_core::{
     Color, DrawCmd, Fill, FontFamily, Gradient, ImageCmd, ImageFormat, PageScene, PathOp, Point,
-    Scene, Shadow, Stroke, TableCmd, TextAlign, TextBoxCmd, TextStyle, compute_image_fit,
+    Scene, SceneTheme, Shadow, Stroke, TableCmd, TextAlign, TextBoxCmd, TextStyle,
+    compute_image_fit,
 };
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -107,7 +108,10 @@ pub fn compile_pptx(scene: &Scene) -> Result<Vec<u8>, String> {
     zip.add_file("ppt/presProps.xml", PRES_PROPS.as_bytes());
     zip.add_file("ppt/viewProps.xml", VIEW_PROPS.as_bytes());
     zip.add_file("ppt/tableStyles.xml", TABLE_STYLES.as_bytes());
-    zip.add_file("ppt/theme/theme1.xml", THEME_XML.as_bytes());
+    zip.add_file(
+        "ppt/theme/theme1.xml",
+        build_theme_xml(&scene.theme).as_bytes(),
+    );
     zip.add_file("ppt/slideMasters/slideMaster1.xml", SLIDE_MASTER_XML.as_bytes());
     zip.add_file(
         "ppt/slideMasters/_rels/slideMaster1.xml.rels",
@@ -397,33 +401,46 @@ const SLIDE_LAYOUT_XML: &str = r#"<?xml version="1.0" encoding="UTF-8" standalon
   <p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>
 </p:sldLayout>"#;
 
-const THEME_XML: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="KernDeck">
+fn build_theme_xml(t: &SceneTheme) -> String {
+    let (maj_lat, maj_ea) = match t.heading_family {
+        FontFamily::Serif => ("Georgia", "Songti SC"),
+        FontFamily::Mono => ("Menlo", "PingFang SC"),
+        FontFamily::Sans => ("Helvetica Neue", "PingFang SC"),
+    };
+    let (min_lat, min_ea) = match t.body_family {
+        FontFamily::Serif => ("Georgia", "Songti SC"),
+        FontFamily::Mono => ("Menlo", "PingFang SC"),
+        FontFamily::Sans => ("Helvetica Neue", "PingFang SC"),
+    };
+    let fol = t.hlink.lerp(t.dk1, 0.25);
+    format!(
+        r#"{XML_DECL}
+<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="{}">
   <a:themeElements>
-    <a:clrScheme name="KernDeck">
-      <a:dk1><a:srgbClr val="0F172A"/></a:dk1>
-      <a:lt1><a:srgbClr val="FFFFFF"/></a:lt1>
-      <a:dk2><a:srgbClr val="1E293B"/></a:dk2>
-      <a:lt2><a:srgbClr val="F8FAFC"/></a:lt2>
-      <a:accent1><a:srgbClr val="1D4ED8"/></a:accent1>
-      <a:accent2><a:srgbClr val="0EA5E9"/></a:accent2>
-      <a:accent3><a:srgbClr val="0D9488"/></a:accent3>
-      <a:accent4><a:srgbClr val="D97706"/></a:accent4>
-      <a:accent5><a:srgbClr val="6366F1"/></a:accent5>
-      <a:accent6><a:srgbClr val="DB2777"/></a:accent6>
-      <a:hlink><a:srgbClr val="2563EB"/></a:hlink>
-      <a:folHlink><a:srgbClr val="7C3AED"/></a:folHlink>
+    <a:clrScheme name="{}">
+      <a:dk1><a:srgbClr val="{}"/></a:dk1>
+      <a:lt1><a:srgbClr val="{}"/></a:lt1>
+      <a:dk2><a:srgbClr val="{}"/></a:dk2>
+      <a:lt2><a:srgbClr val="{}"/></a:lt2>
+      <a:accent1><a:srgbClr val="{}"/></a:accent1>
+      <a:accent2><a:srgbClr val="{}"/></a:accent2>
+      <a:accent3><a:srgbClr val="{}"/></a:accent3>
+      <a:accent4><a:srgbClr val="{}"/></a:accent4>
+      <a:accent5><a:srgbClr val="{}"/></a:accent5>
+      <a:accent6><a:srgbClr val="{}"/></a:accent6>
+      <a:hlink><a:srgbClr val="{}"/></a:hlink>
+      <a:folHlink><a:srgbClr val="{}"/></a:folHlink>
     </a:clrScheme>
     <a:fontScheme name="KernDeck">
       <a:majorFont>
-        <a:latin typeface="Helvetica Neue"/>
-        <a:ea typeface="PingFang SC"/>
-        <a:cs typeface="Helvetica Neue"/>
+        <a:latin typeface="{maj_lat}"/>
+        <a:ea typeface="{maj_ea}"/>
+        <a:cs typeface="{maj_lat}"/>
       </a:majorFont>
       <a:minorFont>
-        <a:latin typeface="Helvetica Neue"/>
-        <a:ea typeface="PingFang SC"/>
-        <a:cs typeface="Helvetica Neue"/>
+        <a:latin typeface="{min_lat}"/>
+        <a:ea typeface="{min_ea}"/>
+        <a:cs typeface="{min_lat}"/>
       </a:minorFont>
     </a:fontScheme>
     <a:fmtScheme name="KernDeck">
@@ -433,7 +450,23 @@ const THEME_XML: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"
       <a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst>
     </a:fmtScheme>
   </a:themeElements>
-</a:theme>"#;
+</a:theme>"#,
+        escape_xml(&t.name),
+        escape_xml(&t.name),
+        t.dk1.to_hex_rgb(),
+        t.lt1.to_hex_rgb(),
+        t.dk2.to_hex_rgb(),
+        t.lt2.to_hex_rgb(),
+        t.accents[0].to_hex_rgb(),
+        t.accents[1].to_hex_rgb(),
+        t.accents[2].to_hex_rgb(),
+        t.accents[3].to_hex_rgb(),
+        t.accents[4].to_hex_rgb(),
+        t.accents[5].to_hex_rgb(),
+        t.hlink.to_hex_rgb(),
+        fol.to_hex_rgb(),
+    )
+}
 
 fn xml_color_tag(c: Color) -> String {
     let hex = c.to_hex_rgb();

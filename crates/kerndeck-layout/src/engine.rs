@@ -5,8 +5,8 @@ use crate::theme::Theme;
 use crate::widgets;
 use kerndeck_core::{
     Color, DocKind, DrawCmd, Edges, Fill, FontWeight, Gradient, LinkAction, PageAnnotation,
-    PageScene, Point, Rect, Scene, SemanticBox, SemanticKind, Stroke, TextAlign, TextBoxCmd,
-    TextStyle,
+    PageScene, Point, Rect, Scene, SceneTheme, SemanticBox, SemanticKind, Stroke, TextAlign,
+    TextBoxCmd, TextStyle,
 };
 use kerndeck_dsl::*;
 use kerndeck_font::{FontRegistry, layout_balanced_text, layout_text, measure_single_line};
@@ -232,6 +232,18 @@ pub fn layout_document(doc: &Document, fonts: &FontRegistry) -> Scene {
         pages.push(page);
     }
 
+    let scene_theme = SceneTheme {
+        name: theme.display_name.to_string(),
+        dk1: if theme.is_dark { theme.bg } else { theme.ink },
+        lt1: if theme.is_dark { theme.ink } else { theme.bg },
+        dk2: if theme.is_dark { theme.surface } else { theme.surface_dark },
+        lt2: if theme.is_dark { theme.ink_secondary } else { theme.surface_soft },
+        accents: theme.chart_palette,
+        hlink: theme.accent,
+        heading_family: theme.heading_family,
+        body_family: theme.body_family,
+    };
+
     Scene {
         title: doc.title.clone(),
         subtitle: doc.subtitle.clone(),
@@ -240,6 +252,7 @@ pub fn layout_document(doc: &Document, fonts: &FontRegistry) -> Scene {
         keywords: doc.keywords.clone(),
         kind: doc.kind,
         theme_name: theme.name.to_string(),
+        theme: scene_theme,
         pages,
     }
 }
