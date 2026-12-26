@@ -1,11 +1,13 @@
 //! Print-grade vector PDF 1.7 compiler with embedded subsetted TrueType CIDFontType2 (CJK + Latin),
 //! ToUnicode CMaps, axial/radial vector shadings, ExtGState alpha transparency, and PDF outlines.
 
+pub mod verify;
 pub mod writer;
 
 use kerndeck_core::Scene;
 use kerndeck_font::FontRegistry;
 
+pub use verify::{PdfAudit, verify_pdf_structure};
 pub use writer::render_scene_pdf;
 
 /// Compile a `Scene` into a vector print-grade PDF byte buffer.

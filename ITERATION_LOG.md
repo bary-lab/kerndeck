@@ -182,6 +182,13 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
 - **Focus:** Upgraded `kerndeck-pptx` to emit genuine OOXML `<p:grpSp>` grouped shapes for charts, timelines, and flow diagrams, and built `verify_pptx_package()` auditing ZIP CRC32, XML well-formedness, OPC `.rels` target resolution, `[Content_Types].xml` overrides, and positive EMU bounds.
 - **Verification:** `crates/kerndeck-pptx/tests/showcase_ooxml.rs` compiles and strictly validates ALL 5 showcases (30 total slides, native `<a:tbl>` tables, `<p:grpSp>` groups, speaker notes, and `<a:ea>` CJK font runs).
 
+---
+
+## v1.9.0 — PDF 1.7 Strict Spec Verifier & All-Showcase Poppler CJK+Latin Audit
+- **Focus:** Built `verify_pdf_structure()` validating exact `startxref` and every `xref` byte offset against `<id> 0 obj` headers, plus `crates/kerndeck-pdf/tests/showcase_pdf.rs` cross-checking all 5 showcases (30 total pages) against Poppler `pdfinfo` and `pdftotext`.
+- **Verification:** Zero Poppler warnings across all 5 PDFs; all 5 PDFs stay compact (`< 250 KB` even for 12-page bilingual decks) with 100% searchable Latin + CJK text extraction.
+
+
 
 
 
