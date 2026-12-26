@@ -38,5 +38,15 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - Complete slide/page templates (`cover`, `section`, `hero`, `standard`, `closing`) + automatic multi-page report flow pagination (`pages { ... }`).
   - Built-in vector visualizations (`bar`, `hbar`, `stacked`, `line`, `area`, `pie`, `donut`) and commercial widgets (`kpi` with sparklines, smart proportional `table`/`matrix`, horizontal & vertical `timeline`, `flow` diagrams with vector arrows, syntax-highlighted `code`, `callout`, `badge`).
 
+---
+
+## v0.5.0 — `kerndeck-png`: Pure-Rust Analytical Anti-Aliased 2D & TrueType PNG Rasterizer
+- **Focus:** Zero-heavy-dependency pure-Rust 2D + TTF glyph outline rasterizer and PNG encoder.
+- **Key Deliverables:**
+  - Exact Inigo Quilez rounded-box SDF fills & borders, analytical Gaussian rounded-rect drop shadows (zero temp blur buffers), AA circles, dashed/solid lines, smooth Pie/Donut arc wedges, and analytical non-zero winding scanline rasterizer for arbitrary polygons and `ttf-parser` Bezier glyph outlines.
+  - Glyph bitmap cache keyed by `(FontSlot, GlyphId, size_quarter_px)`.
+  - Pure-Rust RGBA8 PNG encoder with Sub scanline filtering and `miniz_oxide` Zlib `IDAT`.
+
+
 
 

@@ -1,0 +1,65 @@
+//! Pure-Rust analytical anti-aliased 2D vector, soft-shadow & TrueType glyph PNG rasterizer.
+
+pub mod encoder;
+pub mod raster;
+
+use kerndeck_core::{PageScene, Scene};
+use kerndeck_font::FontRegistry;
+
+pub use encoder::encode_rgba_png;
+pub use raster::render_page_to_rgba;
+
+/// Render a single `PageScene` to encoded PNG bytes at `scale` (e.g. `2.0` -> 1920x1080 for 16:9).
+pub fn render_page_png(page: &PageScene, fonts: &FontRegistry, scale: f32) -> Vec<u8> {
+    let (w, h, rgba) = render_page_to_rgba(page, fonts, scale);
+    encode_rgba_png(w, h, &rgba)
+}
+
+/// Render all pages of a `Scene` to PNG byte buffers.
+pub fn render_scene_pngs(scene: &Scene, fonts: &FontRegistry, scale: f32) -> Vec<Vec<u8>> {
+    scene
+        .pages
+        .iter()
+        .map(|p| render_page_png(p, fonts, scale))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kerndeck_dsl::parse_document;
+    use kerndeck_layout::layout_document;
+
+    #[test]
+    fn renders_valid_png_with_cjk_charts_and_shadows() {
+        let src = r##"
+doc { kind: deck theme: executive size: 16:9 title: "PNG Smoke" footer: "KERNDECK" }
+slide "Q4 Revenue & 架构进展" {
+  kicker: "01 · OVERVIEW"
+  subtitle: "Pure-Rust analytical AA rasterizer with CJK + Latin TrueType outlines."
+  grid cols=3 gap=12 {
+    kpi "$48.2M" label="ARR (Q4 2026)" delta="+380% YoY" tone=positive spark=[10,16,24,33,48]
+    kpi "142%" label="净留存率 NDR" delta="+18 pts" tone=accent
+    kpi "11.2 ms" label="P99 延迟" delta="-68%" tone=positive
+  }
+  row gap=14 {
+    chart bar title="Quarterly ARR ($M)" unit="M" grow=1.2 {
+      labels: ["Q1", "Q2", "Q3", "Q4"]
+      series "Enterprise": [12, 19, 29, 41]
+      series "Cloud": [3, 4, 6, 7]
+    }
+    chart donut title="Mix" unit="%" grow=0.8 {
+      labels: ["Inference", "Training", "Edge"]
+      series "Share": [58, 28, 14]
+    }
+  }
+}
+"##;
+        let doc = parse_document(src).expect("parse");
+        let fonts = FontRegistry::load_system();
+        let scene = layout_document(&doc, &fonts);
+        let png = render_page_png(&scene.pages[0], &fonts, 1.5);
+        assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+        assert!(png.len() > 15_000, "PNG suspiciously tiny: {} bytes", png.len());
+    }
+}
