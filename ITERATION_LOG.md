@@ -338,6 +338,16 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - **Code Card Optical Balance & Multi-Language Highlighter (`kerndeck-layout/src/widgets.rs`):** Gently vertically centers code inside stretched editor frames, adds a sleek subtle status footer (`N lines · LANG · UTF-8`), and expands syntax highlighting across Rust, Python, TypeScript, Go, and SQL (`--` comments, single-quoted strings, SQL/Go/TS keywords).
 - **Verification:** Re-rendered and visually inspected Pitch Deck Pages 4, 5, and 10 via `read_file`; 0 defects (100/100); workspace tests + `clippy -D warnings` green.
 
+---
+
+## v3.8.0 — Authoring DX Suite: `kerndeck init`, `kerndeck fmt` & Live-Reload `kerndeck watch`
+- **Focus:** Delivered a complete zero-dependency CLI developer workflow for both human designers and AI coding agents.
+- **New Subcommands (`kerndeck-cli`):**
+  - `kerndeck init <deck|report|keynote|strategy> [out.kd]`: Instant 0-defect commercial template scaffolding showcasing `executive`, `editorial` (+ clickable TOC & footnotes), `keynote-dark`, and `financial` (+ waterfall bridge, progress bars, pull-quote).
+  - `kerndeck fmt <file.kd> [--write|--check]`: Deterministic AST-based canonical `.kd` formatter with CI exit-code verification.
+  - `kerndeck watch <file.kd> [-o DIR] [--autofix] [--interval-ms 250]`: Zero-dependency live-reload rebuild loop.
+- **Verification:** Verified all 4 `init` templates compile cleanly with **0 defects (100/100)**, pass `kerndeck fmt --write` + `kerndeck fmt --check`, and pass full workspace tests + `clippy -D warnings`.
+
 
 
 

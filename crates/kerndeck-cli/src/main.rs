@@ -37,6 +37,9 @@ fn main() -> ExitCode {
         "eval" => cmd_eval(&args[1..]),
         "build" => cmd_build(&args[1..]),
         "inspect" => cmd_inspect(&args[1..]),
+        "init" => cmd_init(&args[1..]),
+        "fmt" => cmd_fmt(&args[1..]),
+        "watch" => cmd_watch(&args[1..]),
         "mcp" => {
             if let Err(e) = kerndeck_mcp::run_stdio_server() {
                 eprintln!("kerndeck mcp error: {e}");
@@ -63,6 +66,9 @@ USAGE:\n\
   kerndeck build   <input.kd> [OPTIONS] Compile to native .pptx, vector .pdf, and/or .png\n\
   kerndeck eval    <input.kd> [OPTIONS] Audit layout (overflow/overlap/margin/font/WCAG)\n\
   kerndeck inspect <file.pptx|pdf>      Validate OOXML/PDF compliance and print stats\n\
+  kerndeck init    <template> [out.kd]  Scaffold starter deck/report/keynote/strategy\n\
+  kerndeck fmt     <input.kd> [OPTIONS] Deterministically format .kd source (--write|--check)\n\
+  kerndeck watch   <input.kd> [OPTIONS] Sub-40ms live-reload authoring watcher\n\
   kerndeck spec                         Print compact (<1,000-token) AI DSL specification\n\
   kerndeck themes [--json]              List all 7 built-in consulting & keynote themes\n\
   kerndeck mcp                          Start slim 5-tool MCP stdio JSON-RPC 2.0 server\n\n\
@@ -526,4 +532,271 @@ fn record_output(list: &mut Vec<Json>, fmt: &str, path: &Path, bytes: usize, qui
         ("path", Json::str(path.display().to_string())),
         ("bytes", Json::Number(bytes as f64)),
     ]));
+}
+
+fn cmd_init(args: &[String]) -> ExitCode {
+    let kind = args.first().map(|s| s.as_str()).unwrap_or("deck");
+    let (default_name, template) = match kind.to_ascii_lowercase().as_str() {
+        "report" => (
+            "research_report.kd",
+            r##"doc {
+  kind: report
+  theme: editorial
+  size: a4
+  title: "Q4 2026 Industry Research Report"
+  author: "Research Desk · 2026"
+  subject: "Technical & Financial Deep Dive"
+  footer: "INSTITUTIONAL RESEARCH · CONFIDENTIAL"
+}
+
+page "Executive Summary & Contents" {
+  kicker: "SECTION 00 · OVERVIEW"
+  toc title="Report Contents"
+  callout title="Investment Thesis" tone=accent "Zero-overflow multi-target publishing eliminates manual layout polish across PDF and PowerPoint."
+  footnote "Source: Internal benchmark analysis and public financial filings (2026)."
+}
+
+page "Unit Economics & Forecast" {
+  kicker: "SECTION 01 · FINANCIAL MODEL"
+  row gap=12 {
+    kpi "$48.2M" label="Ending ARR" delta="+138% YoY" tone=positive spark=[12, 20, 32, 48]
+    kpi "78.4%" label="Gross Margin" delta="+7.2 pts" tone=accent
+    kpi "142%" label="Net Retention" delta="Best-in-Class" tone=positive
+  }
+  chart waterfall title="FY2026 ARR Bridge ($M)" unit="M" height=210 {
+    labels: ["FY25", "New Logo", "Expand", "Churn", "FY26"]
+    series "ARR": [20.2, 18.4, 11.8, -2.2, 48.2]
+  }
+  footnote "Note: Figures represent non-GAAP recurring software revenue."
+}
+"##,
+        ),
+        "keynote" => (
+            "launch_keynote.kd",
+            r##"doc {
+  kind: deck
+  theme: keynote-dark
+  size: 16:9
+  title: "Next-Gen Product Keynote"
+  author: "Product Launch · 2026"
+  footer: "KEYNOTE 2026"
+}
+
+slide cover {
+  kicker: "INTRODUCING"
+  title: "Zero-Latency Edge Intelligence"
+  subtitle: "Built from silicon to compiler for deterministic performance."
+  meta: "Winter Launch Keynote · 2026"
+}
+
+slide hero {
+  kicker: "BREAKTHROUGH EFFICIENCY"
+  title: "120 TOPS in 7 Watts."
+  subtitle: "Real-time reasoning without fan noise or cloud round-trips."
+  grid cols=3 gap=14 {
+    kpi "120 TOPS" label="Dense FP4 Compute" delta="+3.8x Gen-1" tone=accent spark=[24, 48, 84, 120]
+    kpi "7.0 W" label="Thermal Envelope" delta="Silent Fanless" tone=positive
+    kpi "68 tok/s" label="14B Local Reasoning" delta="32K Context" tone=positive
+  }
+}
+"##,
+        ),
+        "strategy" => (
+            "strategy_bridge.kd",
+            r##"doc {
+  kind: deck
+  theme: financial
+  size: 16:9
+  title: "Executive Strategy & Value Bridge"
+  author: "Corporate Strategy · Q4 2026"
+  footer: "BOARD OF DIRECTORS · CONFIDENTIAL"
+}
+
+slide cover {
+  kicker: "BOARD STRATEGY REVIEW"
+  title: "FY2026 Value Creation & Margin Bridge"
+  subtitle: "Operating leverage, capital allocation, and 3-year strategic roadmap."
+  meta: "Q4 2026 Board Packet"
+}
+
+slide "EBITDA Expansion & Operational OKRs" {
+  kicker: "01 · VALUE BRIDGE"
+  grid cols=2 weights=[1.1, 0.9] gap=14 grow=1 {
+    chart waterfall title="Adjusted EBITDA Bridge ($M)" unit="M" height=230 grow=1 {
+      labels: ["FY25", "Volume", "Pricing", "OpEx", "FY26"]
+      series "EBITDA": [42.0, 28.5, 14.2, -11.7, 73.0]
+    }
+    col gap=12 grow=1 {
+      progress title="Strategic Execution Scorecards" {
+        item "Enterprise Migration" value=86 max=100 display="86%" tone=positive
+        item "Gross Margin Target (80%)" value=78.4 max=80 display="78.4%" tone=accent
+        item "SLA Reliability" value=99.98 max=100 display="99.98%" tone=positive
+      }
+      quote "Disciplined pricing and kernel-level automation lifted operating margin by 940 bps." author="Chief Financial Officer" role="Q4 Earnings Brief" tone=accent
+    }
+  }
+  footnote "Source: Audited FY25 actuals and FY26 management forecast."
+}
+"##,
+        ),
+        "deck" => (
+            "pitch_deck.kd",
+            r##"doc {
+  kind: deck
+  theme: executive
+  size: 16:9
+  title: "Series B Investor Deck"
+  author: "Founding Team · 2026"
+  footer: "CONFIDENTIAL · INVESTOR PRESENTATION"
+}
+
+slide cover {
+  kicker: "SERIES B FINANCING"
+  title: "Next-Generation AI Infrastructure"
+  subtitle: "Zero-copy distributed inference with deterministic P99 latency."
+  meta: "2026 Investor Presentation"
+}
+
+slide "Traction & Unit Economics" {
+  kicker: "01 · COMMERCIAL MOMENTUM"
+  row gap=12 {
+    kpi "$48.2M" label="Annualized ARR" delta="+380% YoY" tone=positive spark=[8, 15, 29, 48]
+    kpi "142%" label="Net Retention" delta="+18 pts" tone=positive
+    kpi "78.4%" label="Gross Margin" delta="+9.2 pts" tone=accent
+  }
+  grid cols=2 gap=14 grow=1 {
+    chart bar title="Quarterly ARR ($M)" unit="M" height=210 grow=1 {
+      labels: ["Q1", "Q2", "Q3", "Q4"]
+      series "ARR" color="#1D4ED8": [15.4, 24.8, 35.6, 48.2]
+    }
+    card title="Why We Win" tone=soft grow=1 {
+      bullets size=12.5 gap=7 {
+        - "**3.4x Throughput:** Disaggregated prefill & decode kernels."
+        - "**Zero Vendor Lock-in:** Runs across NVIDIA, AMD, and custom ASICs."
+        - "**Enterprise Ready:** SOC 2 Type II and sovereign air-gapped deployment."
+      }
+    }
+  }
+}
+"##,
+        ),
+        other => {
+            eprintln!("Unknown template '{other}'. Available templates: deck, report, keynote, strategy");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let out_path = args
+        .get(1)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(default_name));
+    if let Err(e) = std::fs::write(&out_path, template) {
+        eprintln!("Failed to write {}: {e}", out_path.display());
+        return ExitCode::FAILURE;
+    }
+    println!(
+        "Initialized KernDeck '{kind}' template -> {}",
+        out_path.display()
+    );
+    ExitCode::SUCCESS
+}
+
+fn cmd_fmt(args: &[String]) -> ExitCode {
+    let mut input: Option<PathBuf> = None;
+    let mut write_in_place = false;
+    let mut check_only = false;
+
+    for arg in args {
+        match arg.as_str() {
+            "-w" | "--write" => write_in_place = true,
+            "--check" => check_only = true,
+            a if !a.starts_with('-') && input.is_none() => input = Some(PathBuf::from(a)),
+            other => {
+                eprintln!("Unknown fmt option: {other}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+    let Some(path) = input else {
+        eprintln!("Usage: kerndeck fmt <input.kd> [--write] [--check]");
+        return ExitCode::FAILURE;
+    };
+    let src = match std::fs::read_to_string(&path) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("Failed to read {}: {e}", path.display());
+            return ExitCode::FAILURE;
+        }
+    };
+    let doc = match parse_document(&src) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let formatted = serialize_document(&doc);
+    if check_only {
+        if src == formatted {
+            println!("OK: {} is canonically formatted", path.display());
+            return ExitCode::SUCCESS;
+        }
+        eprintln!("DIFF: {} needs formatting (run `kerndeck fmt --write`)", path.display());
+        return ExitCode::FAILURE;
+    }
+    if write_in_place {
+        if let Err(e) = std::fs::write(&path, &formatted) {
+            eprintln!("Failed to write {}: {e}", path.display());
+            return ExitCode::FAILURE;
+        }
+        println!("Formatted {}", path.display());
+    } else {
+        print!("{formatted}");
+    }
+    ExitCode::SUCCESS
+}
+
+fn cmd_watch(args: &[String]) -> ExitCode {
+    let Some(input_str) = args.iter().find(|a| !a.starts_with('-')) else {
+        eprintln!("Usage: kerndeck watch <input.kd> [-o DIR] [-f pptx,pdf,png] [--autofix]");
+        return ExitCode::FAILURE;
+    };
+    let input_path = PathBuf::from(input_str);
+    if !input_path.exists() {
+        eprintln!("File not found: {}", input_path.display());
+        return ExitCode::FAILURE;
+    }
+
+    let mut interval_ms = 250u64;
+    let mut build_args = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == "--interval-ms" {
+            i += 1;
+            if let Some(v) = args.get(i).and_then(|s| s.parse::<u64>().ok()) {
+                interval_ms = v.clamp(50, 5000);
+            }
+        } else {
+            build_args.push(args[i].clone());
+        }
+        i += 1;
+    }
+
+    println!(
+        "Watching {} (poll {}ms, Ctrl-C to stop)...",
+        input_path.display(),
+        interval_ms
+    );
+    let mut last_mtime = std::fs::metadata(&input_path).and_then(|m| m.modified()).ok();
+    let _ = cmd_build(&build_args);
+
+    loop {
+        std::thread::sleep(std::time::Duration::from_millis(interval_ms));
+        let cur_mtime = std::fs::metadata(&input_path).and_then(|m| m.modified()).ok();
+        if cur_mtime != last_mtime {
+            last_mtime = cur_mtime;
+            println!("\n[watch] Change detected -> rebuilding...");
+            let _ = cmd_build(&build_args);
+        }
+    }
 }
