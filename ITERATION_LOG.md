@@ -348,6 +348,16 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - `kerndeck watch <file.kd> [-o DIR] [--autofix] [--interval-ms 250]`: Zero-dependency live-reload rebuild loop.
 - **Verification:** Verified all 4 `init` templates compile cleanly with **0 defects (100/100)**, pass `kerndeck fmt --write` + `kerndeck fmt --check`, and pass full workspace tests + `clippy -D warnings`.
 
+---
+
+## v3.9.0 — Aesthetic Composition & Whitespace Telemetry in `kerndeck-eval` (`PageComposition` + AI Design Advice)
+- **Focus:** Upgraded `EvalReport` beyond binary geometric collision checks to deliver quantitative consulting-grade composition metrics directly to CLI JSON and MCP `eval_layout` callers.
+- **Key Metrics Added (`kerndeck-eval/src/checker.rs`):**
+  - 48×27 occupancy-grid `whitespace_pct` computation (exact non-double-counted breathing room ratio).
+  - Bilingual `word_count` (Latin words + CJK ideographs / 2) and `has_visual_anchor` detection (charts, KPIs, tables, images, diagrams).
+  - Non-blocking actionable `advice` warnings for overly dense text walls (>180 deck words), crowded whitespace (<16%), or text-only slides lacking visual anchors.
+- **Verification:** Workspace tests + `clippy -D warnings` green; verified `kerndeck eval examples/01_ai_infra_pitch_deck.kd --json` emits per-page composition telemetry alongside 0 defects.
+
 
 
 

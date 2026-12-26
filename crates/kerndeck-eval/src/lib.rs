@@ -4,4 +4,4 @@ pub mod autofix;
 pub mod checker;
 
 pub use autofix::{AutofixAction, AutofixOutcome, autofix_document};
-pub use checker::{Defect, DefectKind, EvalReport, evaluate_scene};
+pub use checker::{Defect, DefectKind, EvalReport, PageComposition, evaluate_scene};

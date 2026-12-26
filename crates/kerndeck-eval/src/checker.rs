@@ -1,7 +1,7 @@
 //! Exact collision, overflow, safe-margin, font-floor, and WCAG 2.1 contrast auditing over `Scene`.
 
 use kerndeck_core::json::Json;
-use kerndeck_core::{Color, DocKind, PageScene, Rect, Scene, SemanticKind};
+use kerndeck_core::{Color, DocKind, DrawCmd, PageScene, Rect, Scene, SemanticKind};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DefectKind {
@@ -48,9 +48,36 @@ impl Defect {
 }
 
 #[derive(Debug, Clone)]
+pub struct PageComposition {
+    pub page: usize,
+    pub whitespace_pct: f32,
+    pub word_count: usize,
+    pub element_count: usize,
+    pub has_visual_anchor: bool,
+    pub advice: Vec<String>,
+}
+
+impl PageComposition {
+    pub fn to_json(&self) -> Json {
+        Json::obj(vec![
+            ("page", Json::Number(self.page as f64)),
+            ("whitespace_pct", Json::Number(((self.whitespace_pct as f64) * 10.0).round() / 10.0)),
+            ("word_count", Json::Number(self.word_count as f64)),
+            ("element_count", Json::Number(self.element_count as f64)),
+            ("has_visual_anchor", Json::Bool(self.has_visual_anchor)),
+            (
+                "advice",
+                Json::Array(self.advice.iter().map(Json::str).collect()),
+            ),
+        ])
+    }
+}
+
+#[derive(Debug, Clone)]
 pub struct EvalReport {
     pub pages: usize,
     pub defects: Vec<Defect>,
+    pub composition: Vec<PageComposition>,
     pub score: u8,
 }
 
@@ -91,15 +118,21 @@ impl EvalReport {
                 "defects",
                 Json::Array(self.defects.iter().map(Defect::to_json).collect()),
             ),
+            (
+                "composition",
+                Json::Array(self.composition.iter().map(PageComposition::to_json).collect()),
+            ),
         ])
     }
 }
 
-/// Perform exact geometric, typographic, and WCAG 2.1 evaluation across every page in `Scene`.
+/// Perform exact geometric, typographic, WCAG 2.1, and aesthetic composition evaluation across `Scene`.
 pub fn evaluate_scene(scene: &Scene) -> EvalReport {
     let mut defects = Vec::new();
+    let mut composition = Vec::with_capacity(scene.pages.len());
     for page in &scene.pages {
         audit_page(page, scene.kind, &mut defects);
+        composition.push(measure_page_composition(page, scene.kind));
     }
 
     let penalty: f32 = defects
@@ -117,7 +150,116 @@ pub fn evaluate_scene(scene: &Scene) -> EvalReport {
     EvalReport {
         pages: scene.pages.len(),
         defects,
+        composition,
         score,
+    }
+}
+
+fn measure_page_composition(page: &PageScene, doc_kind: DocKind) -> PageComposition {
+    let page_area = (page.size.w * page.size.h).max(1.0);
+    // Estimate occupied visual ink area using a fast 48x27 occupancy grid so overlapping containers don't double-count.
+    const GX: usize = 48;
+    const GY: usize = 27;
+    let mut occ = [false; GX * GY];
+    let mut has_visual_anchor = false;
+    let mut element_count = 0usize;
+
+    for b in &page.boxes {
+        if matches!(b.kind, SemanticKind::Chrome | SemanticKind::Container) {
+            continue;
+        }
+        element_count += 1;
+        if matches!(
+            b.kind,
+            SemanticKind::Chart
+                | SemanticKind::Table
+                | SemanticKind::Kpi
+                | SemanticKind::Image
+                | SemanticKind::FlowDiagram
+                | SemanticKind::Timeline
+                | SemanticKind::CodeBlock
+        ) {
+            has_visual_anchor = true;
+        }
+        let x0 = ((b.rect.x / page.size.w) * GX as f32).floor().clamp(0.0, (GX - 1) as f32) as usize;
+        let x1 = ((b.rect.right() / page.size.w) * GX as f32).ceil().clamp(0.0, GX as f32) as usize;
+        let y0 = ((b.rect.y / page.size.h) * GY as f32).floor().clamp(0.0, (GY - 1) as f32) as usize;
+        let y1 = ((b.rect.bottom() / page.size.h) * GY as f32).ceil().clamp(0.0, GY as f32) as usize;
+        for gy in y0..y1 {
+            for gx in x0..x1 {
+                occ[gy * GX + gx] = true;
+            }
+        }
+    }
+    let filled_cells = occ.iter().filter(|&&v| v).count();
+    let occupied_ratio = (filled_cells as f32 / (GX * GY) as f32).clamp(0.0, 1.0);
+    let whitespace_pct = ((1.0 - occupied_ratio) * 100.0).clamp(0.0, 100.0);
+
+    // Count bilingual words (Latin whitespace-delimited words + CJK ideographs / 2)
+    let mut word_count = 0usize;
+    let count_text = |s: &str| -> usize {
+        let mut latin_words = 0usize;
+        let mut in_word = false;
+        let mut cjk = 0usize;
+        for ch in s.chars() {
+            if kerndeck_font::is_cjk_char(ch) {
+                cjk += 1;
+                in_word = false;
+            } else if ch.is_alphanumeric() {
+                if !in_word {
+                    latin_words += 1;
+                    in_word = true;
+                }
+            } else {
+                in_word = false;
+            }
+        }
+        latin_words + cjk.div_ceil(2)
+    };
+    for cmd in &page.commands {
+        match cmd {
+            DrawCmd::TextBox(tb) => {
+                for p in &tb.paragraphs {
+                    word_count += count_text(p);
+                }
+            }
+            DrawCmd::Table(tbl) => {
+                for row in &tbl.rows {
+                    for cell in row {
+                        word_count += count_text(&cell.text);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let mut advice = Vec::new();
+    let _ = page_area;
+    if doc_kind == DocKind::Deck && word_count > 180 {
+        advice.push(format!(
+            "High deck text density ({word_count} words > 180 guideline); consider tightening copy or splitting into a second slide."
+        ));
+    }
+    if whitespace_pct < 16.0 {
+        advice.push(format!(
+            "Low whitespace ratio ({whitespace_pct:.1}% < 16%); consider increasing margins or moving detail to a companion slide."
+        ));
+    }
+    if doc_kind == DocKind::Deck && !has_visual_anchor && word_count > 85 {
+        advice.push(
+            "Text-heavy slide without a visual anchor; consider adding a KPI strip, chart, table, or diagram."
+                .to_string(),
+        );
+    }
+
+    PageComposition {
+        page: page.index + 1,
+        whitespace_pct,
+        word_count,
+        element_count,
+        has_visual_anchor,
+        advice,
     }
 }
 
