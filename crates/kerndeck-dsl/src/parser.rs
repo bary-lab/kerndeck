@@ -859,7 +859,7 @@ impl Parser {
                     grow: attrs.get("grow").and_then(AttrVal::as_f32).unwrap_or(1.0),
                 }))
             }
-            "callout" | "note" | "quote" => {
+            "callout" | "note" => {
                 let attrs = self.parse_inline_attrs()?;
                 let text = if let TokKind::Str(s) = &self.peek().kind {
                     let s = s.clone();
@@ -878,6 +878,33 @@ impl Parser {
                     grow: attrs.get("grow").and_then(AttrVal::as_f32).unwrap_or(0.0),
                 }))
             }
+            "quote" | "pullquote" => {
+                let mut text = String::new();
+                if let TokKind::Str(s) = &self.peek().kind {
+                    text = s.clone();
+                    self.next();
+                }
+                let attrs = self.parse_inline_attrs()?;
+                if text.is_empty() {
+                    if let TokKind::Str(s) = &self.peek().kind {
+                        text = s.clone();
+                        self.next();
+                    } else {
+                        text = attrs.get("text").and_then(AttrVal::as_str).unwrap_or_default();
+                    }
+                }
+                Ok(Node::Quote(QuoteNode {
+                    text,
+                    author: attrs.get("author").and_then(AttrVal::as_str).unwrap_or_default(),
+                    role: attrs.get("role").and_then(AttrVal::as_str).unwrap_or_default(),
+                    tone: attrs
+                        .get("tone")
+                        .and_then(AttrVal::as_str)
+                        .map_or(Tone::Accent, |s| Tone::parse(&s)),
+                    grow: attrs.get("grow").and_then(AttrVal::as_f32).unwrap_or(0.0),
+                }))
+            }
+            "progress" | "bars" => self.parse_progress(),
             "image" | "img" => {
                 let mut path = String::new();
                 if let TokKind::Str(s) = &self.peek().kind {
@@ -1054,6 +1081,64 @@ impl Parser {
         }
         self.expect_rbrace()?;
         Ok(Node::Table(table))
+    }
+
+    fn parse_progress(&mut self) -> Result<Node, ParseError> {
+        let attrs = self.parse_inline_attrs()?;
+        self.expect_lbrace()?;
+        let mut items = Vec::new();
+        while !matches!(self.peek().kind, TokKind::RBrace | TokKind::Eof) {
+            if let TokKind::Ident(kw) = &self.peek().kind
+                && matches!(kw.as_str(), "item" | "bar" | "metric")
+            {
+                self.next();
+                let mut label = String::new();
+                if let TokKind::Str(s) = &self.peek().kind {
+                    label = s.clone();
+                    self.next();
+                }
+                let iattrs = self.parse_inline_attrs()?;
+                if label.is_empty() {
+                    label = iattrs.get("label").and_then(AttrVal::as_str).unwrap_or_default();
+                }
+                let value = iattrs
+                    .get("value")
+                    .or_else(|| iattrs.get("val"))
+                    .and_then(AttrVal::as_f32)
+                    .map(f64::from)
+                    .unwrap_or(0.0);
+                let max = iattrs
+                    .get("max")
+                    .and_then(AttrVal::as_f32)
+                    .map(f64::from)
+                    .unwrap_or(100.0)
+                    .max(1e-6);
+                let display = iattrs
+                    .get("display")
+                    .or_else(|| iattrs.get("text"))
+                    .and_then(AttrVal::as_str)
+                    .unwrap_or_default();
+                let tone = iattrs
+                    .get("tone")
+                    .and_then(AttrVal::as_str)
+                    .map_or(Tone::Accent, |s| Tone::parse(&s));
+                items.push(ProgressItem {
+                    label,
+                    value,
+                    max,
+                    display,
+                    tone,
+                });
+            } else {
+                self.next();
+            }
+        }
+        self.expect_rbrace()?;
+        Ok(Node::Progress(ProgressNode {
+            title: attrs.get("title").and_then(AttrVal::as_str).unwrap_or_default(),
+            grow: attrs.get("grow").and_then(AttrVal::as_f32).unwrap_or(0.0),
+            items,
+        }))
     }
 
     fn parse_timeline(&mut self) -> Result<Node, ParseError> {

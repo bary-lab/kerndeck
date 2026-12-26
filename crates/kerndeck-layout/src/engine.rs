@@ -1370,6 +1370,8 @@ pub fn measure_node_height(ctx: &LayoutCtx<'_>, node: &Node, avail_w: f32) -> f3
         Node::Flow(f) => widgets::measure_flow_height(ctx, f, avail_w),
         Node::Code(c) => widgets::measure_code_height(ctx, c, avail_w),
         Node::Image(img) => widgets::measure_image_height(ctx, img, avail_w),
+        Node::Quote(q) => widgets::measure_quote_height(ctx, q, avail_w),
+        Node::Progress(p) => widgets::measure_progress_height(ctx, p, avail_w),
         Node::Callout(c) => widgets::measure_callout_height(ctx, c, avail_w),
         Node::Badge(_) => 22.0,
         Node::Divider => 9.0,
@@ -1411,6 +1413,8 @@ pub fn layout_vertical_stack(
             Node::Flow(f) => f.grow,
             Node::Code(c) => c.grow,
             Node::Image(img) => img.grow,
+            Node::Quote(q) => q.grow,
+            Node::Progress(p) => p.grow,
             Node::Kpi(k) => k.grow,
             _ => 0.0,
         })
@@ -1540,6 +1544,8 @@ pub fn render_node(
         Node::Flow(f) => widgets::render_flow(ctx, f, rect, parent_bg, overlap_group),
         Node::Code(c) => widgets::render_code(ctx, c, rect, overlap_group),
         Node::Image(img) => widgets::render_image(ctx, img, rect, parent_bg, overlap_group),
+        Node::Quote(q) => widgets::render_quote(ctx, q, rect, overlap_group),
+        Node::Progress(p) => widgets::render_progress(ctx, p, rect, overlap_group),
         Node::Callout(c) => widgets::render_callout(ctx, c, rect, overlap_group),
         Node::Badge(b) => widgets::render_badge(ctx, b, rect, overlap_group),
         Node::Divider => {

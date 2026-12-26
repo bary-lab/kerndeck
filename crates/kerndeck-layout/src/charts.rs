@@ -106,9 +106,12 @@ pub fn render_chart(ctx: &mut LayoutCtx<'_>, c: &ChartNode, rect: Rect, overlap_
         })
         .collect();
 
-    // Horizontal legend strip for multi-series cartesian charts
+    // Horizontal legend strip for multi-series cartesian charts (excluding Pie/Donut/Waterfall/Scatter which manage own legends)
     let show_top_legend = c.legend
-        && !matches!(c.kind, ChartKind::Pie | ChartKind::Donut)
+        && !matches!(
+            c.kind,
+            ChartKind::Pie | ChartKind::Donut | ChartKind::Waterfall | ChartKind::Scatter
+        )
         && c.series.len() > 1;
     if show_top_legend {
         let leg_st = TextStyle {
@@ -166,6 +169,8 @@ pub fn render_chart(ctx: &mut LayoutCtx<'_>, c: &ChartNode, rect: Rect, overlap_
         ChartKind::Area => render_line_chart(ctx, c, plot_area, &series_colors, bg, group, true),
         ChartKind::Pie => render_pie_chart(ctx, c, plot_area, bg, group, false),
         ChartKind::Donut => render_pie_chart(ctx, c, plot_area, bg, group, true),
+        ChartKind::Waterfall => render_waterfall_chart(ctx, c, plot_area, bg, group),
+        ChartKind::Scatter => render_scatter_chart(ctx, c, plot_area, &series_colors, bg, group),
     }
 
     ctx.commands.push(DrawCmd::GroupEnd);
@@ -837,6 +842,532 @@ fn render_pie_chart(
                 false,
                 SemanticKind::Chart,
                 "pie_legend_pct",
+                group,
+                false,
+                true,
+            );
+        }
+    }
+}
+
+/// McKinsey-style Financial Bridge / Waterfall Chart.
+/// First bar anchors at 0 (starting total); middle bars step cumulatively (+/-);
+/// last bar renders as an ending total anchored at 0 when its value matches the cumulative total.
+fn render_waterfall_chart(
+    ctx: &mut LayoutCtx<'_>,
+    c: &ChartNode,
+    area: Rect,
+    bg: Color,
+    group: u32,
+) {
+    let t = ctx.theme;
+    let Some(series) = c.series.first() else {
+        return;
+    };
+    let n = series.values.len();
+    if n == 0 {
+        return;
+    }
+
+    // Compact legend strip at top of plot area
+    let mut plot_top = area.y;
+    if c.legend {
+        let leg_st = TextStyle {
+            family: t.body_family,
+            weight: FontWeight::Medium,
+            italic: false,
+            size_pt: ctx.scaled(8.6),
+            line_height: 1.2,
+            letter_spacing: 0.0,
+            color: t.ink_secondary,
+        };
+        let total_col = t.accent;
+        let items = [
+            ("Total / Base", total_col),
+            ("Increase (+)", t.positive),
+            ("Decrease (-)", t.danger),
+        ];
+        let mut lx = area.x;
+        for (lbl, col) in items {
+            let sw = measure_single_line(ctx.fonts, lbl, &leg_st);
+            if lx + 14.0 + sw > area.right() {
+                break;
+            }
+            ctx.commands.push(DrawCmd::Rect {
+                rect: Rect::new(lx, plot_top + 2.0, 8.0, 8.0),
+                radius: 2.0,
+                fill: Some(Fill::Solid(col)),
+                stroke: None,
+                shadow: None,
+            });
+            ctx.emit_text(
+                lbl,
+                leg_st,
+                Rect::new(lx + 11.0, plot_top, sw + 4.0, 13.0),
+                TextAlign::Left,
+                bg,
+                false,
+                SemanticKind::Chart,
+                "wf_legend",
+                group,
+                false,
+                true,
+            );
+            lx += 11.0 + sw + 14.0;
+        }
+        plot_top += 17.0;
+    }
+
+    // Build waterfall segments: (start_val, end_val, raw_val, is_total)
+    let mut segs: Vec<(f64, f64, f64, bool)> = Vec::with_capacity(n);
+    let mut running = 0.0_f64;
+    let mut min_v = 0.0_f64;
+    let mut max_v = 0.0_f64;
+
+    for (i, &v) in series.values.iter().enumerate() {
+        let lbl_low = c.labels.get(i).map(|s| s.to_ascii_lowercase()).unwrap_or_default();
+        let is_last_total = i == n - 1
+            && n >= 3
+            && ((v - running).abs() <= running.abs().max(1.0) * 0.08
+                || lbl_low.contains("total")
+                || lbl_low.contains("ending")
+                || lbl_low.contains("fy")
+                || lbl_low.contains("net")
+                || lbl_low.contains("ebitda")
+                || lbl_low.contains("arr"));
+        if i == 0 {
+            running = v;
+            segs.push((0.0, v, v, true));
+        } else if is_last_total {
+            segs.push((0.0, v, v, true));
+            running = v;
+        } else {
+            let start = running;
+            let end = running + v;
+            running = end;
+            segs.push((start, end, v, false));
+        }
+        let (a, b, _, _) = *segs.last().unwrap();
+        min_v = min_v.min(a).min(b);
+        max_v = max_v.max(a).max(b);
+    }
+
+    let axis_max = nice_max_value(max_v.max(1.0) * 1.14);
+    let axis_min = if min_v < -0.01 {
+        -nice_max_value((-min_v) * 1.15)
+    } else {
+        0.0
+    };
+    let span = (axis_max - axis_min).max(1e-6);
+
+    let y_axis_w = 42.0;
+    let x_axis_h = 24.0;
+    let top_pad = 16.0;
+    let plot = Rect::new(
+        area.x + y_axis_w,
+        plot_top + top_pad,
+        (area.w - y_axis_w - 6.0).max(40.0),
+        (area.bottom() - plot_top - top_pad - x_axis_h).max(40.0),
+    );
+    let val_to_y = |v: f64| -> f32 {
+        let frac = ((v - axis_min) / span) as f32;
+        plot.bottom() - frac * plot.h
+    };
+
+    // Gridlines + Y-axis labels
+    let axis_st = TextStyle {
+        family: t.body_family,
+        weight: FontWeight::Regular,
+        italic: false,
+        size_pt: ctx.scaled(8.5),
+        line_height: 1.15,
+        letter_spacing: 0.0,
+        color: t.ink_muted,
+    };
+    let ticks = 4usize;
+    for k in 0..=ticks {
+        let frac = k as f64 / ticks as f64;
+        let tv = axis_min + span * frac;
+        let gy = val_to_y(tv);
+        let is_zero = tv.abs() < span * 0.01;
+        ctx.commands.push(DrawCmd::Line {
+            x1: plot.x,
+            y1: gy,
+            x2: plot.right(),
+            y2: gy,
+            stroke: if is_zero {
+                Stroke::solid(t.border, 1.0)
+            } else {
+                Stroke::dashed(t.divider, 0.7, vec![3.0, 3.0])
+            },
+        });
+        let txt = format_chart_num(tv, &c.unit);
+        ctx.emit_text(
+            &txt,
+            axis_st,
+            Rect::new(area.x, gy - 5.5, y_axis_w - 6.0, 12.0),
+            TextAlign::Right,
+            bg,
+            false,
+            SemanticKind::Chart,
+            "wf_ytick",
+            group,
+            false,
+            true,
+        );
+    }
+
+    let step_w = plot.w / n as f32;
+    let bar_w = (step_w * 0.56).clamp(16.0, 56.0);
+    let val_st = TextStyle {
+        family: t.body_family,
+        weight: FontWeight::Bold,
+        italic: false,
+        size_pt: ctx.scaled(8.6),
+        line_height: 1.15,
+        letter_spacing: 0.0,
+        color: t.ink,
+    };
+
+    for (i, &(start, end, raw, is_total)) in segs.iter().enumerate() {
+        let bx = plot.x + i as f32 * step_w + (step_w - bar_w) * 0.5;
+        let y_a = val_to_y(start);
+        let y_b = val_to_y(end);
+        let top_y = y_a.min(y_b);
+        let bot_y = y_a.max(y_b);
+        let bh = (bot_y - top_y).max(2.0);
+
+        let col = if is_total {
+            if i == 0 {
+                t.chart_palette[0].lerp(t.ink, 0.25)
+            } else {
+                t.accent
+            }
+        } else if raw >= 0.0 {
+            t.positive
+        } else {
+            t.danger
+        };
+
+        ctx.commands.push(DrawCmd::Rect {
+            rect: Rect::new(bx, top_y, bar_w, bh),
+            radius: 3.5,
+            fill: Some(Fill::Solid(col)),
+            stroke: None,
+            shadow: None,
+        });
+
+        // Dashed bridge connector to next bar
+        if i + 1 < n {
+            let conn_y = val_to_y(end);
+            let next_bx = plot.x + (i + 1) as f32 * step_w + (step_w - bar_w) * 0.5;
+            ctx.commands.push(DrawCmd::Line {
+                x1: bx + bar_w,
+                y1: conn_y,
+                x2: next_bx,
+                y2: conn_y,
+                stroke: Stroke::dashed(t.ink_muted.with_alpha(0.55), 0.85, vec![2.5, 2.5]),
+            });
+        }
+
+        // Signed value label above bar
+        let num_str = if is_total {
+            format_chart_num(raw, &c.unit)
+        } else if raw >= 0.0 {
+            format!("+{}", format_chart_num(raw, &c.unit))
+        } else {
+            format!("-{}", format_chart_num(raw.abs(), &c.unit))
+        };
+        let lbl_col = if is_total {
+            t.ink
+        } else {
+            Color::ensure_wcag_contrast(col, bg, 4.5)
+        };
+        let st = TextStyle { color: lbl_col, ..val_st };
+        ctx.emit_text(
+            &num_str,
+            st,
+            Rect::new(bx - 10.0, (top_y - 13.5).max(plot_top), bar_w + 20.0, 12.0),
+            TextAlign::Center,
+            bg,
+            false,
+            SemanticKind::Chart,
+            "wf_val",
+            group,
+            false,
+            true,
+        );
+
+        // X category label
+        if let Some(cat) = c.labels.get(i) {
+            ctx.emit_text(
+                cat,
+                axis_st,
+                Rect::new(plot.x + i as f32 * step_w - 2.0, plot.bottom() + 6.0, step_w + 4.0, 16.0),
+                TextAlign::Center,
+                bg,
+                false,
+                SemanticKind::Chart,
+                "wf_xlabel",
+                group,
+                false,
+                true,
+            );
+        }
+    }
+}
+
+/// Executive 2D Scatter / Bubble Frontier Chart.
+/// `series[0]` = X coordinates, `series[1]` = Y coordinates, optional `series[2]` = bubble sizes,
+/// `labels[i]` = point name.
+fn render_scatter_chart(
+    ctx: &mut LayoutCtx<'_>,
+    c: &ChartNode,
+    area: Rect,
+    colors: &[Color],
+    bg: Color,
+    group: u32,
+) {
+    let t = ctx.theme;
+    if c.series.len() < 2 {
+        return;
+    }
+    let xs = &c.series[0].values;
+    let ys = &c.series[1].values;
+    let zs = c.series.get(2).map(|s| &s.values);
+    let n = xs.len().min(ys.len());
+    if n == 0 {
+        return;
+    }
+
+    let x_min_raw = xs.iter().take(n).copied().fold(f64::INFINITY, f64::min);
+    let x_max_raw = xs.iter().take(n).copied().fold(f64::NEG_INFINITY, f64::max);
+    let y_min_raw = ys.iter().take(n).copied().fold(f64::INFINITY, f64::min);
+    let y_max_raw = ys.iter().take(n).copied().fold(f64::NEG_INFINITY, f64::max);
+
+    let x_lo = if x_min_raw >= 0.0 { 0.0 } else { x_min_raw * 1.15 };
+    let x_hi = nice_max_value((x_max_raw * 1.16).max(1.0));
+    let y_lo = if y_min_raw >= 0.0 { 0.0 } else { y_min_raw * 1.15 };
+    let y_hi = nice_max_value((y_max_raw * 1.16).max(1.0));
+    let x_span = (x_hi - x_lo).max(1e-6);
+    let y_span = (y_hi - y_lo).max(1e-6);
+
+    let y_axis_w = 42.0;
+    let x_axis_h = 30.0;
+    let plot = Rect::new(
+        area.x + y_axis_w,
+        area.y + 10.0,
+        (area.w - y_axis_w - 14.0).max(50.0),
+        (area.h - 10.0 - x_axis_h).max(50.0),
+    );
+
+    let map_x = |vx: f64| -> f32 { plot.x + ((vx - x_lo) / x_span) as f32 * plot.w };
+    let map_y = |vy: f64| -> f32 { plot.bottom() - ((vy - y_lo) / y_span) as f32 * plot.h };
+
+    let axis_st = TextStyle {
+        family: t.body_family,
+        weight: FontWeight::Regular,
+        italic: false,
+        size_pt: ctx.scaled(8.4),
+        line_height: 1.15,
+        letter_spacing: 0.0,
+        color: t.ink_muted,
+    };
+
+    // Gridlines (4x4) + axes
+    for k in 0..=4 {
+        let f = k as f64 / 4.0;
+        let gy = plot.bottom() - (f as f32) * plot.h;
+        let gx = plot.x + (f as f32) * plot.w;
+        ctx.commands.push(DrawCmd::Line {
+            x1: plot.x,
+            y1: gy,
+            x2: plot.right(),
+            y2: gy,
+            stroke: if k == 0 {
+                Stroke::solid(t.border, 1.0)
+            } else {
+                Stroke::dashed(t.divider, 0.7, vec![3.0, 3.0])
+            },
+        });
+        ctx.commands.push(DrawCmd::Line {
+            x1: gx,
+            y1: plot.y,
+            x2: gx,
+            y2: plot.bottom(),
+            stroke: if k == 0 {
+                Stroke::solid(t.border, 1.0)
+            } else {
+                Stroke::dashed(t.divider, 0.65, vec![3.0, 3.0])
+            },
+        });
+        let y_lbl = format_chart_num(y_lo + y_span * f, "");
+        ctx.emit_text(
+            &y_lbl,
+            axis_st,
+            Rect::new(area.x, gy - 5.5, y_axis_w - 6.0, 11.0),
+            TextAlign::Right,
+            bg,
+            false,
+            SemanticKind::Chart,
+            "sc_ytick",
+            group,
+            false,
+            true,
+        );
+        let x_lbl = format_chart_num(x_lo + x_span * f, "");
+        ctx.emit_text(
+            &x_lbl,
+            axis_st,
+            Rect::new(gx - 22.0, plot.bottom() + 4.0, 44.0, 11.0),
+            TextAlign::Center,
+            bg,
+            false,
+            SemanticKind::Chart,
+            "sc_xtick",
+            group,
+            false,
+            true,
+        );
+    }
+
+    // X-axis title (series 0 name) & Y-axis indicator (series 1 name)
+    let ax_title_st = TextStyle {
+        weight: FontWeight::SemiBold,
+        color: t.ink_secondary,
+        ..axis_st
+    };
+    let axis_caption = format!("X: {}   ·   Y: {}", c.series[0].name, c.series[1].name);
+    ctx.emit_text(
+        &axis_caption,
+        ax_title_st,
+        Rect::new(plot.x, plot.bottom() + 17.0, plot.w, 12.0),
+        TextAlign::Center,
+        bg,
+        false,
+        SemanticKind::Chart,
+        "sc_axis_caption",
+        group,
+        false,
+        true,
+    );
+
+    let z_max = zs
+        .map(|v| v.iter().copied().fold(1.0_f64, f64::max))
+        .unwrap_or(1.0)
+        .max(1e-6);
+
+    let lbl_st = TextStyle {
+        family: t.body_family,
+        weight: FontWeight::Bold,
+        italic: false,
+        size_pt: ctx.scaled(8.6),
+        line_height: 1.15,
+        letter_spacing: 0.0,
+        color: t.ink,
+    };
+
+    // Precompute bubble positions & radii so labels can avoid colliding with neighbor bubbles!
+    let mut bubbles: Vec<(f32, f32, f32, Color)> = Vec::with_capacity(n);
+    for i in 0..n {
+        let px = map_x(xs[i]);
+        let py = map_y(ys[i]);
+        let r = if let Some(zv) = zs.and_then(|v| v.get(i)) {
+            (((*zv / z_max).max(0.05).sqrt() as f32) * 14.0).clamp(5.5, 16.0)
+        } else if i == 0 {
+            7.5
+        } else {
+            6.0
+        };
+        let col = if i < colors.len() && colors.len() > 2 {
+            colors[i]
+        } else {
+            t.chart_palette[i % t.chart_palette.len()]
+        };
+        bubbles.push((px, py, r, col));
+    }
+
+    for &(px, py, r, col) in &bubbles {
+        // Soft translucent outer halo
+        ctx.commands.push(DrawCmd::Circle {
+            cx: px,
+            cy: py,
+            r: r + 3.5,
+            fill: Some(Fill::Solid(col.with_alpha(0.18))),
+            stroke: None,
+            shadow: None,
+        });
+        ctx.commands.push(DrawCmd::Circle {
+            cx: px,
+            cy: py,
+            r,
+            fill: Some(Fill::Solid(col)),
+            stroke: Some(Stroke::solid(bg, 1.4)),
+            shadow: None,
+        });
+    }
+
+    let mut placed_labels: Vec<Rect> = Vec::with_capacity(n);
+    for (i, &(px, py, r, col)) in bubbles.iter().enumerate() {
+        if let Some(name) = c.labels.get(i) {
+            let tw = measure_single_line(ctx.fonts, name, &lbl_st) + 6.0;
+            let lh = 12.0;
+            // Candidate slots: Right, Above, Left, Below — choose first collision-free slot inside plot!
+            let candidates = [
+                (Rect::new(px + r + 5.0, py - 6.0, tw, lh), TextAlign::Left),
+                (Rect::new(px - tw * 0.5, py - r - lh - 4.0, tw, lh), TextAlign::Center),
+                (Rect::new(px - r - 5.0 - tw, py - 6.0, tw, lh), TextAlign::Right),
+                (Rect::new(px - tw * 0.5, py + r + 4.0, tw, lh), TextAlign::Center),
+            ];
+            let mut chosen = (
+                Rect::new(
+                    (px + r + 5.0).min(plot.right() - tw).max(plot.x),
+                    (py - 6.0).clamp(plot.y, plot.bottom() - lh),
+                    tw,
+                    lh,
+                ),
+                TextAlign::Left,
+            );
+            for (cand, align) in candidates {
+                let in_bounds = cand.x >= plot.x - 2.0
+                    && cand.right() <= plot.right() + 2.0
+                    && cand.y >= plot.y - 2.0
+                    && cand.bottom() <= plot.bottom() + 2.0;
+                if !in_bounds {
+                    continue;
+                }
+                let hits_bubble = bubbles.iter().enumerate().any(|(j, &(bx, by, br, _))| {
+                    j != i
+                        && cand
+                            .intersection(Rect::new(
+                                bx - br - 3.5,
+                                by - br - 3.5,
+                                (br + 3.5) * 2.0,
+                                (br + 3.5) * 2.0,
+                            ))
+                            .is_some()
+                });
+                let hits_label = placed_labels
+                    .iter()
+                    .any(|prev| cand.intersection(*prev).is_some());
+                if !hits_bubble && !hits_label {
+                    chosen = (cand, align);
+                    break;
+                }
+            }
+            placed_labels.push(chosen.0);
+            ctx.emit_text(
+                name,
+                TextStyle {
+                    color: Color::ensure_wcag_contrast(col, bg, 4.5),
+                    ..lbl_st
+                },
+                chosen.0,
+                chosen.1,
+                bg,
+                false,
+                SemanticKind::Chart,
+                "sc_label",
                 group,
                 false,
                 true,

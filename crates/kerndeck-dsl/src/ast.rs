@@ -184,6 +184,8 @@ pub enum ChartKind {
     Area,
     Pie,
     Donut,
+    Waterfall,
+    Scatter,
 }
 
 impl ChartKind {
@@ -196,6 +198,8 @@ impl ChartKind {
             "area" => Some(ChartKind::Area),
             "pie" => Some(ChartKind::Pie),
             "donut" | "doughnut" => Some(ChartKind::Donut),
+            "waterfall" | "bridge" => Some(ChartKind::Waterfall),
+            "scatter" | "bubble" => Some(ChartKind::Scatter),
             _ => None,
         }
     }
@@ -209,6 +213,8 @@ impl ChartKind {
             ChartKind::Area => "area",
             ChartKind::Pie => "pie",
             ChartKind::Donut => "donut",
+            ChartKind::Waterfall => "waterfall",
+            ChartKind::Scatter => "scatter",
         }
     }
 }
@@ -358,6 +364,31 @@ pub struct CardNode {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct QuoteNode {
+    pub text: String,
+    pub author: String,
+    pub role: String,
+    pub tone: Tone,
+    pub grow: f32,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ProgressItem {
+    pub label: String,
+    pub value: f64,
+    pub max: f64,
+    pub display: String,
+    pub tone: Tone,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ProgressNode {
+    pub title: String,
+    pub grow: f32,
+    pub items: Vec<ProgressItem>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct CalloutNode {
     pub title: String,
     pub text: String,
@@ -412,6 +443,8 @@ pub enum Node {
     Flow(FlowNode),
     Code(CodeNode),
     Image(ImageNode),
+    Quote(QuoteNode),
+    Progress(ProgressNode),
     Callout(CalloutNode),
     Badge(BadgeNode),
     Divider,
@@ -434,6 +467,8 @@ impl Node {
             Node::Flow(f) => f.grow,
             Node::Code(c) => c.grow,
             Node::Image(img) => img.grow,
+            Node::Quote(q) => q.grow,
+            Node::Progress(p) => p.grow,
             Node::Callout(c) => c.grow,
             Node::Badge(_) | Node::Divider | Node::Spacer(_) => 0.0,
         }

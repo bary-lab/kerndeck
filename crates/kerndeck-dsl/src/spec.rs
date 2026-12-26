@@ -33,13 +33,13 @@ doc {
 ## Typography & Callouts (Inline `**bold**` & `` `code` `` supported)
 - `h1 "..."` / `h2 "..."` / `h3 "..."` / `text "..." size=13 color="#..." bold=true muted=true align=left|center|right`
 - `bullets ordered=false size=13 gap=6 { - "**Lead:** detail..." }`
-- `callout title="Insight" tone=accent|positive|warning|danger "Key takeaway..."`
-- `badge "NEW" tone=accent|positive|warning|danger|neutral`
-- `divider` / `spacer size=12`
+- `callout title="Insight" tone=accent|positive|warning|danger "Takeaway..."`
+- `quote "..." author="Name" role="CTO" tone=accent`
+- `badge "NEW" tone=accent|positive|warning|danger|neutral` | `divider` | `spacer size=12`
 
 ## Data Visualization & Commercial Widgets
 - `kpi "$48M" label="ARR" delta="+380% YoY" sub="Q4 2026" tone=positive spark=[10,18,29,48]`
-- `chart bar|hbar|stacked|line|area|pie|donut title="..." unit="M" legend=true height=220 grow=1 {`
+- `chart bar|hbar|stacked|line|area|pie|donut|waterfall|scatter title="..." unit="M" legend=true height=220 grow=1 {`
   `  labels: ["Q1", "Q2", "Q3", "Q4"]`
   `  series "Enterprise" color="#1D4ED8": [12, 19, 28, 41]`
   `}`
@@ -48,6 +48,7 @@ doc {
 - `timeline title="..." direction=horizontal|vertical { item "Q1" title="..." desc="..." status=done|active|next }`
 - `flow title="..." direction=horizontal|vertical { step "01" title="..." desc="..." tag="2ms" tone=accent }`
 - `code lang="rust" title="example.rs" size=10 """ ... """`
+- `progress title="..." { item "GPU Util" value=84 max=100 display="84%" tone=positive }`
 - `image "path.png" caption="..." fit=contain|cover radius=8 height=200 grow=1`
 
 ## Layout Rules

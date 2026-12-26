@@ -1993,3 +1993,298 @@ pub fn render_image(
         true,
     );
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Executive Pull-Quote Widget
+// ─────────────────────────────────────────────────────────────────────────────
+
+pub fn measure_quote_height(ctx: &LayoutCtx<'_>, q: &QuoteNode, avail_w: f32) -> f32 {
+    let inner_w = (avail_w - 44.0).max(80.0);
+    let q_style = TextStyle {
+        family: ctx.theme.heading_family,
+        weight: FontWeight::Medium,
+        italic: true,
+        size_pt: ctx.scaled(if ctx.doc_kind == DocKind::Report { 11.5 } else { 13.5 }),
+        line_height: 1.42,
+        letter_spacing: 0.0,
+        color: ctx.theme.ink,
+    };
+    let m = layout_text(ctx.fonts, &q.text, q_style, inner_w, TextAlign::Left, Point::default(), true);
+    let attr_h = if !q.author.is_empty() || !q.role.is_empty() { 20.0 } else { 0.0 };
+    26.0 + m.height + attr_h
+}
+
+pub fn render_quote(ctx: &mut LayoutCtx<'_>, q: &QuoteNode, rect: Rect, overlap_group: u32) {
+    let t = ctx.theme;
+    let (bg, raw_fg, border) = t.tone_colors(q.tone);
+    let accent_fg = Color::ensure_wcag_contrast(raw_fg, bg, 4.5);
+    let group = ctx.alloc_group();
+
+    ctx.commands.push(DrawCmd::Rect {
+        rect,
+        radius: t.card_radius,
+        fill: Some(Fill::Solid(bg)),
+        stroke: Some(Stroke::solid(border, 0.9)),
+        shadow: t.card_shadow,
+    });
+    // Crisp left editorial accent bar inset cleanly inside corner radii
+    ctx.commands.push(DrawCmd::Rect {
+        rect: Rect::new(rect.x + 1.5, rect.y + 8.0, 3.5, (rect.h - 16.0).max(12.0)),
+        radius: 1.75,
+        fill: Some(Fill::Solid(raw_fg)),
+        stroke: None,
+        shadow: None,
+    });
+
+    let inner_x = rect.x + 32.0;
+    let inner_w = (rect.w - 46.0).max(60.0);
+    let q_style = TextStyle {
+        family: t.heading_family,
+        weight: FontWeight::Medium,
+        italic: true,
+        size_pt: ctx.scaled(if ctx.doc_kind == DocKind::Report { 11.5 } else { 13.5 }),
+        line_height: 1.42,
+        letter_spacing: 0.0,
+        color: t.ink,
+    };
+    let q_pre = layout_text(ctx.fonts, &q.text, q_style, inner_w, TextAlign::Left, Point::default(), true);
+    let attr_block_h = if !q.author.is_empty() || !q.role.is_empty() { 23.0 } else { 0.0 };
+    let content_h = q_pre.height + attr_block_h;
+    let top_y = rect.y + ((rect.h - content_h) * 0.5).max(12.0);
+
+    // Oversized decorative quotation mark
+    let mark_st = TextStyle {
+        family: FontFamily::Serif,
+        weight: FontWeight::Bold,
+        italic: false,
+        size_pt: ctx.scaled(28.0),
+        line_height: 1.05,
+        letter_spacing: 0.0,
+        color: accent_fg,
+    };
+    ctx.emit_text(
+        "“",
+        mark_st,
+        Rect::new(rect.x + 13.0, (top_y - 7.0).max(rect.y + 4.0), 20.0, 34.0),
+        TextAlign::Left,
+        bg,
+        false,
+        SemanticKind::Chrome,
+        "quote_mark",
+        group,
+        false,
+        true,
+    );
+
+    let qh = ctx.emit_text(
+        &q.text,
+        q_style,
+        Rect::new(inner_x, top_y, inner_w, (rect.bottom() - top_y - 10.0).max(18.0)),
+        TextAlign::Left,
+        bg,
+        true,
+        SemanticKind::Callout,
+        "quote_body",
+        group,
+        false,
+        true,
+    );
+
+    let mut total_h = (top_y - rect.y) + qh + 10.0;
+    if !q.author.is_empty() || !q.role.is_empty() {
+        let attr_txt = if !q.author.is_empty() && !q.role.is_empty() {
+            format!("— **{}**, {}", q.author, q.role)
+        } else if !q.author.is_empty() {
+            format!("— **{}**", q.author)
+        } else {
+            format!("— {}", q.role)
+        };
+        let attr_st = TextStyle {
+            family: t.body_family,
+            weight: FontWeight::Regular,
+            italic: false,
+            size_pt: ctx.scaled(10.0),
+            line_height: 1.25,
+            letter_spacing: 0.0,
+            color: accent_fg,
+        };
+        let ah = ctx.emit_text(
+            &attr_txt,
+            attr_st,
+            Rect::new(inner_x, top_y + qh + 8.0, inner_w, 16.0),
+            TextAlign::Left,
+            bg,
+            true,
+            SemanticKind::Body,
+            "quote_author",
+            group,
+            false,
+            true,
+        );
+        total_h += ah + 8.0;
+    }
+
+    ctx.push_box(
+        SemanticKind::Callout,
+        rect,
+        Rect::new(rect.x, rect.y, rect.w, total_h),
+        "quote",
+        overlap_group,
+        true,
+        true,
+    );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Executive Metric Progress Bars Widget
+// ─────────────────────────────────────────────────────────────────────────────
+
+pub fn measure_progress_height(ctx: &LayoutCtx<'_>, p: &ProgressNode, _avail_w: f32) -> f32 {
+    let title_h = if !p.title.is_empty() { 24.0 } else { 0.0 };
+    let per_item = if ctx.doc_kind == DocKind::Report { 28.0 } else { 32.0 };
+    24.0 + title_h + p.items.len() as f32 * per_item
+}
+
+pub fn render_progress(ctx: &mut LayoutCtx<'_>, p: &ProgressNode, rect: Rect, overlap_group: u32) {
+    let t = ctx.theme;
+    let bg = t.surface;
+    let group = ctx.alloc_group();
+
+    let grp_id = ctx.alloc_id("progress");
+    ctx.commands.push(DrawCmd::GroupStart {
+        id: grp_id,
+        label: if p.title.is_empty() {
+            "Progress".to_string()
+        } else {
+            format!("Progress: {}", p.title)
+        },
+    });
+    ctx.commands.push(DrawCmd::Rect {
+        rect,
+        radius: t.card_radius,
+        fill: Some(Fill::Solid(bg)),
+        stroke: Some(Stroke::solid(t.border, 1.0)),
+        shadow: t.card_shadow,
+    });
+
+    let pad_x = 14.0;
+    let inner_w = (rect.w - pad_x * 2.0).max(60.0);
+    let mut y = rect.y + 12.0;
+
+    if !p.title.is_empty() {
+        let tst = TextStyle {
+            family: t.heading_family,
+            weight: FontWeight::Bold,
+            italic: false,
+            size_pt: ctx.scaled(if ctx.doc_kind == DocKind::Report { 11.2 } else { 12.2 }),
+            line_height: 1.2,
+            letter_spacing: -0.1,
+            color: t.ink,
+        };
+        let th = ctx.emit_text(
+            &p.title,
+            tst,
+            Rect::new(rect.x + pad_x, y, inner_w, 18.0),
+            TextAlign::Left,
+            bg,
+            false,
+            SemanticKind::Heading,
+            "progress_title",
+            group,
+            false,
+            true,
+        );
+        y += th + 8.0;
+    }
+
+    let lbl_st = TextStyle {
+        family: t.body_family,
+        weight: FontWeight::Medium,
+        italic: false,
+        size_pt: ctx.scaled(if ctx.doc_kind == DocKind::Report { 9.5 } else { 10.2 }),
+        line_height: 1.2,
+        letter_spacing: 0.0,
+        color: t.ink,
+    };
+    let val_st = TextStyle {
+        weight: FontWeight::Bold,
+        ..lbl_st
+    };
+
+    let n = p.items.len().max(1);
+    let avail_h = (rect.bottom() - 12.0 - y).max(24.0);
+    let row_step = (avail_h / n as f32).clamp(24.0, 38.0);
+    let track_h = 7.5;
+
+    for it in &p.items {
+        let (_, tone_fg, _) = t.tone_colors(it.tone);
+        let disp = if !it.display.is_empty() {
+            it.display.clone()
+        } else {
+            format!("{:.0}%", (it.value / it.max.max(1e-6) * 100.0).clamp(0.0, 999.0))
+        };
+        let disp_w = measure_single_line(ctx.fonts, &disp, &val_st) + 8.0;
+
+        ctx.emit_text(
+            &it.label,
+            lbl_st,
+            Rect::new(rect.x + pad_x, y, (inner_w - disp_w).max(40.0), 14.0),
+            TextAlign::Left,
+            bg,
+            false,
+            SemanticKind::Chart,
+            "progress_label",
+            group,
+            false,
+            true,
+        );
+        ctx.emit_text(
+            &disp,
+            TextStyle {
+                color: Color::ensure_wcag_contrast(tone_fg, bg, 4.5),
+                ..val_st
+            },
+            Rect::new(rect.x + pad_x + inner_w - disp_w, y, disp_w, 14.0),
+            TextAlign::Right,
+            bg,
+            false,
+            SemanticKind::Chart,
+            "progress_val",
+            group,
+            false,
+            true,
+        );
+
+        let track_y = y + 15.0;
+        ctx.commands.push(DrawCmd::Rect {
+            rect: Rect::new(rect.x + pad_x, track_y, inner_w, track_h),
+            radius: track_h * 0.5,
+            fill: Some(Fill::Solid(t.surface_soft)),
+            stroke: None,
+            shadow: None,
+        });
+        let frac = (it.value / it.max.max(1e-6)).clamp(0.0, 1.0) as f32;
+        let fill_w = (inner_w * frac).max(if frac > 0.0 { track_h } else { 0.0 });
+        if fill_w > 0.5 {
+            ctx.commands.push(DrawCmd::Rect {
+                rect: Rect::new(rect.x + pad_x, track_y, fill_w, track_h),
+                radius: track_h * 0.5,
+                fill: Some(Fill::Solid(tone_fg)),
+                stroke: None,
+                shadow: None,
+            });
+        }
+        y += row_step;
+    }
+
+    ctx.commands.push(DrawCmd::GroupEnd);
+    ctx.push_box(
+        SemanticKind::Chart,
+        rect,
+        Rect::new(rect.x, rect.y, rect.w, (y - rect.y + 6.0).min(rect.h)),
+        "progress",
+        overlap_group,
+        true,
+        true,
+    );
+}

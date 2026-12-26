@@ -451,6 +451,45 @@ fn serialize_node(node: &Node, out: &mut String, depth: usize) {
             }
             out.push('\n');
         }
+        Node::Quote(q) => {
+            out.push_str(&format!("quote {}", quote(&q.text)));
+            if !q.author.is_empty() {
+                out.push_str(&format!(" author={}", quote(&q.author)));
+            }
+            if !q.role.is_empty() {
+                out.push_str(&format!(" role={}", quote(&q.role)));
+            }
+            out.push_str(&format!(" tone={}", q.tone.as_str()));
+            if q.grow > 0.0 {
+                out.push_str(&format!(" grow={}", fmt_num(q.grow as f64)));
+            }
+            out.push('\n');
+        }
+        Node::Progress(p) => {
+            out.push_str("progress");
+            if !p.title.is_empty() {
+                out.push_str(&format!(" title={}", quote(&p.title)));
+            }
+            if p.grow > 0.0 {
+                out.push_str(&format!(" grow={}", fmt_num(p.grow as f64)));
+            }
+            out.push_str(" {\n");
+            for it in &p.items {
+                push_indent(out, depth + 1);
+                out.push_str(&format!(
+                    "item {} value={} max={}",
+                    quote(&it.label),
+                    fmt_num(it.value),
+                    fmt_num(it.max)
+                ));
+                if !it.display.is_empty() {
+                    out.push_str(&format!(" display={}", quote(&it.display)));
+                }
+                out.push_str(&format!(" tone={}\n", it.tone.as_str()));
+            }
+            push_indent(out, depth);
+            out.push_str("}\n");
+        }
         Node::Callout(c) => {
             out.push_str("callout");
             if !c.title.is_empty() {

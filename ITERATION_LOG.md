@@ -297,6 +297,17 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - **Native PNG (`kerndeck-png`):** Bilinear-sampled RGBA compositing with analytical SDF rounded-corner clipping and soft drop shadows.
 - **Verification:** Added `roundtrips_png_and_inspects_jpeg_header` + `native_image_embedding_validates_ooxml_media_rels_and_dedup` (39 workspace tests green), `clippy -D warnings` clean, visually audited native PNG vs Poppler PDF image parity via `read_file`.
 
+---
+
+## v3.4.0 — Consulting Analytics Viz Suite: McKinsey `waterfall` Bridge, `scatter`/Bubble Frontier, Editorial Pull-`quote` & `progress` Bars
+- **Focus:** Expanded KernDeck from 7 to **9 native commercial chart types** plus two flagship executive narrative widgets, all emitting natively through the unified `Scene` across `.pptx`, `.pdf`, and `.png`.
+- **Key Additions:**
+  - **`chart waterfall` (`kerndeck-layout/src/charts.rs`):** Financial bridge chart with deep-navy base/total anchors, emerald positive deltas (`+18.4M`), crimson negative deltas (`-2.2M`), dashed bridge connectors, and compact inline legend.
+  - **`chart scatter` / Bubble Frontier (`kerndeck-layout/src/charts.rs`):** 2D `(X, Y, optional Z radius)` frontier plot with soft translucent halos, crisp rings, and 4-quadrant bubble/label de-collision solver.
+  - **Editorial Pull-`quote` (`kerndeck-layout/src/widgets.rs`):** Vertically centered italic pull-quote card with decorative serif `“` glyph, inset accent bar, and bold/muted `— Author, Role` attribution.
+  - **Metric `progress` Bars (`kerndeck-layout/src/widgets.rs`):** Rounded track/fill OKR & utilization scorecards with right-aligned WCAG-safe tone readouts + autofix split support in `kerndeck-eval`.
+- **Verification:** Visual audit via `read_file` confirmed 0 defects (100/100), clean scatter de-collision, and balanced pull-quote centering; workspace tests & `clippy -D warnings` green.
+
 
 
 
