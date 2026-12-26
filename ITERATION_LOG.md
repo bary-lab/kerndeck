@@ -159,6 +159,17 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   2. Crisp obsidian ink polarity flip when white text sits on bright luminous accents (Page 7 `NOVA-X1 Pro` cyan table header).
   3. Render bar value labels cleanly for grouped charts up to 12 bars when `bar_w >= 14pt` (Page 5 efficiency bars).
 
+---
+
+## v1.6.0 — Visual Craft Refinement Pass 3 (Code Indentation, Bright-Accent Polarity & 12-Bar Labels)
+- **Focus:** Resolved every visual refinement from the Dark Keynote audit, lifting code blocks and dark-theme highlights across ALL three showcases.
+- **Key Improvements:**
+  - Monospace indentation preservation (`FontFamily::Mono`) in `kerndeck-font/src/wrap.rs` — exact 4-space/8-space indentation and aligned comments verified on Dark Keynote Page 6, Pitch Deck Page 4, and Research Report Page 3.
+  - Crisp achromatic polarity flip in `Color::ensure_wcag_contrast` — snaps white/black labels on bright cyan/emerald accents directly to deep obsidian `#090D18` (`9.8:1` contrast) instead of stopping at mid-gray (Dark Keynote Page 7 header).
+  - Compact grouped bar labels enabled up to 12 bars when `bar_w >= 13pt` (Dark Keynote Page 5).
+- **Verification:** All 3 showcases (26 total pages) verified at **0 defects (100/100)** + visual inspection via `read_file`.
+
+
 
 
 

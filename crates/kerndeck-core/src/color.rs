@@ -170,12 +170,19 @@ impl Color {
             return fg;
         }
         let bg_lum = bg.relative_luminance();
-        // Move toward white on dark backgrounds, toward near-black on light backgrounds.
+        // Move toward pure white on dark backgrounds, toward crisp obsidian on light/bright backgrounds.
         let target = if bg_lum < 0.25 {
             Color::rgba(255, 255, 255, 255)
         } else {
-            Color::rgba(11, 15, 25, 255)
+            Color::rgba(9, 13, 24, 255)
         };
+        // If foreground is achromatic (white/black/neutral gray), snap directly to crisp target ink
+        // rather than stopping at a muddy mid-gray at 4.5:1.
+        let max_c = fg.r.max(fg.g).max(fg.b);
+        let min_c = fg.r.min(fg.g).min(fg.b);
+        if max_c - min_c <= 16 && (fg.r > 235 || fg.r < 25) {
+            return target;
+        }
         let opaque_fg = Color::rgb(fg.r, fg.g, fg.b);
         let mut lo = 0.0_f32;
         let mut hi = 1.0_f32;

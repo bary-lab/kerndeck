@@ -375,6 +375,7 @@ pub fn layout_rich_text(
     let leading = (line_h - base_style.size_pt).max(0.0);
     let baseline_offset = leading * 0.45 + base_style.size_pt * asc_ratio;
 
+    let preserve_indent = base_style.family == FontFamily::Mono;
     let mut raw_lines: Vec<Vec<StyledAtom>> = Vec::new();
     let mut cur_line: Vec<StyledAtom> = Vec::new();
     let mut cur_w = 0.0_f32;
@@ -386,7 +387,7 @@ pub fn layout_rich_text(
             cur_w = 0.0;
             continue;
         }
-        if atom.is_space && cur_line.is_empty() {
+        if atom.is_space && cur_line.is_empty() && !preserve_indent {
             continue;
         }
 

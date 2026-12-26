@@ -387,11 +387,13 @@ fn render_bar_chart(
                     stroke: None,
                     shadow: None,
                 });
-                if n_cats * n_s <= 10 && v > 0.0 {
+                if n_cats * n_s <= 12 && bar_w >= 13.0 && v > 0.0 {
+                    // Omit bulky multi-char units above narrow grouped bars (axis already shows unit).
+                    let label_unit = if n_s >= 3 || c.unit.len() > 2 { "" } else { c.unit.as_str() };
                     ctx.emit_text(
-                        &format_chart_num(v, &c.unit),
+                        &format_chart_num(v, label_unit),
                         val_st,
-                        Rect::new(bx - 8.0, (by - 13.0).max(area.y), bar_w + 16.0, 12.0),
+                        Rect::new(bx - 6.0, (by - 12.5).max(area.y), bar_w + 12.0, 12.0),
                         TextAlign::Center,
                         bg,
                         false,
