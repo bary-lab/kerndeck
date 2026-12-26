@@ -56,6 +56,16 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - Real PDF `/ShadingType 2` (linear) and `/ShadingType 3` (radial) gradients with stitched multi-stop functions, `ExtGState` alpha transparency, Bezier rounded rects & pie/donut arc wedges, vector shadows, PDF bookmarks (`/Outlines`), and FlateDecode streams.
   - Cross-verified with Poppler `pdfinfo` (0 errors, exact page count) and `pdftotext` (both Latin and Chinese text extracted cleanly).
 
+---
+
+## v0.7.0 — `kerndeck-pptx`: Native ISO/IEC 29500 OOXML `.pptx` Compiler
+- **Focus:** Built pure-Rust PKZIP 2.0 writer + ECMA-376 PresentationML/DrawingML compiler targeting direct editability in PowerPoint, Keynote, and WPS.
+- **Key Deliverables:**
+  - Complete OPC package (`[Content_Types].xml`, `_rels/.rels`, `docProps`, `slideMaster`, `slideLayout`, `theme`, `presProps`, `viewProps`, `tableStyles`, `slides`, optional `notesSlides`).
+  - Editable DrawingML rounded rects (`roundRect` exact `adj`), gradients (`a:gradFill`), outer shadows (`a:outerShdw`), connector lines with `flipH`/`flipV`, custom vector polygons/arcs (`a:custGeom`), editable text boxes (`txBox="1"`) with `<a:latin>` + `<a:ea>` bilingual font runs, and native editable PowerPoint tables (`<a:tbl>`).
+  - Structural test unzips every `.pptx`, checks CRC32 of every entry, validates XML well-formedness of every `.xml`/`.rels` part, and verifies `<a:tbl>`, `<a:ea>`, and CJK UTF-8 content.
+
+
 
 
 

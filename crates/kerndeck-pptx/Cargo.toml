@@ -1,0 +1,13 @@
+[package]
+name = "kerndeck-pptx"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+kerndeck-core = { path = "../kerndeck-core" }
+
+[dev-dependencies]
+kerndeck-dsl = { path = "../kerndeck-dsl" }
+kerndeck-font = { path = "../kerndeck-font" }
+kerndeck-layout = { path = "../kerndeck-layout" }
