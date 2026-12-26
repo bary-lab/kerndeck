@@ -220,6 +220,20 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - **Cold start (`kerndeck --version`, 15 runs):** **1.83 ms median** (`1.65 ms` min, `2.64 ms` p95 vs `20.0 ms` ceiling).
   - **Examples QA Gate:** 5/5 showcase decks (30 total slides/pages) = **0 defects (100/100)**.
 
+---
+
+## v2.3.0 — Same-Machine A/B Benchmark Suite, Visual Proof & Weight-Aware Autofix Splitting
+- **Focus:** Built reproducible same-machine A/B benchmark (`benchmarks/run_ab_benchmark.py` -> `BENCHMARK_REPORT.md`) comparing KernDeck (`release-lite`) directly against `python-pptx 1.0.2`, `ReportLab 5.2.0`, and `Google Chrome 159 Headless` on Apple M5 / macOS 26.3.1, and produced visually audited proof graphics (`assets/benchmark_comparison.png` dogfooded via KernDeck itself, and `assets/autofix_before_after.png`).
+- **Engine Polish Caught During Visual Dogfooding:**
+  - Upgraded `smart_split_slide` in `kerndeck-eval/src/autofix.rs` to weight-aware in-place dominant-node splitting (prevents stranding a 1-line intro paragraph alone on Part 1 when a large bullet list or table overflows; converges in 1 iteration into evenly balanced continuation pages!).
+  - Upgraded `render_table` in `kerndeck-layout/src/widgets.rs` to column-consistent numeric alignment (`>= 75%` metric columns right-aligned; mixed-datatype comparison columns cleanly left-aligned).
+  - Fixed `kpi_sub` semantic classification (`SemanticKind::Kpi`) so KPI sub-captions evaluate consistently under the KPI legibility tier.
+- **Headline Same-Machine A/B Numbers (Apple M5):**
+  - Footprint: **0.70 MB** full (**0.67 MB** lite) vs **92.8 MB** `python-pptx` (132×) vs **76.0 MB** `ReportLab` (108×) vs **1,504.4 MB** `Chrome` (2,146×).
+  - 12-Page Bilingual Deck: **32.2 ms** `.pptx` (**4.34×** faster than `python-pptx`), **38.3 ms** `.pdf` (**18.65×** faster than Chrome PDF), **47.2 ms** simultaneous `.pptx + .pdf`.
+  - 6-Page A4 Research Report: **38.5 ms** `.pdf` (**6.40×** faster than `ReportLab`, **18.63×** faster than Chrome PDF).
+  - 10-Case AI Chaos Zero-Defect Suite: **10/10 (100%)** for KernDeck `--autofix` (99 → 0 defects in 4.3–19.4 ms) vs **0/10 (0%)** for `python-pptx` and **0/10 (0%)** for Chrome fixed-viewport HTML-to-PDF.
+
 
 
 

@@ -334,7 +334,7 @@ pub fn render_kpi(ctx: &mut LayoutCtx<'_>, k: &KpiNode, rect: Rect, overlap_grou
             family: t.body_family,
             weight: FontWeight::Regular,
             italic: false,
-            size_pt: ctx.scaled(9.0),
+            size_pt: ctx.scaled(9.2),
             line_height: 1.25,
             letter_spacing: 0.0,
             color: t.ink_muted,
@@ -342,11 +342,11 @@ pub fn render_kpi(ctx: &mut LayoutCtx<'_>, k: &KpiNode, rect: Rect, overlap_grou
         ctx.emit_text(
             &k.sub,
             sst,
-            Rect::new(inner_x, bottom_y, inner_w, 14.0),
+            Rect::new(inner_x, bottom_y, inner_w, 15.0),
             TextAlign::Left,
             bg,
             false,
-            SemanticKind::Body,
+            SemanticKind::Kpi,
             "kpi_sub",
             kgroup,
             false,
@@ -595,6 +595,42 @@ pub fn render_table(ctx: &mut LayoutCtx<'_>, tbl: &TableNode, rect: Rect, overla
         row_idx_cursor += 1;
     }
 
+    // Column-consistent numeric alignment: right-align a column only if >= 75% of its rows
+    // are pure numeric metrics (prevents jagged alignment in mixed-datatype comparison tables).
+    let is_numeric_cell = |raw: &str| -> bool {
+        let trimmed = raw.trim().trim_end_matches('*');
+        if trimmed.is_empty() {
+            return false;
+        }
+        let core = trimmed
+            .strip_suffix("ms")
+            .or_else(|| trimmed.strip_suffix("MB"))
+            .or_else(|| trimmed.strip_suffix("KB"))
+            .or_else(|| trimmed.strip_suffix("GB"))
+            .or_else(|| trimmed.strip_suffix("TB"))
+            .unwrap_or(trimmed)
+            .trim();
+        !core.is_empty()
+            && core.chars().all(|ch| {
+                ch.is_ascii_digit()
+                    || matches!(ch, '.' | ',' | '%' | '$' | '€' | '¥' | '+' | '-' | '×' | 'x' | 'M' | 'B' | 'K' | ' ')
+            })
+            && core.chars().any(|ch| ch.is_ascii_digit())
+    };
+    let col_is_numeric: Vec<bool> = (0..col_widths.len())
+        .map(|c| {
+            if c == 0 || tbl.is_matrix || tbl.rows.is_empty() {
+                return false;
+            }
+            let num_hits = tbl
+                .rows
+                .iter()
+                .filter(|r| r.get(c).is_some_and(|s| is_numeric_cell(s)))
+                .count();
+            num_hits * 4 >= tbl.rows.len() * 3
+        })
+        .collect();
+
     // Data rows with zebra striping & comparison matrix semantic styling!
     for (r_i, row) in tbl.rows.iter().enumerate() {
         let rh = row_heights[row_idx_cursor];
@@ -608,18 +644,11 @@ pub fn render_table(ctx: &mut LayoutCtx<'_>, tbl: &TableNode, rect: Rect, overla
             let bg = if is_hl { t.accent_soft } else { zebra_bg };
 
             let trimmed = txt.trim();
-            let is_numeric = !trimmed.is_empty()
-                && trimmed.chars().all(|ch| {
-                    ch.is_ascii_digit()
-                        || matches!(ch, '.' | ',' | '%' | '$' | '€' | '¥' | '+' | '-' | '×' | 'x' | 'M' | 'B' | 'K' | ' ')
-                })
-                && trimmed.chars().any(|ch| ch.is_ascii_digit());
-
             let align = if c == 0 {
                 TextAlign::Left
             } else if tbl.is_matrix || matches!(trimmed, "✓" | "✕" | "✗" | "◐" | "—" | "-") {
                 TextAlign::Center
-            } else if is_numeric {
+            } else if col_is_numeric[c] && is_numeric_cell(trimmed) {
                 TextAlign::Right
             } else {
                 TextAlign::Left

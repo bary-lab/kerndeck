@@ -443,6 +443,24 @@ fn compact_slide_aggressive(slide: &mut SlideNode) -> bool {
     changed
 }
 
+fn estimate_node_weight(node: &Node) -> usize {
+    match node {
+        Node::Bullets(b) => (b.items.len() * 2).max(1),
+        Node::Table(t) => (t.rows.len() + 2).max(2),
+        Node::Card(c) => c.children.iter().map(estimate_node_weight).sum::<usize>().max(2),
+        Node::Grid { children, .. } => children.iter().map(estimate_node_weight).sum::<usize>().max(2),
+        Node::Col { children, .. } | Node::Row { children, .. } => {
+            children.iter().map(estimate_node_weight).sum::<usize>().max(1)
+        }
+        Node::Timeline(tl) => (tl.items.len() * 2).max(2),
+        Node::Flow(f) => (f.steps.len() * 2).max(2),
+        Node::Code(c) => (c.code.lines().count() / 2).max(2),
+        Node::Text(t) => (t.text.chars().count() / 120).max(1),
+        Node::Chart(_) => 6,
+        _ => 1,
+    }
+}
+
 /// Smart semantic slide splitter: splits overflowing slide content into two balanced continuation slides.
 fn smart_split_slide(slide: &SlideNode) -> Option<(SlideNode, SlideNode)> {
     if slide.body.is_empty() {
@@ -463,22 +481,45 @@ fn smart_split_slide(slide: &SlideNode) -> Option<(SlideNode, SlideNode)> {
         (s1, s2)
     };
 
-    // Case A: Multiple top-level body nodes -> split at balanced midpoint.
-    if slide.body.len() >= 2 {
-        let mid = slide.body.len().div_ceil(2);
-        return Some(make_pair(
-            slide.body[..mid].to_vec(),
-            slide.body[mid..].to_vec(),
-        ));
+    // Case A: Single oversized body node -> split semantically inside it!
+    if slide.body.len() == 1 {
+        if let Some((n1, n2)) = split_single_node(&slide.body[0]) {
+            return Some(make_pair(vec![n1], vec![n2]));
+        }
+        return None;
     }
 
-    // Case B: Single oversized body node -> split semantically inside it!
-    let single = &slide.body[0];
-    if let Some((n1, n2)) = split_single_node(single) {
-        return Some(make_pair(vec![n1], vec![n2]));
+    // Case B: Multiple body nodes where one dominant splittable node (>= 65% weight)
+    // causes the overflow (e.g. a 1-line intro/disclaimer followed by a 10-item bullet list or huge table).
+    // Split THAT dominant node in-place so Part 1 keeps the lead-in + first half, and Part 2 gets the second half!
+    let weights: Vec<usize> = slide.body.iter().map(estimate_node_weight).collect();
+    let total_w: usize = weights.iter().sum();
+    if let Some((dom_idx, &dom_w)) = weights.iter().enumerate().max_by_key(|(_, w)| *w)
+        && dom_w * 100 >= total_w * 65
+        && let Some((n1, n2)) = split_single_node(&slide.body[dom_idx])
+    {
+        let mut body1 = slide.body[..dom_idx].to_vec();
+        body1.push(n1);
+        let mut body2 = vec![n2];
+        body2.extend_from_slice(&slide.body[dom_idx + 1..]);
+        return Some(make_pair(body1, body2));
     }
 
-    None
+    // Case C: Balanced multi-node body -> split at weight-balanced midpoint.
+    let half = total_w.div_ceil(2);
+    let mut acc = 0usize;
+    let mut split_at = 1usize;
+    for (i, &w) in weights.iter().enumerate() {
+        acc += w;
+        if acc >= half {
+            split_at = (i + 1).min(slide.body.len() - 1);
+            break;
+        }
+    }
+    Some(make_pair(
+        slide.body[..split_at].to_vec(),
+        slide.body[split_at..].to_vec(),
+    ))
 }
 
 fn split_single_node(node: &Node) -> Option<(Node, Node)> {

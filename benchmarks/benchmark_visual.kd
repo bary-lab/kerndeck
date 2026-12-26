@@ -1,0 +1,34 @@
+doc {
+  kind: deck
+  theme: executive
+  size: 16:9
+  title: "KernDeck Same-Machine A/B Benchmark"
+  author: "Apple M5 · macOS 26.3.1 (arm64)"
+  footer: "REPRODUCIBLE BENCHMARK · benchmarks/run_ab_benchmark.py · ZERO EXTERNAL RUNTIMES"
+}
+
+slide "KernDeck vs. Legacy PPTX & PDF Toolchains" {
+  kicker: "SAME-MACHINE A/B BENCHMARK · APPLE M5 (10-CORE, 24GB RAM)"
+  row gap=12 {
+    kpi "0.70 MB" label="Single Binary (Full)" delta="2,146x smaller vs Chrome" sub="Lite: 0.67 MB" tone=positive
+    kpi "4.4 ms" label="CLI Cold Start" delta="169x faster vs Chrome" sub="python-pptx: 127 ms" tone=positive
+    kpi "47.2 ms" label="12p PPTX + PDF Build" delta="15.1x vs Chrome PDF" sub="Report: 6.4x vs ReportLab" tone=positive
+    kpi "100%" label="AI Chaos Zero-Defect" delta="10/10 vs 0/10 Legacy" sub="Auto-split + WCAG AA" tone=positive
+  }
+  grid cols=2 weights=[1.05, 1.15] gap=12 grow=1 {
+    chart hbar title="12-Page Bilingual Deck Build Latency (ms · Lower is Better)" unit="ms" legend=false height=210 grow=1 {
+      labels: ["KernDeck PPTX", "KernDeck PDF", "KernDeck Dual", "python-pptx", "Chrome PDF"]
+      series "Median Latency (ms)" color="#1D4ED8": [32.2, 38.3, 47.2, 139.9, 714.5]
+    }
+    table title="Same-Machine Toolchain Comparison (Apple M5)" highlight_col=1 compact=true {
+      headers: ["Metric", "KernDeck", "python-pptx", "ReportLab", "Chrome PDF"]
+      row: ["Disk Footprint", "0.70 MB", "92.8 MB", "76.0 MB", "1,504 MB"]
+      row: ["Cold Start", "4.36 ms", "127.1 ms", "110.1 ms", "735 ms"]
+      row: ["12p Deck Build", "47.2 ms*", "139.9 ms", "N/A", "714 ms"]
+      row: ["6p A4 Report", "38.5 ms", "N/A", "246.1 ms", "717 ms"]
+      row: ["Dual Output", "PPTX + PDF", "PPTX only", "PDF only", "PDF only"]
+      row: ["Chaos 0-Defect", "10/10 (100%)", "0/10 (0%)", "N/A", "0/10 (0%)"]
+    }
+  }
+  callout title="Verified Output Parity" tone=accent "*Builds editable OOXML .pptx (53.8 KB) + searchable CJK/Latin .pdf (175.0 KB) simultaneously in 47.2 ms — zero Python, Chromium, or LibreOffice."
+}

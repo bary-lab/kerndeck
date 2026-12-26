@@ -1,0 +1,307 @@
+{
+  "machine": {
+    "cpu": "Apple M5",
+    "cores": 10,
+    "ram_gb": 24,
+    "os": "macOS 26.3.1 (arm64)",
+    "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "python": "Python 3.14.3",
+    "chrome": "Google Chrome 159.0.8154.113"
+  },
+  "footprints": {
+    "kerndeck_lite_bytes": 702192,
+    "kerndeck_lite_mb": 0.67,
+    "kerndeck_full_bytes": 735456,
+    "kerndeck_full_mb": 0.701,
+    "python_runtime_mb": 56.7,
+    "python_pptx_pkgs_mb": 36.1,
+    "python_pptx_total_mb": 92.8,
+    "reportlab_pkgs_mb": 19.2,
+    "reportlab_total_mb": 76.0,
+    "chrome_app_mb": 1504.4
+  },
+  "cold_start": {
+    "kerndeck_cli": {
+      "median_ms": 4.36,
+      "min_ms": 4.08,
+      "p95_ms": 5.47,
+      "mean_ms": 4.55,
+      "runs": 15
+    },
+    "python_pptx_import": {
+      "median_ms": 127.14,
+      "min_ms": 106.27,
+      "p95_ms": 519.41,
+      "mean_ms": 183.89,
+      "runs": 15
+    },
+    "reportlab_import": {
+      "median_ms": 110.07,
+      "min_ms": 59.38,
+      "p95_ms": 360.65,
+      "mean_ms": 143.08,
+      "runs": 15
+    },
+    "chrome_version": {
+      "median_ms": 40.94,
+      "min_ms": 29.14,
+      "p95_ms": 117.7,
+      "mean_ms": 57.01,
+      "runs": 15
+    },
+    "chrome_headless_boot_pdf": {
+      "median_ms": 734.72,
+      "min_ms": 577.71,
+      "p95_ms": 1657.2,
+      "mean_ms": 930.38,
+      "runs": 7
+    }
+  },
+  "workload_pitch_12p": {
+    "kerndeck_pptx": {
+      "median_ms": 32.23,
+      "min_ms": 31.62,
+      "p95_ms": 39.06,
+      "mean_ms": 33.13,
+      "runs": 7
+    },
+    "kerndeck_pdf": {
+      "median_ms": 38.31,
+      "min_ms": 37.75,
+      "p95_ms": 38.84,
+      "mean_ms": 38.3,
+      "runs": 7
+    },
+    "kerndeck_pptx_pdf": {
+      "median_ms": 47.16,
+      "min_ms": 45.19,
+      "p95_ms": 50.06,
+      "mean_ms": 47.31,
+      "runs": 7
+    },
+    "kerndeck_all_3_formats": {
+      "median_ms": 847.75,
+      "min_ms": 817.99,
+      "p95_ms": 850.87,
+      "mean_ms": 839.16,
+      "runs": 5
+    },
+    "python_pptx": {
+      "median_ms": 139.86,
+      "min_ms": 134.45,
+      "p95_ms": 145.4,
+      "mean_ms": 139.41,
+      "runs": 7
+    },
+    "chrome_headless_pdf": {
+      "median_ms": 714.46,
+      "min_ms": 659.1,
+      "p95_ms": 822.87,
+      "mean_ms": 731.17,
+      "runs": 7
+    },
+    "artifact_kb": {
+      "kerndeck_pptx_kb": 53.8,
+      "kerndeck_pdf_kb": 175.0,
+      "python_pptx_kb": 62.3,
+      "chrome_pdf_kb": 263.0
+    }
+  },
+  "workload_report_6p": {
+    "kerndeck_pdf": {
+      "median_ms": 38.47,
+      "min_ms": 35.55,
+      "p95_ms": 44.21,
+      "mean_ms": 38.76,
+      "runs": 7
+    },
+    "kerndeck_pptx_pdf": {
+      "median_ms": 46.36,
+      "min_ms": 45.19,
+      "p95_ms": 47.52,
+      "mean_ms": 46.32,
+      "runs": 7
+    },
+    "reportlab_pdf": {
+      "median_ms": 246.05,
+      "min_ms": 233.95,
+      "p95_ms": 256.91,
+      "mean_ms": 245.55,
+      "runs": 7
+    },
+    "chrome_headless_pdf": {
+      "median_ms": 716.53,
+      "min_ms": 683.85,
+      "p95_ms": 792.47,
+      "mean_ms": 719.64,
+      "runs": 7
+    },
+    "artifact_kb": {
+      "kerndeck_pdf_kb": 176.3,
+      "kerndeck_pptx_kb": 34.9,
+      "reportlab_pdf_kb": 122.8,
+      "chrome_pdf_kb": 149.3
+    }
+  },
+  "chaos_zero_defect_suite": {
+    "total_cases": 10,
+    "kerndeck_pass_count": 10,
+    "kerndeck_pass_rate_pct": 100.0,
+    "python_pptx_pass_count": 0,
+    "python_pptx_pass_rate_pct": 0.0,
+    "chrome_html_pass_count": 0,
+    "chrome_html_pass_rate_pct": 0.0,
+    "cases": [
+      {
+        "id": "01_50_bilingual_bullets",
+        "label": "50 Bilingual Bullets Overflow",
+        "initial_defects": 34,
+        "final_defects": 0,
+        "final_pages": 4,
+        "final_score": 100,
+        "iterations": 2,
+        "elapsed_ms": 19.43,
+        "pptx_passed": false,
+        "chrome_passed": false,
+        "chrome_scroll_h": 1292,
+        "chrome_client_h": 460,
+        "chrome_contrast": 17.85
+      },
+      {
+        "id": "02_28_row_financial_table",
+        "label": "28-Row Giant Financial Table",
+        "initial_defects": 1,
+        "final_defects": 0,
+        "final_pages": 2,
+        "final_score": 100,
+        "iterations": 2,
+        "elapsed_ms": 13.75,
+        "pptx_passed": false,
+        "chrome_passed": false,
+        "chrome_scroll_h": 880,
+        "chrome_client_h": 460,
+        "chrome_contrast": 17.85
+      },
+      {
+        "id": "03_3000_char_wall",
+        "label": "3,000-Char CJK+Latin Wall",
+        "initial_defects": 1,
+        "final_defects": 0,
+        "final_pages": 2,
+        "final_score": 100,
+        "iterations": 2,
+        "elapsed_ms": 18.26,
+        "pptx_passed": false,
+        "chrome_passed": false,
+        "chrome_scroll_h": 1086,
+        "chrome_client_h": 460,
+        "chrome_contrast": 17.85
+      },
+      {
+        "id": "04_45_line_code_block",
+        "label": "45-Line Architecture Code Block",
+        "initial_defects": 19,
+        "final_defects": 0,
+        "final_pages": 2,
+        "final_score": 100,
+        "iterations": 1,
+        "elapsed_ms": 9.51,
+        "pptx_passed": false,
+        "chrome_passed": false,
+        "chrome_scroll_h": 1163,
+        "chrome_client_h": 460,
+        "chrome_contrast": 15.53
+      },
+      {
+        "id": "05_wcag_light_trap",
+        "label": "Low-Contrast Light WCAG Trap",
+        "initial_defects": 1,
+        "final_defects": 0,
+        "final_pages": 1,
+        "final_score": 100,
+        "iterations": 1,
+        "elapsed_ms": 4.56,
+        "pptx_passed": false,
+        "chrome_passed": false,
+        "chrome_scroll_h": 460,
+        "chrome_client_h": 460,
+        "chrome_contrast": 1.48
+      },
+      {
+        "id": "06_wcag_dark_trap",
+        "label": "Low-Contrast Dark WCAG Trap",
+        "initial_defects": 1,
+        "final_defects": 0,
+        "final_pages": 1,
+        "final_score": 100,
+        "iterations": 1,
+        "elapsed_ms": 4.34,
+        "pptx_passed": false,
+        "chrome_passed": false,
+        "chrome_scroll_h": 460,
+        "chrome_client_h": 460,
+        "chrome_contrast": 1.31
+      },
+      {
+        "id": "07_microscopic_fonts",
+        "label": "Microscopic 5pt/6pt Fonts",
+        "initial_defects": 2,
+        "final_defects": 0,
+        "final_pages": 1,
+        "final_score": 100,
+        "iterations": 1,
+        "elapsed_ms": 4.52,
+        "pptx_passed": false,
+        "chrome_passed": false,
+        "chrome_scroll_h": 460,
+        "chrome_client_h": 460,
+        "chrome_contrast": 17.85
+      },
+      {
+        "id": "08_18_card_grid",
+        "label": "18-Card Crammed 3-Col Grid",
+        "initial_defects": 24,
+        "final_defects": 0,
+        "final_pages": 2,
+        "final_score": 100,
+        "iterations": 1,
+        "elapsed_ms": 18.31,
+        "pptx_passed": false,
+        "chrome_passed": false,
+        "chrome_scroll_h": 1395,
+        "chrome_client_h": 460,
+        "chrome_contrast": 17.85
+      },
+      {
+        "id": "09_10_item_timeline",
+        "label": "10-Milestone Vertical Timeline",
+        "initial_defects": 7,
+        "final_defects": 0,
+        "final_pages": 2,
+        "final_score": 100,
+        "iterations": 1,
+        "elapsed_ms": 11.39,
+        "pptx_passed": false,
+        "chrome_passed": false,
+        "chrome_scroll_h": 777,
+        "chrome_client_h": 460,
+        "chrome_contrast": 17.85
+      },
+      {
+        "id": "10_multi_defect_combo",
+        "label": "Multi-Defect Combo (Overflow+WCAG+Font)",
+        "initial_defects": 9,
+        "final_defects": 0,
+        "final_pages": 3,
+        "final_score": 100,
+        "iterations": 2,
+        "elapsed_ms": 10.58,
+        "pptx_passed": false,
+        "chrome_passed": false,
+        "chrome_scroll_h": 460,
+        "chrome_client_h": 460,
+        "chrome_contrast": 1.48
+      }
+    ]
+  }
+}

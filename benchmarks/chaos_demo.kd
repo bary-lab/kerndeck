@@ -1,0 +1,25 @@
+doc {
+  kind: deck
+  theme: executive
+  size: 16:9
+  title: "Q4 Enterprise AI Infrastructure Review"
+  author: "Aether Compute · Q4 2026"
+  footer: "CONFIDENTIAL · BOARD BRIEFING"
+}
+
+slide "Q4 Enterprise AI Rollout — Operational & Financial Highlights" {
+  kicker: "AI-GENERATED DRAFT"
+  text "CONFIDENTIAL DISCLAIMER: Low-contrast 6pt pale-gray legal disclaimer failing WCAG 2.1 AA contrast (1.42:1) and minimum boardroom readability floor." size=6 color="#CBD5E1"
+  bullets size=13 gap=7 {
+    - "**Cluster Expansion 集群扩容:** Deployed 2,048 H200 GPUs across US-East, Frankfurt, and Tokyo regions with 400Gbps RoCEv2 lossless fabric and automated multi-zone failover."
+    - "**KV-Cache Offload 显存池化:** Tiered NVMe + RDMA prefix caching reduced multi-turn Time-To-First-Token (TTFT) from 680ms down to 108ms across 128K context windows."
+    - "**Enterprise SLA 企业级可用性:** Achieved 99.985% uptime across 48 Fortune 500 production inference tenants with zero cross-tenant data leakage or P0 outages."
+    - "**Unit Cost Breakthrough 成本拐点:** Blended inference cost per 1M output tokens dropped from $1.15 in Q1 to $0.24 in Q4 (4.8x structural cost reduction)."
+    - "**Hybrid Routing 智能路由:** Dynamic speculative decoding + FP8 quantization boosted peak cluster GPU utilization from industry average 34% to 81.4%."
+    - "**Compliance & Audit 合规审计:** Completed SOC 2 Type II, ISO 27001, HIPAA, and sovereign data residency certification for EU and APAC deployments."
+    - "**Developer Adoption 开发者生态:** Over 14,200 enterprise engineers integrated the Rust SDK and OpenAI-compatible streaming gateway with sub-2ms routing overhead."
+    - "**Margin Expansion 毛利率跃升:** Software-defined routing lifted net infrastructure gross margin from 64.2% to 78.4% two quarters ahead of Series B plan."
+    - "**Pipeline Velocity 商机转化:** Qualified enterprise pipeline reached $148M with average contract value (ACV) expanding to $1.02M and 142% net dollar retention."
+    - "**Q1 Roadmap 下季规划:** Launch disaggregated Prefill/Decode auto-scaler, Blackwell GB200 native kernels, and zero-downtime rolling cluster upgrades."
+  }
+}
