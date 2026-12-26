@@ -1,11 +1,12 @@
 //! Native ISO/IEC 29500 (ECMA-376) OOXML `.pptx` compiler producing directly editable
 //! PowerPoint, Keynote, and WPS presentations without Python, Node, or LibreOffice.
 
+pub mod charts_xml;
 pub mod ooxml;
 pub mod verify;
 pub mod zip;
 
-pub use ooxml::compile_pptx;
+pub use ooxml::{PptxOptions, compile_pptx, compile_pptx_with_options};
 pub use verify::{PptxAudit, verify_pptx_package};
 pub use zip::{ZipEntry, read_zip_entries};
 

@@ -4,9 +4,9 @@ use crate::charts;
 use crate::theme::Theme;
 use crate::widgets;
 use kerndeck_core::{
-    Color, DocKind, DrawCmd, Edges, Fill, FontWeight, Gradient, LinkAction, PageAnnotation,
-    PageScene, Point, Rect, Scene, SceneTheme, SemanticBox, SemanticKind, Stroke, TextAlign,
-    TextBoxCmd, TextStyle,
+    Color, DocKind, DrawCmd, Edges, Fill, FontWeight, Gradient, LinkAction, NativeChart,
+    PageAnnotation, PageScene, Point, Rect, Scene, SceneTheme, SemanticBox, SemanticKind, Stroke,
+    TextAlign, TextBoxCmd, TextStyle,
 };
 use kerndeck_dsl::*;
 use kerndeck_font::{FontRegistry, layout_balanced_text, layout_text, measure_single_line};
@@ -28,6 +28,7 @@ pub struct LayoutCtx<'a> {
     pub commands: Vec<DrawCmd>,
     pub boxes: Vec<SemanticBox>,
     pub annotations: Vec<PageAnnotation>,
+    pub charts: Vec<NativeChart>,
     next_id: u32,
     next_group: u32,
 }
@@ -53,6 +54,7 @@ impl<'a> LayoutCtx<'a> {
             commands: Vec::new(),
             boxes: Vec::new(),
             annotations: Vec::new(),
+            charts: Vec::new(),
             next_id: 1,
             next_group: 1,
         }
@@ -400,6 +402,7 @@ fn layout_single_page(
         commands: ctx.commands,
         boxes: ctx.boxes,
         annotations: ctx.annotations,
+        charts: ctx.charts,
         notes: slide.notes.clone(),
     }
 }

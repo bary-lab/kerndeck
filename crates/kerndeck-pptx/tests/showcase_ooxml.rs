@@ -3,7 +3,7 @@
 use kerndeck_dsl::parse_document;
 use kerndeck_font::FontRegistry;
 use kerndeck_layout::layout_document;
-use kerndeck_pptx::{compile_pptx, verify_pptx_package};
+use kerndeck_pptx::{PptxOptions, compile_pptx, compile_pptx_with_options, verify_pptx_package};
 use std::path::PathBuf;
 
 fn repo_root() -> PathBuf {
@@ -104,4 +104,74 @@ slide "Q4 EBITDA" { text "Hello" }
     assert!(theme_xml.contains("881337"), "expected financial burgundy accent1");
     assert!(theme_xml.contains("Georgia"), "expected serif majorFont");
     assert!(theme_xml.contains("Songti SC"), "expected CJK serif ea font");
+}
+
+#[test]
+fn native_ooxml_charts_mode_emits_valid_chartspace_parts_for_all_chart_types() {
+    let fonts = FontRegistry::load_system();
+    let root = repo_root();
+
+    // 1. Pitch Deck (Bar, HBar, Stacked, Line, Area, Donut — 7 native charts total)
+    let pitch_path = root.join("examples/01_ai_infra_pitch_deck.kd");
+    let src = std::fs::read_to_string(&pitch_path).expect("read pitch");
+    let mut doc = parse_document(&src).expect("parse pitch");
+    doc.base_dir = pitch_path.parent().map(|p| p.display().to_string());
+    let scene = layout_document(&doc, &fonts);
+    let pptx = compile_pptx_with_options(&scene, &PptxOptions { native_charts: true })
+        .expect("compile native-charts pptx");
+    let audit = verify_pptx_package(&pptx).expect("OOXML verification with native charts");
+    assert_eq!(audit.slide_count, 12);
+    assert!(
+        audit.native_chart_count >= 6,
+        "expected >= 6 native <c:chartSpace> parts in pitch deck, got {}",
+        audit.native_chart_count
+    );
+
+    // 2. Explicit coverage of all 7 native DrawingML chart variants
+    let all_charts_src = r##"
+doc { kind: deck theme: executive size: 16:9 title: "All 7 Native Charts" }
+slide "Cartesian Charts" {
+  grid cols=2 gap=12 grow=1 {
+    chart bar title="Bar" { labels: ["Q1","Q2"] series "A": [10, 20] }
+    chart hbar title="HBar" { labels: ["X","Y"] series "A": [5, 15] }
+    chart stacked title="Stacked" { labels: ["Q1","Q2"] series "A": [4, 6] series "B": [3, 5] }
+    chart line title="Line" { labels: ["Q1","Q2"] series "A": [12, 24] }
+  }
+}
+slide "Area, Pie & Donut" {
+  grid cols=3 gap=12 grow=1 {
+    chart area title="Area" { labels: ["Q1","Q2"] series "A": [10, 30] }
+    chart pie title="Pie" { labels: ["A","B"] series "Mix": [60, 40] }
+    chart donut title="Donut" { labels: ["A","B"] series "Mix": [70, 30] }
+  }
+}
+"##;
+    let doc2 = parse_document(all_charts_src).expect("parse all charts");
+    let scene2 = layout_document(&doc2, &fonts);
+    let pptx2 = compile_pptx_with_options(&scene2, &PptxOptions { native_charts: true })
+        .expect("compile all 7 native charts");
+    let audit2 = verify_pptx_package(&pptx2).expect("verify all 7 native charts OOXML");
+    assert_eq!(audit2.native_chart_count, 7);
+
+    let entries = kerndeck_pptx::zip::read_zip_entries(&pptx2).expect("zip");
+    let combined_charts: String = entries
+        .iter()
+        .filter(|e| e.name.starts_with("ppt/charts/chart"))
+        .map(|e| std::str::from_utf8(&e.data).unwrap())
+        .collect::<Vec<_>>()
+        .join("\n");
+    for tag in [
+        "<c:barChart>",
+        "<c:lineChart>",
+        "<c:areaChart>",
+        "<c:pieChart>",
+        "<c:doughnutChart>",
+        "<c:strLit>",
+        "<c:numLit>",
+    ] {
+        assert!(
+            combined_charts.contains(tag),
+            "missing expected DrawingML chart element {tag}"
+        );
+    }
 }

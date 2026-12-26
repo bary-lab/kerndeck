@@ -11,6 +11,7 @@ pub struct PptxAudit {
     pub shape_count: usize,
     pub text_box_count: usize,
     pub native_table_count: usize,
+    pub native_chart_count: usize,
     pub group_count: usize,
     pub image_count: usize,
     pub notes_count: usize,
@@ -43,6 +44,7 @@ pub fn verify_pptx_package(bytes: &[u8]) -> Result<PptxAudit, String> {
     let mut shape_count = 0usize;
     let mut text_box_count = 0usize;
     let mut native_table_count = 0usize;
+    let mut native_chart_count = 0usize;
     let mut group_count = 0usize;
     let mut image_count = 0usize;
     let mut notes_count = 0usize;
@@ -67,6 +69,12 @@ pub fn verify_pptx_package(bytes: &[u8]) -> Result<PptxAudit, String> {
             }
             if name.starts_with("ppt/notesSlides/notesSlide") && name.ends_with(".xml") {
                 notes_count += 1;
+            }
+            if name.starts_with("ppt/charts/chart") && name.ends_with(".xml") {
+                if !xml.contains("<c:chartSpace") {
+                    return Err(format!("invalid chartSpace root in {name}"));
+                }
+                native_chart_count += 1;
             }
             if name.ends_with(".rels") {
                 verify_rels_targets(name, xml, &map)?;
@@ -98,6 +106,7 @@ pub fn verify_pptx_package(bytes: &[u8]) -> Result<PptxAudit, String> {
         shape_count,
         text_box_count,
         native_table_count,
+        native_chart_count,
         group_count,
         image_count,
         notes_count,

@@ -6,7 +6,7 @@ use kerndeck_eval::{autofix_document, evaluate_scene};
 use kerndeck_font::FontRegistry;
 use kerndeck_layout::{ThemeCatalog, layout_document};
 use kerndeck_pdf::{compile_pdf, verify_pdf_structure};
-use kerndeck_pptx::{compile_pptx, verify_pptx_package};
+use kerndeck_pptx::{PptxOptions, compile_pptx_with_options, verify_pptx_package};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Instant;
@@ -77,6 +77,7 @@ BUILD OPTIONS:\n\
   -f, --formats <LIST>      Comma-separated formats: pptx,pdf,png (default: all enabled)\n\
   -s, --scale <FLOAT>       PNG raster scale (default: 2.0 -> 1920x1080 for 16:9)\n\
       --autofix             Run zero-defect --autofix before compiling\n\
+      --native-charts       Emit native editable DrawingML <c:chartSpace> charts in .pptx\n\
       --json                Output machine-readable JSON build report\n\n\
 EVAL OPTIONS:\n\
       --autofix             Iteratively repair defects until 0 defects remain\n\
@@ -238,6 +239,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
     let mut formats_arg: Option<String> = None;
     let mut scale = 2.0_f32;
     let mut autofix = false;
+    let mut native_charts = false;
     let mut as_json = false;
 
     let mut i = 0;
@@ -264,6 +266,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
                 }
             }
             "--autofix" => autofix = true,
+            "--native-charts" => native_charts = true,
             "--json" => as_json = true,
             arg if !arg.starts_with('-') && input.is_none() => {
                 input = Some(PathBuf::from(arg));
@@ -350,7 +353,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
     let mut json_outputs = Vec::new();
     for fmt in &fmts {
         match fmt.as_str() {
-            "pptx" => match compile_pptx(&scene) {
+            "pptx" => match compile_pptx_with_options(&scene, &PptxOptions { native_charts }) {
                 Ok(bytes) => {
                     let out_path = out_dir.join(format!("{stem}.pptx"));
                     if let Err(e) = std::fs::write(&out_path, &bytes) {
@@ -453,6 +456,7 @@ fn cmd_inspect(args: &[String]) -> ExitCode {
                         ("shapes", Json::Number(audit.shape_count as f64)),
                         ("text_boxes", Json::Number(audit.text_box_count as f64)),
                         ("native_tables", Json::Number(audit.native_table_count as f64)),
+                        ("native_charts", Json::Number(audit.native_chart_count as f64)),
                         ("groups", Json::Number(audit.group_count as f64)),
                         ("images", Json::Number(audit.image_count as f64)),
                         ("notes_slides", Json::Number(audit.notes_count as f64)),
@@ -460,13 +464,14 @@ fn cmd_inspect(args: &[String]) -> ExitCode {
                     println!("{}", j.to_pretty_string());
                 } else {
                     println!(
-                        "OOXML PPTX VALID: {} ({:.1} KB) | {} slide(s), {} shape(s), {} editable text box(es), {} native table(s), {} group(s), {} image(s), {} notes",
+                        "OOXML PPTX VALID: {} ({:.1} KB) | {} slide(s), {} shape(s), {} editable text box(es), {} native table(s), {} native chart(s), {} group(s), {} image(s), {} notes",
                         path,
                         bytes.len() as f64 / 1024.0,
                         audit.slide_count,
                         audit.shape_count,
                         audit.text_box_count,
                         audit.native_table_count,
+                        audit.native_chart_count,
                         audit.group_count,
                         audit.image_count,
                         audit.notes_count

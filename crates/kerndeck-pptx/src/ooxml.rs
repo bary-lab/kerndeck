@@ -1,18 +1,46 @@
 //! ECMA-376 / ISO 29500 PresentationML & DrawingML serializer for editable `.pptx` decks.
 
+use crate::charts_xml::build_chart_xml;
 use crate::zip::ZipWriter;
 use kerndeck_core::compress::crc32;
 use kerndeck_core::geom::pt_to_emu;
 use kerndeck_core::xml::escape_xml;
 use kerndeck_core::{
-    Color, DrawCmd, Fill, FontFamily, Gradient, ImageCmd, ImageFormat, PageScene, PathOp, Point,
-    Scene, SceneTheme, Shadow, Stroke, TableCmd, TextAlign, TextBoxCmd, TextStyle,
+    Color, DrawCmd, Fill, FontFamily, Gradient, ImageCmd, ImageFormat, NativeChart, PageScene,
+    PathOp, Point, Scene, SceneTheme, Shadow, Stroke, TableCmd, TextAlign, TextBoxCmd, TextStyle,
     compute_image_fit,
 };
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 const XML_DECL: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#;
+
+/// Options controlling PPTX compilation behavior.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct PptxOptions {
+    /// Emit native editable DrawingML `<c:chartSpace>` parts (`ppt/charts/chartN.xml`)
+    /// for Bar, HBar, Stacked, Line, Area, Pie, and Donut charts instead of vector shapes.
+    pub native_charts: bool,
+}
+
+/// Registry of native DrawingML chart parts (`ppt/charts/chartN.xml`).
+struct ChartRegistry {
+    files: Vec<(String, String)>,
+}
+
+impl ChartRegistry {
+    fn new() -> Self {
+        Self { files: Vec::new() }
+    }
+
+    fn register(&mut self, chart: &NativeChart) -> String {
+        let idx = self.files.len() + 1;
+        let filename = format!("chart{idx}.xml");
+        let xml = build_chart_xml(chart);
+        self.files.push((filename.clone(), xml));
+        filename
+    }
+}
 
 /// Deduplicated media registry (`ppt/media/imageN.{png|jpg}`) shared across all slides.
 struct MediaRegistry {
@@ -51,6 +79,11 @@ impl MediaRegistry {
 
 /// Compile a unified `Scene` into an editable, spec-compliant `.pptx` byte buffer.
 pub fn compile_pptx(scene: &Scene) -> Result<Vec<u8>, String> {
+    compile_pptx_with_options(scene, &PptxOptions::default())
+}
+
+/// Compile a unified `Scene` into `.pptx` with explicit options (e.g. `--native-charts`).
+pub fn compile_pptx_with_options(scene: &Scene, opts: &PptxOptions) -> Result<Vec<u8>, String> {
     let mut zip = ZipWriter::new();
     let slide_count = scene.pages.len().max(1);
     let page_size = scene
@@ -65,8 +98,9 @@ pub fn compile_pptx(scene: &Scene) -> Result<Vec<u8>, String> {
         .collect();
 
     let mut media = MediaRegistry::new();
+    let mut charts = ChartRegistry::new();
 
-    // Pre-build slides first so MediaRegistry knows which image extensions & media files are needed.
+    // Pre-build slides first so MediaRegistry and ChartRegistry know all embedded parts.
     let mut built_slides: Vec<(String, String)> = Vec::with_capacity(slide_count);
     if scene.pages.is_empty() {
         let empty = PageScene {
@@ -79,22 +113,30 @@ pub fn compile_pptx(scene: &Scene) -> Result<Vec<u8>, String> {
             commands: Vec::new(),
             boxes: Vec::new(),
             annotations: Vec::new(),
+            charts: Vec::new(),
             notes: None,
         };
-        let (xml, rels) = build_slide_xml(&empty, false, 1, &mut media);
+        let (xml, rels) = build_slide_xml(&empty, false, 1, &mut media, &mut charts, opts);
         built_slides.push((xml, rels));
     } else {
         for (idx, page) in scene.pages.iter().enumerate() {
             let n = idx + 1;
             let notes_present = has_notes.get(idx).copied().unwrap_or(false);
-            let (xml, rels) = build_slide_xml(page, notes_present, n, &mut media);
+            let (xml, rels) = build_slide_xml(page, notes_present, n, &mut media, &mut charts, opts);
             built_slides.push((xml, rels));
         }
     }
 
     zip.add_file(
         "[Content_Types].xml",
-        build_content_types(slide_count, &has_notes, media.has_png, media.has_jpg).as_bytes(),
+        build_content_types(
+            slide_count,
+            &has_notes,
+            media.has_png,
+            media.has_jpg,
+            charts.files.len(),
+        )
+        .as_bytes(),
     );
     zip.add_file("_rels/.rels", ROOT_RELS.as_bytes());
     zip.add_file(
@@ -134,6 +176,9 @@ pub fn compile_pptx(scene: &Scene) -> Result<Vec<u8>, String> {
     for (fname, data) in &media.files {
         zip.add_file(&format!("ppt/media/{fname}"), data);
     }
+    for (fname, xml) in &charts.files {
+        zip.add_file(&format!("ppt/charts/{fname}"), xml.as_bytes());
+    }
 
     for (idx, (slide_xml, slide_rels)) in built_slides.into_iter().enumerate() {
         let n = idx + 1;
@@ -160,7 +205,13 @@ pub fn compile_pptx(scene: &Scene) -> Result<Vec<u8>, String> {
     Ok(zip.finish())
 }
 
-fn build_content_types(slides: usize, has_notes: &[bool], has_png: bool, has_jpg: bool) -> String {
+fn build_content_types(
+    slides: usize,
+    has_notes: &[bool],
+    has_png: bool,
+    has_jpg: bool,
+    chart_count: usize,
+) -> String {
     let mut s = format!(
         r#"{XML_DECL}
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
@@ -199,6 +250,12 @@ fn build_content_types(slides: usize, has_notes: &[bool], has_png: bool, has_jpg
                 r#"  <Override PartName="/ppt/notesSlides/notesSlide{n}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml"/>"#
             );
         }
+    }
+    for c in 1..=chart_count {
+        let _ = writeln!(
+            s,
+            r#"  <Override PartName="/ppt/charts/chart{c}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>"#
+        );
     }
     s.push_str("</Types>");
     s
@@ -291,6 +348,7 @@ fn build_slide_rels(
     has_notes: bool,
     n: usize,
     media_rels: &[(String, String)],
+    chart_rels: &[(String, String)],
     link_rels: &[(String, String)],
 ) -> String {
     let mut s = format!(
@@ -309,6 +367,12 @@ fn build_slide_rels(
         let _ = writeln!(
             s,
             r#"  <Relationship Id="{rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/{fname}"/>"#
+        );
+    }
+    for (rid, fname) in chart_rels {
+        let _ = writeln!(
+            s,
+            r#"  <Relationship Id="{rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/{fname}"/>"#
         );
     }
     for (rid, uri) in link_rels {
@@ -583,6 +647,8 @@ fn build_slide_xml(
     has_notes: bool,
     slide_num: usize,
     media: &mut MediaRegistry,
+    charts: &mut ChartRegistry,
+    opts: &PptxOptions,
 ) -> (String, String) {
     let mut s = format!(
         r#"{XML_DECL}
@@ -599,14 +665,44 @@ fn build_slide_xml(
     let mut next_id = 2u32;
     let mut next_rid = if has_notes { 3u32 } else { 2u32 };
     let mut media_rels: Vec<(String, String)> = Vec::new();
+    let mut chart_rels: Vec<(String, String)> = Vec::new();
     let mut link_rels: Vec<(String, String)> = Vec::new();
     let slide_cx = pt_to_emu(page.size.w);
     let slide_cy = pt_to_emu(page.size.h);
     let mut group_depth = 0usize;
+    let mut skip_group_depth = 0usize;
+
+    let native_chart_map: BTreeMap<&str, &NativeChart> = if opts.native_charts {
+        page.charts
+            .iter()
+            .map(|c| (c.group_id.as_str(), c))
+            .collect()
+    } else {
+        BTreeMap::new()
+    };
 
     for cmd in &page.commands {
+        if skip_group_depth > 0 {
+            match cmd {
+                DrawCmd::GroupStart { .. } => skip_group_depth += 1,
+                DrawCmd::GroupEnd => skip_group_depth -= 1,
+                _ => {}
+            }
+            continue;
+        }
         match cmd {
-            DrawCmd::GroupStart { label, .. } => {
+            DrawCmd::GroupStart { id: grp_key, label } => {
+                if let Some(chart) = native_chart_map.get(grp_key.as_str()) {
+                    let frame_id = next_id;
+                    next_id += 1;
+                    let fname = charts.register(chart);
+                    let rid = format!("rId{next_rid}");
+                    next_rid += 1;
+                    chart_rels.push((rid.clone(), fname));
+                    emit_chart_frame(&mut s, frame_id, &rid, chart);
+                    skip_group_depth = 1;
+                    continue;
+                }
                 let id = next_id;
                 next_id += 1;
                 group_depth += 1;
@@ -754,8 +850,25 @@ fn build_slide_xml(
   <p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>
 </p:sld>"#,
     );
-    let rels = build_slide_rels(has_notes, slide_num, &media_rels, &link_rels);
+    let rels = build_slide_rels(has_notes, slide_num, &media_rels, &chart_rels, &link_rels);
     (s, rels)
+}
+
+fn emit_chart_frame(out: &mut String, id: u32, rid: &str, chart: &NativeChart) {
+    let x = pt_to_emu(chart.rect.x);
+    let y = pt_to_emu(chart.rect.y);
+    let cx = pt_to_emu(chart.rect.w).max(1);
+    let cy = pt_to_emu(chart.rect.h).max(1);
+    let name = if chart.title.is_empty() {
+        format!("Chart {id}")
+    } else {
+        chart.title.clone()
+    };
+    let _ = writeln!(
+        out,
+        r#"      <p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="{id}" name="{}"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="{x}" y="{y}"/><a:ext cx="{cx}" cy="{cy}"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="{rid}"/></a:graphicData></a:graphic></p:graphicFrame>"#,
+        escape_xml(&name),
+    );
 }
 
 fn emit_picture(out: &mut String, id: u32, rid: &str, img: &ImageCmd) {

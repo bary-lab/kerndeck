@@ -13,7 +13,7 @@ use kerndeck_eval::{autofix_document, evaluate_scene};
 use kerndeck_font::FontRegistry;
 use kerndeck_layout::{ThemeCatalog, layout_document};
 use kerndeck_pdf::compile_pdf;
-use kerndeck_pptx::compile_pptx;
+use kerndeck_pptx::{PptxOptions, compile_pptx_with_options};
 use std::io::{self, BufRead, Write};
 use std::path::Path;
 use std::time::Instant;
@@ -176,6 +176,7 @@ fn tool_definitions() -> Json {
                             ("stem", Json::obj(vec![("type", Json::str("string"))])),
                             ("formats", Json::obj(vec![("type", Json::str("array")), ("items", Json::obj(vec![("type", Json::str("string"))]))])),
                             ("autofix", Json::obj(vec![("type", Json::str("boolean"))])),
+                            ("native_charts", Json::obj(vec![("type", Json::str("boolean"))])),
                             ("scale", Json::obj(vec![("type", Json::str("number"))])),
                         ]),
                     ),
@@ -261,6 +262,10 @@ fn dispatch_tool(name: &str, args: Option<&Json>, fonts: &FontRegistry) -> Json 
                 .and_then(|a| a.get("autofix"))
                 .and_then(Json::as_bool)
                 .unwrap_or(false);
+            let native_charts = args
+                .and_then(|a| a.get("native_charts"))
+                .and_then(Json::as_bool)
+                .unwrap_or(false);
             let scale = args
                 .and_then(|a| a.get("scale"))
                 .and_then(Json::as_f64)
@@ -297,7 +302,7 @@ fn dispatch_tool(name: &str, args: Option<&Json>, fonts: &FontRegistry) -> Json 
             let mut outputs = Vec::new();
             for fmt in &formats {
                 match fmt.as_str() {
-                    "pptx" => match compile_pptx(&scene) {
+                    "pptx" => match compile_pptx_with_options(&scene, &PptxOptions { native_charts }) {
                         Ok(bytes) => {
                             let path = dir.join(format!("{stem}.pptx"));
                             if let Err(e) = std::fs::write(&path, &bytes) {

@@ -3,8 +3,8 @@
 
 use crate::engine::LayoutCtx;
 use kerndeck_core::{
-    Color, DocKind, DrawCmd, Fill, FontWeight, Point, Rect, SemanticKind, Stroke, TextAlign,
-    TextStyle,
+    Color, DocKind, DrawCmd, Fill, FontWeight, NativeChart, NativeChartKind, NativeChartSeries,
+    Point, Rect, SemanticKind, Stroke, TextAlign, TextStyle,
 };
 use kerndeck_dsl::{ChartKind, ChartNode};
 use kerndeck_font::measure_single_line;
@@ -106,6 +106,61 @@ pub fn render_chart(ctx: &mut LayoutCtx<'_>, c: &ChartNode, rect: Rect, overlap_
         })
         .collect();
 
+    let native_kind = match c.kind {
+        ChartKind::Bar => Some(NativeChartKind::Bar),
+        ChartKind::HBar => Some(NativeChartKind::HBar),
+        ChartKind::StackedBar => Some(NativeChartKind::StackedBar),
+        ChartKind::Line => Some(NativeChartKind::Line),
+        ChartKind::Area => Some(NativeChartKind::Area),
+        ChartKind::Pie => Some(NativeChartKind::Pie),
+        ChartKind::Donut => Some(NativeChartKind::Donut),
+        ChartKind::Waterfall | ChartKind::Scatter => None,
+    };
+    let native_plot_rect = Rect::new(
+        rect.x + pad_x,
+        plot_top + 2.0,
+        (rect.w - pad_x * 2.0).max(60.0),
+        (rect.bottom() - pad_bottom - plot_top - 2.0).max(50.0),
+    );
+    let plot_grp_id = if let Some(nk) = native_kind
+        && !c.series.is_empty()
+        && !c.labels.is_empty()
+    {
+        let pid = ctx.alloc_id("chart_plot");
+        ctx.charts.push(NativeChart {
+            group_id: pid.clone(),
+            rect: native_plot_rect,
+            kind: nk,
+            title: c.title.clone(),
+            unit: c.unit.clone(),
+            labels: c.labels.clone(),
+            series: c
+                .series
+                .iter()
+                .enumerate()
+                .map(|(i, s)| NativeChartSeries {
+                    name: s.name.clone(),
+                    color: series_colors[i],
+                    values: s.values.clone(),
+                })
+                .collect(),
+            palette: t.chart_palette.to_vec(),
+            show_legend: c.legend,
+            show_values: true,
+            bg_color: bg,
+            ink_color: t.ink,
+            muted_color: t.ink_muted,
+            grid_color: t.border,
+        });
+        ctx.commands.push(DrawCmd::GroupStart {
+            id: pid.clone(),
+            label: format!("Plot: {}", c.title),
+        });
+        Some(pid)
+    } else {
+        None
+    };
+
     // Horizontal legend strip for multi-series cartesian charts (excluding Pie/Donut/Waterfall/Scatter which manage own legends)
     let show_top_legend = c.legend
         && !matches!(
@@ -173,6 +228,9 @@ pub fn render_chart(ctx: &mut LayoutCtx<'_>, c: &ChartNode, rect: Rect, overlap_
         ChartKind::Scatter => render_scatter_chart(ctx, c, plot_area, &series_colors, bg, group),
     }
 
+    if plot_grp_id.is_some() {
+        ctx.commands.push(DrawCmd::GroupEnd);
+    }
     ctx.commands.push(DrawCmd::GroupEnd);
     ctx.push_box(
         SemanticKind::Chart,

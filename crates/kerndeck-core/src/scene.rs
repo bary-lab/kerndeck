@@ -362,6 +362,44 @@ pub struct SemanticBox {
     pub check_margin: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NativeChartKind {
+    Bar,
+    HBar,
+    StackedBar,
+    Line,
+    Area,
+    Pie,
+    Donut,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct NativeChartSeries {
+    pub name: String,
+    pub color: Color,
+    pub values: Vec<f64>,
+}
+
+/// Structured chart payload attached to `PageScene` so `--native-charts` can emit
+/// genuine editable ISO/IEC 29500 DrawingML `<c:chartSpace>` charts in `.pptx`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NativeChart {
+    pub group_id: String,
+    pub rect: Rect,
+    pub kind: NativeChartKind,
+    pub title: String,
+    pub unit: String,
+    pub labels: Vec<String>,
+    pub series: Vec<NativeChartSeries>,
+    pub palette: Vec<Color>,
+    pub show_legend: bool,
+    pub show_values: bool,
+    pub bg_color: Color,
+    pub ink_color: Color,
+    pub muted_color: Color,
+    pub grid_color: Color,
+}
+
 #[derive(Debug, Clone)]
 pub struct PageScene {
     pub index: usize,
@@ -373,6 +411,7 @@ pub struct PageScene {
     pub commands: Vec<DrawCmd>,
     pub boxes: Vec<SemanticBox>,
     pub annotations: Vec<PageAnnotation>,
+    pub charts: Vec<NativeChart>,
     pub notes: Option<String>,
 }
 
