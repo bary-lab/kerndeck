@@ -204,6 +204,13 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - 100-slide bilingual stress deck -> layout + eval (0 defects) + verified `.pptx` + verified `.pdf` in **< 0.9s (debug)**.
   - Full 5-tool MCP JSON-RPC 2.0 closed loop (`list_themes` -> `eval_layout` -> `autofix_document` -> `render_document` to `.pptx`, `.pdf`, `.png`) -> **0 defects**.
 
+---
+
+## v2.1.0 — CLI Self-Verification (`kerndeck inspect`) & Autofix Build Reporting
+- **Focus:** Added `kerndeck inspect <file.pptx|file.pdf> [--json]` exposing both OOXML OPC/XML validation and PDF 1.7 xref/font auditing directly from the CLI, plus inline autofix repair reporting during `kerndeck build --autofix`.
+- **Verification:** Verified `kerndeck inspect` against generated Pitch Deck `.pptx`, Research Report `.pdf`, and Dark Keynote `.pptx`/`.pdf`, alongside workspace tests and `clippy -D warnings`.
+
+
 
 
 

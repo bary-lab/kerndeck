@@ -5,8 +5,8 @@ use kerndeck_dsl::{DSL_SPEC, parse_document, serialize_document};
 use kerndeck_eval::{autofix_document, evaluate_scene};
 use kerndeck_font::FontRegistry;
 use kerndeck_layout::{ThemeCatalog, layout_document};
-use kerndeck_pdf::compile_pdf;
-use kerndeck_pptx::compile_pptx;
+use kerndeck_pdf::{compile_pdf, verify_pdf_structure};
+use kerndeck_pptx::{compile_pptx, verify_pptx_package};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Instant;
@@ -36,6 +36,7 @@ fn main() -> ExitCode {
         }
         "eval" => cmd_eval(&args[1..]),
         "build" => cmd_build(&args[1..]),
+        "inspect" => cmd_inspect(&args[1..]),
         "mcp" => {
             if let Err(e) = kerndeck_mcp::run_stdio_server() {
                 eprintln!("kerndeck mcp error: {e}");
@@ -59,8 +60,9 @@ fn print_help() {
     println!(
         "KernDeck v{VERSION} [{tier}] — Zero-Overflow Pure-Rust PPTX & PDF Typesetting Engine\n\n\
 USAGE:\n\
-  kerndeck build <input.kd> [OPTIONS]   Compile to native .pptx, vector .pdf, and/or .png\n\
-  kerndeck eval  <input.kd> [OPTIONS]   Audit layout (overflow/overlap/margin/font/WCAG)\n\
+  kerndeck build   <input.kd> [OPTIONS] Compile to native .pptx, vector .pdf, and/or .png\n\
+  kerndeck eval    <input.kd> [OPTIONS] Audit layout (overflow/overlap/margin/font/WCAG)\n\
+  kerndeck inspect <file.pptx|pdf>      Validate OOXML/PDF compliance and print stats\n\
   kerndeck spec                         Print compact (<1,000-token) AI DSL specification\n\
   kerndeck themes [--json]              List all 5 built-in consulting & keynote themes\n\
   kerndeck mcp                          Start slim 5-tool MCP stdio JSON-RPC 2.0 server\n\n\
@@ -289,11 +291,27 @@ fn cmd_build(args: &[String]) -> ExitCode {
     };
 
     let fonts = FontRegistry::load_system();
-    let doc = if autofix {
-        autofix_document(&parsed, &fonts).document
+    let (doc, autofix_summary) = if autofix {
+        let outcome = autofix_document(&parsed, &fonts);
+        let msg = if outcome.iterations > 0 {
+            Some(format!(
+                "Autofix: {} -> {} defect(s) in {} iter(s)",
+                outcome.initial_report.total_defects(),
+                outcome.final_report.total_defects(),
+                outcome.iterations
+            ))
+        } else {
+            None
+        };
+        (outcome.document, msg)
     } else {
-        parsed
+        (parsed, None)
     };
+    if let Some(msg) = &autofix_summary
+        && !as_json
+    {
+        println!("  [fix ] {msg}");
+    }
     let scene = layout_document(&doc, &fonts);
     let report = evaluate_scene(&scene);
 
@@ -398,6 +416,97 @@ fn cmd_build(args: &[String]) -> ExitCode {
         );
     }
     ExitCode::SUCCESS
+}
+
+fn cmd_inspect(args: &[String]) -> ExitCode {
+    let as_json = args.iter().any(|a| a == "--json");
+    let Some(path) = args.iter().find(|a| !a.starts_with('-')) else {
+        eprintln!("Usage: kerndeck inspect <file.pptx|file.pdf> [--json]");
+        return ExitCode::FAILURE;
+    };
+    let bytes = match std::fs::read(path) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("Failed to read {path}: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let lower = path.to_ascii_lowercase();
+    if lower.ends_with(".pptx") || bytes.starts_with(b"PK\x03\x04") {
+        match verify_pptx_package(&bytes) {
+            Ok(audit) => {
+                if as_json {
+                    let j = Json::obj(vec![
+                        ("format", Json::str("pptx")),
+                        ("valid", Json::Bool(true)),
+                        ("bytes", Json::Number(bytes.len() as f64)),
+                        ("zip_entries", Json::Number(audit.total_entries as f64)),
+                        ("slides", Json::Number(audit.slide_count as f64)),
+                        ("shapes", Json::Number(audit.shape_count as f64)),
+                        ("text_boxes", Json::Number(audit.text_box_count as f64)),
+                        ("native_tables", Json::Number(audit.native_table_count as f64)),
+                        ("groups", Json::Number(audit.group_count as f64)),
+                        ("notes_slides", Json::Number(audit.notes_count as f64)),
+                    ]);
+                    println!("{}", j.to_pretty_string());
+                } else {
+                    println!(
+                        "OOXML PPTX VALID: {} ({:.1} KB) | {} slide(s), {} shape(s), {} editable text box(es), {} native table(s), {} group(s), {} notes",
+                        path,
+                        bytes.len() as f64 / 1024.0,
+                        audit.slide_count,
+                        audit.shape_count,
+                        audit.text_box_count,
+                        audit.native_table_count,
+                        audit.group_count,
+                        audit.notes_count
+                    );
+                }
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("OOXML PPTX INVALID: {e}");
+                ExitCode::FAILURE
+            }
+        }
+    } else if lower.ends_with(".pdf") || bytes.starts_with(b"%PDF-") {
+        match verify_pdf_structure(&bytes) {
+            Ok(audit) => {
+                if as_json {
+                    let j = Json::obj(vec![
+                        ("format", Json::str("pdf")),
+                        ("valid", Json::Bool(true)),
+                        ("version", Json::str(&audit.version)),
+                        ("bytes", Json::Number(audit.bytes as f64)),
+                        ("objects", Json::Number(audit.total_objects as f64)),
+                        ("pages", Json::Number(audit.page_count as f64)),
+                        ("embedded_cid_fonts", Json::Number(audit.embedded_fonts as f64)),
+                        ("tounicode_cmaps", Json::Number(audit.tounicode_cmaps as f64)),
+                    ]);
+                    println!("{}", j.to_pretty_string());
+                } else {
+                    println!(
+                        "PDF {} VALID: {} ({:.1} KB) | {} page(s), {} object(s), {} embedded TrueType CIDFont(s), {} ToUnicode CMap(s)",
+                        audit.version,
+                        path,
+                        audit.bytes as f64 / 1024.0,
+                        audit.page_count,
+                        audit.total_objects,
+                        audit.embedded_fonts,
+                        audit.tounicode_cmaps
+                    );
+                }
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("PDF INVALID: {e}");
+                ExitCode::FAILURE
+            }
+        }
+    } else {
+        eprintln!("Unsupported file format (expected .pptx or .pdf)");
+        ExitCode::FAILURE
+    }
 }
 
 fn record_output(list: &mut Vec<Json>, fmt: &str, path: &Path, bytes: usize, quiet: bool) {
