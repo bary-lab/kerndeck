@@ -210,6 +210,16 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
 - **Focus:** Added `kerndeck inspect <file.pptx|file.pdf> [--json]` exposing both OOXML OPC/XML validation and PDF 1.7 xref/font auditing directly from the CLI, plus inline autofix repair reporting during `kerndeck build --autofix`.
 - **Verification:** Verified `kerndeck inspect` against generated Pitch Deck `.pptx`, Research Report `.pdf`, and Dark Keynote `.pptx`/`.pdf`, alongside workspace tests and `clippy -D warnings`.
 
+---
+
+## v2.2.0 — Automated Release Gate Suite, Binary Footprint & Cold-Start Verification
+- **Focus:** Added `scripts/check_release_gates.sh` automating all 6 hard engineering gates in a single reproducible command (`RUSTFLAGS="-D warnings" cargo test --workspace`, `clippy --all-targets -D warnings`, `release-lite` LITE `<= 1.2 MB`, `release-lite` FULL `<= 2.5 MB`, cold-start `< 20 ms`, and 0-defect `eval` across all 5 showcase `.kd` sources).
+- **Measured Release-Lite Gate Metrics (macOS arm64, `rustc 1.101.0`):**
+  - **LITE binary (`--no-default-features`):** `702,192 bytes` (**0.67 MB** vs `1.20 MB` ceiling — 44% headroom).
+  - **FULL binary (PPTX + PDF + PNG + Eval/Autofix + Inspect + MCP):** `735,456 bytes` (**0.70 MB** vs `2.50 MB` ceiling — 72% headroom).
+  - **Cold start (`kerndeck --version`, 15 runs):** **1.83 ms median** (`1.65 ms` min, `2.64 ms` p95 vs `20.0 ms` ceiling).
+  - **Examples QA Gate:** 5/5 showcase decks (30 total slides/pages) = **0 defects (100/100)**.
+
 
 
 
