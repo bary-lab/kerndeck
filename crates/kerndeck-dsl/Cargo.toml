@@ -1,0 +1,8 @@
+[package]
+name = "kerndeck-dsl"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+kerndeck-core = { path = "../kerndeck-core" }

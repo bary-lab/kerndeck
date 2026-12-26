@@ -10,14 +10,21 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
 name = "kerndeck-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "miniz_oxide",
 ]
 
 [[package]]
+name = "kerndeck-dsl"
+version = "0.3.0"
+dependencies = [
+ "kerndeck-core",
+]
+
+[[package]]
 name = "kerndeck-font"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kerndeck-core",
  "ttf-parser",

@@ -20,3 +20,12 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - Verified 55 MB `STHeiti Light.ttc` subsets down to `< 30 KB` standalone valid `.ttf` that re-parses cleanly in `ttf-parser`.
   - Verified CJK kinsoku (no forbidden punctuation at line start) & long unbroken URL splitting without horizontal overflow.
 
+---
+
+## v0.3.0 — `kerndeck-dsl`: Compact AI-Native `.kd` DSL, Parser, Serializer & `< 1,000`-Token Spec
+- **Focus:** Hand-written zero-dependency recursive-descent lexer/parser, AST covering Flexbox (`row`/`col`), Grid (`grid cols=... weights=[...]`), Cards, KPIs (with sparklines), 7 vector Chart types, Data Tables & Comparison Matrices, Timelines, Architecture Flows, Code Blocks, Callouts, and multi-page Report `pages { ... }` flow.
+- **Quantitative Checks:**
+  - `DSL_SPEC` verified strictly under 1,000 tokens (conservative token estimator < 700 tokens).
+  - Full AST -> `.kd` serializer -> AST round-trip verified with zero fidelity loss.
+
+
