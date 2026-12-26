@@ -1387,6 +1387,7 @@ pub fn layout_vertical_stack(
             let raw = extra * (gw / total_grow);
             match node {
                 Node::Kpi(_) => raw.min(32.0),
+                Node::Table(tbl) => raw.min((tbl.rows.len() as f32 + 1.0) * 7.5),
                 Node::Grid { children, .. }
                     if children.iter().all(|c| matches!(c, Node::Kpi(_))) =>
                 {

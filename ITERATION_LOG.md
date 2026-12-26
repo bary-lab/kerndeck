@@ -169,6 +169,14 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - Compact grouped bar labels enabled up to 12 bars when `bar_w >= 13pt` (Dark Keynote Page 5).
 - **Verification:** All 3 showcases (26 total pages) verified at **0 defects (100/100)** + visual inspection via `read_file`.
 
+---
+
+## v1.7.0 — Complete 5-Theme Visual Verification (`venture` & `ivory` Gallery + Table Flex Cap)
+- **Focus:** Added `examples/04_theme_venture.kd` and `examples/05_theme_ivory.kd` so all 5 consulting/keynote themes (`executive`, `keynote-dark`, `editorial`, `venture`, `ivory`) are visually audited end-to-end via `read_file`.
+- **Layout Polish:** Capped `Node::Table` vertical flex bonus to `(rows + 1) * 7.5pt` so trailing callouts beneath compact tables stay optically anchored without awkward mid-column gaps.
+- **Verification:** All 5 theme examples = **0 defects (100/100)**; workspace tests & `clippy -D warnings` green.
+
+
 
 
 

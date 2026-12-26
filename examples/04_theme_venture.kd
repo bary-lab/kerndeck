@@ -1,0 +1,42 @@
+doc {
+  kind: deck
+  theme: venture
+  size: 16:9
+  title: "Venture Indigo Theme Showcase"
+  author: "KernDeck Design System"
+  footer: "KERNDECK · VENTURE INDIGO THEME"
+}
+
+slide cover {
+  kicker: "THEME GALLERY · VENTURE INDIGO"
+  title: "Sequoia-Grade Clarity for Modern AI Ventures"
+  subtitle: "面向前沿科技创投路演的电光靛蓝与翡翠绿高对比度主题系统"
+  meta: "Theme: venture  |  Zero-Overflow Certified"
+}
+
+slide "Venture Theme: KPIs, Charts & Matrix Harmony" {
+  kicker: "VENTURE · PALETTE VERIFICATION"
+  subtitle: "Electric indigo primary accent paired with emerald growth indicators on a clean mist surface."
+
+  grid cols=4 gap=12 {
+    kpi "$128M" label="Net New ARR" delta="+290% YoY" tone=positive spark=[22, 40, 76, 128]
+    kpi "154%" label="Enterprise NDR" delta="Top 1% SaaS" tone=accent
+    kpi "81.2%" label="Gross Margin" delta="+6.4 pts" tone=positive
+    kpi "4.8 ms" label="Engine Compile" delta="Zero Chromium" tone=accent
+  }
+
+  row gap=16 {
+    chart bar title="Regional ARR Growth ($M)" unit="M" grow=1.1 {
+      labels: ["North America", "APAC", "Europe", "MENA"]
+      series "2025": [32, 18, 14, 6]
+      series "2026": [68, 34, 21, 12]
+    }
+    card title="Design System Guarantees" tag="WCAG AA+" tone=accent grow=0.9 {
+      bullets {
+        - "**Optical Balance:** Crisp 12pt rounded cards with subtle indigo-tinted elevation shadows."
+        - "**中英双语混排:** Automatic CJK kinsoku punctuation rules + optical script micro-spacing."
+        - "**Three-Target Parity:** Identical visual geometry across `.pptx`, `.pdf`, and `.png`."
+      }
+    }
+  }
+}

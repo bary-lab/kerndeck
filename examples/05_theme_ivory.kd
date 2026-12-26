@@ -1,0 +1,36 @@
+doc {
+  kind: deck
+  theme: ivory
+  size: 16:9
+  title: "Ivory Boardroom Theme Showcase"
+  author: "KernDeck Advisory Suite"
+  footer: "KERNDECK · IVORY BOARDROOM THEME"
+}
+
+slide cover {
+  kicker: "THEME GALLERY · IVORY BOARDROOM"
+  title: "Timeless Editorial Elegance for Board Briefings"
+  subtitle: "暖调象牙白纸感、森林深绿与衬线标题 — 专为董事会战略简报与主权基金报告打造"
+  meta: "Theme: ivory  |  Georgia + Songti Serif Display"
+}
+
+slide "Ivory Theme: Strategic Portfolio Overview" {
+  kicker: "IVORY · PALETTE VERIFICATION"
+  subtitle: "Warm alabaster canvas, forest emerald authority, and burnished amber accents for executive boards."
+
+  row gap=16 {
+    chart donut title="Strategic Capital Allocation ($2.4B)" unit="M" grow=0.95 {
+      labels: ["AI Compute Infra", "Clean Energy Grid", "Industrial Robotics", "Bio-Compute"]
+      series "Fund": [960, 620, 510, 310]
+    }
+    col gap=12 grow=1.05 {
+      table title="Portfolio Performance Summary" highlight_col=2 {
+        headers: ["Mandate", "Deployed", "Net IRR", "TVPI"]
+        row: ["AI Compute Infra", "$960M", "38.4%", "2.8×"]
+        row: ["Clean Energy Grid", "$620M", "22.1%", "1.9×"]
+        row: ["Industrial Robotics", "$510M", "31.5%", "2.4×"]
+      }
+      callout title="Board Recommendation" tone=accent "Increase **AI Compute Infrastructure** target weight from 40% to **48%** ahead of 2027 sovereign inference expansion."
+    }
+  }
+}
