@@ -82,6 +82,20 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - Iterative `--autofix` loop: WCAG contrast remediation -> readability font floor enforcement -> non-destructive compaction (gaps/padding/table compact/chart height) -> smart semantic slide splitting (splitting body nodes, bullet walls, oversized tables, grids, cards, timelines, flows, code blocks, and giant CJK/Latin paragraphs into continuation slides until `0` defects).
   - Verified on a chaotic 22-bullet CJK+Latin overflowing + 6pt tiny font + low-contrast `#D5DCE6` deck -> automatically converges to `0` defects!
 
+---
+
+## v1.0.0 — Complete End-to-End Engine: `kerndeck-mcp` (5-Tool MCP) & `kerndeck` Single Binary
+- **Focus:** Delivered the full 10-crate workspace (`kerndeck-core`, `kerndeck-font`, `kerndeck-dsl`, `kerndeck-layout`, `kerndeck-png`, `kerndeck-pdf`, `kerndeck-pptx`, `kerndeck-eval`, `kerndeck-mcp`, `kerndeck-cli`) with `full` and `lite` (`--no-default-features`) release-lite profiles.
+- **Key Deliverables:**
+  - Slim 5-tool MCP stdio JSON-RPC 2.0 server (`get_dsl_spec`, `list_themes`, `eval_layout`, `autofix_document`, `render_document`).
+  - Zero-bloat `kerndeck` CLI (`build`, `eval`, `spec`, `themes`, `mcp`).
+  - First `release-lite` binary size & cold-start measurement:
+    - **Full binary (`pptx+pdf+png+eval+mcp`)**: `670 KB` (0.65 MB, strictly <= 2.5 MB)
+    - **Lite binary (`--no-default-features`)**: `637 KB` (0.62 MB, strictly <= 1.2 MB)
+    - **Cold start median**: `1.97 ms` (min `1.80 ms`, strictly < 20 ms)
+    - **All 22 unit/integration tests + `clippy -D warnings`**: 100% green.
+
+
 
 
 

@@ -1,0 +1,416 @@
+//! `kerndeck` CLI — Ultra-lightweight pure-Rust commercial PPTX, vector PDF, and PNG engine.
+
+use kerndeck_core::json::Json;
+use kerndeck_dsl::{DSL_SPEC, parse_document, serialize_document};
+use kerndeck_eval::{autofix_document, evaluate_scene};
+use kerndeck_font::FontRegistry;
+use kerndeck_layout::{ThemeCatalog, layout_document};
+use kerndeck_pdf::compile_pdf;
+use kerndeck_pptx::compile_pptx;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+use std::time::Instant;
+
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.is_empty() || matches!(args[0].as_str(), "-h" | "--help" | "help") {
+        print_help();
+        return ExitCode::SUCCESS;
+    }
+    if matches!(args[0].as_str(), "-V" | "--version" | "version") {
+        let tier = if cfg!(feature = "png") { "full" } else { "lite" };
+        println!("kerndeck {VERSION} ({tier})");
+        return ExitCode::SUCCESS;
+    }
+
+    match args[0].as_str() {
+        "spec" => {
+            println!("{DSL_SPEC}");
+            ExitCode::SUCCESS
+        }
+        "themes" => {
+            cmd_themes(&args[1..]);
+            ExitCode::SUCCESS
+        }
+        "eval" => cmd_eval(&args[1..]),
+        "build" => cmd_build(&args[1..]),
+        "mcp" => {
+            if let Err(e) = kerndeck_mcp::run_stdio_server() {
+                eprintln!("kerndeck mcp error: {e}");
+                return ExitCode::FAILURE;
+            }
+            ExitCode::SUCCESS
+        }
+        other => {
+            eprintln!("Unknown subcommand '{other}'. Run `kerndeck --help` for usage.");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn print_help() {
+    let tier = if cfg!(feature = "png") {
+        "full (pptx+pdf+png+eval+mcp)"
+    } else {
+        "lite (pptx+pdf+eval+mcp)"
+    };
+    println!(
+        "KernDeck v{VERSION} [{tier}] — Zero-Overflow Pure-Rust PPTX & PDF Typesetting Engine\n\n\
+USAGE:\n\
+  kerndeck build <input.kd> [OPTIONS]   Compile to native .pptx, vector .pdf, and/or .png\n\
+  kerndeck eval  <input.kd> [OPTIONS]   Audit layout (overflow/overlap/margin/font/WCAG)\n\
+  kerndeck spec                         Print compact (<1,000-token) AI DSL specification\n\
+  kerndeck themes [--json]              List all 5 built-in consulting & keynote themes\n\
+  kerndeck mcp                          Start slim 5-tool MCP stdio JSON-RPC 2.0 server\n\n\
+BUILD OPTIONS:\n\
+  -o, --out-dir <DIR>       Output directory (default: current directory)\n\
+  -f, --formats <LIST>      Comma-separated formats: pptx,pdf,png (default: all enabled)\n\
+  -s, --scale <FLOAT>       PNG raster scale (default: 2.0 -> 1920x1080 for 16:9)\n\
+      --autofix             Run zero-defect --autofix before compiling\n\
+      --json                Output machine-readable JSON build report\n\n\
+EVAL OPTIONS:\n\
+      --autofix             Iteratively repair defects until 0 defects remain\n\
+      --write <FILE.kd>     Write repaired DSL back to file\n\
+      --json                Output machine-readable JSON QA report"
+    );
+}
+
+fn cmd_themes(args: &[String]) {
+    let as_json = args.iter().any(|a| a == "--json");
+    if as_json {
+        let arr: Vec<Json> = ThemeCatalog::all()
+            .iter()
+            .map(|t| {
+                Json::obj(vec![
+                    ("name", Json::str(t.name)),
+                    ("display_name", Json::str(t.display_name)),
+                    ("description", Json::str(t.description)),
+                    ("is_dark", Json::Bool(t.is_dark)),
+                    ("bg", Json::str(t.bg.to_hex_string())),
+                    ("accent", Json::str(t.accent.to_hex_string())),
+                ])
+            })
+            .collect();
+        println!("{}", Json::Array(arr).to_pretty_string());
+    } else {
+        for t in ThemeCatalog::all() {
+            println!(
+                "  {:<14} {:<26} {}",
+                t.name, t.display_name, t.description
+            );
+        }
+    }
+}
+
+fn cmd_eval(args: &[String]) -> ExitCode {
+    let mut input: Option<PathBuf> = None;
+    let mut autofix = false;
+    let mut write_path: Option<PathBuf> = None;
+    let mut as_json = false;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--autofix" => autofix = true,
+            "--json" => as_json = true,
+            "--write" | "-w" => {
+                i += 1;
+                if let Some(p) = args.get(i) {
+                    write_path = Some(PathBuf::from(p));
+                }
+            }
+            arg if !arg.starts_with('-') && input.is_none() => {
+                input = Some(PathBuf::from(arg));
+            }
+            other => {
+                eprintln!("Unknown eval option: {other}");
+                return ExitCode::FAILURE;
+            }
+        }
+        i += 1;
+    }
+
+    let Some(path) = input else {
+        eprintln!("Usage: kerndeck eval <input.kd> [--autofix] [--write <fixed.kd>] [--json]");
+        return ExitCode::FAILURE;
+    };
+    let src = match std::fs::read_to_string(&path) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("Failed to read {}: {e}", path.display());
+            return ExitCode::FAILURE;
+        }
+    };
+    let doc = match parse_document(&src) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let fonts = FontRegistry::load_system();
+    if autofix {
+        let outcome = autofix_document(&doc, &fonts);
+        if let Some(wp) = &write_path {
+            let fixed = serialize_document(&outcome.document);
+            if let Err(e) = std::fs::write(wp, fixed) {
+                eprintln!("Failed to write {}: {e}", wp.display());
+                return ExitCode::FAILURE;
+            }
+        }
+        if as_json {
+            let payload = Json::obj(vec![
+                ("iterations", Json::Number(outcome.iterations as f64)),
+                ("initial_defects", Json::Number(outcome.initial_report.total_defects() as f64)),
+                ("final_report", outcome.final_report.to_json()),
+                (
+                    "actions",
+                    Json::Array(
+                        outcome
+                            .actions
+                            .iter()
+                            .map(|a| Json::str(&a.description))
+                            .collect(),
+                    ),
+                ),
+            ]);
+            println!("{}", payload.to_pretty_string());
+        } else {
+            println!(
+                "KernDeck Eval --autofix: {} -> {} defect(s) in {} iteration(s) (score {}/100, {} pages)",
+                outcome.initial_report.total_defects(),
+                outcome.final_report.total_defects(),
+                outcome.iterations,
+                outcome.final_report.score,
+                outcome.final_report.pages,
+            );
+            for act in &outcome.actions {
+                println!("  [iter {}] {}", act.iteration, act.description);
+            }
+            for d in &outcome.final_report.defects {
+                println!("  [p{}] {}: {}", d.page, d.kind.as_str(), d.message);
+            }
+        }
+        if outcome.final_report.is_clean() {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        }
+    } else {
+        let scene = layout_document(&doc, &fonts);
+        let report = evaluate_scene(&scene);
+        if as_json {
+            println!("{}", report.to_json().to_pretty_string());
+        } else {
+            println!(
+                "KernDeck Eval: {} page(s), {} defect(s), score {}/100",
+                report.pages,
+                report.total_defects(),
+                report.score
+            );
+            for d in &report.defects {
+                println!("  [p{}] {}: {}", d.page, d.kind.as_str(), d.message);
+            }
+        }
+        if report.is_clean() {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn cmd_build(args: &[String]) -> ExitCode {
+    let mut input: Option<PathBuf> = None;
+    let mut out_dir = PathBuf::from(".");
+    let mut formats_arg: Option<String> = None;
+    let mut scale = 2.0_f32;
+    let mut autofix = false;
+    let mut as_json = false;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "-o" | "--out-dir" => {
+                i += 1;
+                if let Some(p) = args.get(i) {
+                    out_dir = PathBuf::from(p);
+                }
+            }
+            "-f" | "--formats" => {
+                i += 1;
+                if let Some(f) = args.get(i) {
+                    formats_arg = Some(f.clone());
+                }
+            }
+            "-s" | "--scale" => {
+                i += 1;
+                if let Some(s) = args.get(i)
+                    && let Ok(v) = s.parse::<f32>()
+                {
+                    scale = v.clamp(0.5, 4.0);
+                }
+            }
+            "--autofix" => autofix = true,
+            "--json" => as_json = true,
+            arg if !arg.starts_with('-') && input.is_none() => {
+                input = Some(PathBuf::from(arg));
+            }
+            other => {
+                eprintln!("Unknown build option: {other}");
+                return ExitCode::FAILURE;
+            }
+        }
+        i += 1;
+    }
+
+    let Some(path) = input else {
+        eprintln!("Usage: kerndeck build <input.kd> [-o <dir>] [-f pptx,pdf,png] [--autofix]");
+        return ExitCode::FAILURE;
+    };
+
+    let t0 = Instant::now();
+    let src = match std::fs::read_to_string(&path) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("Failed to read {}: {e}", path.display());
+            return ExitCode::FAILURE;
+        }
+    };
+    let parsed = match parse_document(&src) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let fonts = FontRegistry::load_system();
+    let doc = if autofix {
+        autofix_document(&parsed, &fonts).document
+    } else {
+        parsed
+    };
+    let scene = layout_document(&doc, &fonts);
+    let report = evaluate_scene(&scene);
+
+    if let Err(e) = std::fs::create_dir_all(&out_dir) {
+        eprintln!("Failed to create {}: {e}", out_dir.display());
+        return ExitCode::FAILURE;
+    }
+
+    let stem = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("output")
+        .to_string();
+
+    let default_fmts = if cfg!(feature = "png") {
+        "pptx,pdf,png"
+    } else {
+        "pptx,pdf"
+    };
+    let fmts: Vec<String> = formats_arg
+        .as_deref()
+        .unwrap_or(default_fmts)
+        .split(',')
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| !s.is_empty())
+        .collect();
+
+    let mut json_outputs = Vec::new();
+    for fmt in &fmts {
+        match fmt.as_str() {
+            "pptx" => match compile_pptx(&scene) {
+                Ok(bytes) => {
+                    let out_path = out_dir.join(format!("{stem}.pptx"));
+                    if let Err(e) = std::fs::write(&out_path, &bytes) {
+                        eprintln!("Write failed: {e}");
+                        return ExitCode::FAILURE;
+                    }
+                    record_output(&mut json_outputs, "pptx", &out_path, bytes.len(), as_json);
+                }
+                Err(e) => {
+                    eprintln!("PPTX error: {e}");
+                    return ExitCode::FAILURE;
+                }
+            },
+            "pdf" => match compile_pdf(&scene, &fonts) {
+                Ok(bytes) => {
+                    let out_path = out_dir.join(format!("{stem}.pdf"));
+                    if let Err(e) = std::fs::write(&out_path, &bytes) {
+                        eprintln!("Write failed: {e}");
+                        return ExitCode::FAILURE;
+                    }
+                    record_output(&mut json_outputs, "pdf", &out_path, bytes.len(), as_json);
+                }
+                Err(e) => {
+                    eprintln!("PDF error: {e}");
+                    return ExitCode::FAILURE;
+                }
+            },
+            "png" => {
+                #[cfg(feature = "png")]
+                {
+                    let pngs = kerndeck_png::render_scene_pngs(&scene, &fonts, scale);
+                    for (idx, bytes) in pngs.into_iter().enumerate() {
+                        let out_path = out_dir.join(format!("{stem}_p{:02}.png", idx + 1));
+                        if let Err(e) = std::fs::write(&out_path, &bytes) {
+                            eprintln!("Write failed: {e}");
+                            return ExitCode::FAILURE;
+                        }
+                        record_output(&mut json_outputs, "png", &out_path, bytes.len(), as_json);
+                    }
+                }
+                #[cfg(not(feature = "png"))]
+                {
+                    let _ = scale;
+                    eprintln!("PNG output disabled in lite build.");
+                    return ExitCode::FAILURE;
+                }
+            }
+            other => {
+                eprintln!("Unknown format '{other}' (expected pptx, pdf, or png)");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+
+    let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
+    if as_json {
+        let out = Json::obj(vec![
+            ("pages", Json::Number(scene.pages.len() as f64)),
+            ("elapsed_ms", Json::Number((elapsed_ms * 10.0).round() / 10.0)),
+            ("eval", report.to_json()),
+            ("outputs", Json::Array(json_outputs)),
+        ]);
+        println!("{}", out.to_pretty_string());
+    } else {
+        println!(
+            "Built {} page(s) in {:.1} ms | QA: {} defect(s) (score {}/100)",
+            scene.pages.len(),
+            elapsed_ms,
+            report.total_defects(),
+            report.score
+        );
+    }
+    ExitCode::SUCCESS
+}
+
+fn record_output(list: &mut Vec<Json>, fmt: &str, path: &Path, bytes: usize, quiet: bool) {
+    if !quiet {
+        println!(
+            "  [{fmt:<4}] {} ({:.1} KB)",
+            path.display(),
+            bytes as f64 / 1024.0
+        );
+    }
+    list.push(Json::obj(vec![
+        ("format", Json::str(fmt)),
+        ("path", Json::str(path.display().to_string())),
+        ("bytes", Json::Number(bytes as f64)),
+    ]));
+}
