@@ -562,13 +562,16 @@ pub fn render_table(ctx: &mut LayoutCtx<'_>, tbl: &TableNode, rect: Rect, overla
                 letter_spacing: 0.1,
                 color: fg,
             };
+            let text_w = (cw - pad_x * 2.0).max(16.0);
+            let m0 = layout_text(ctx.fonts, &txt, st, text_w, align, Point::default(), false);
+            let v_off = ((rh - m0.height) * 0.5).max(pad_y * 0.6);
             let m = layout_text(
                 ctx.fonts,
                 &txt,
                 st,
-                (cw - pad_x * 2.0).max(16.0),
+                text_w,
                 align,
-                Point::new(cx + pad_x, cur_y + (rh - cell_pt * 1.25) * 0.5),
+                Point::new(cx + pad_x, cur_y + v_off),
                 false,
             );
             cells.push(TableCellRender {

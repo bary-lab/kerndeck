@@ -137,7 +137,7 @@ page "4. Five-Year Financial Model & DCF Valuation" {
     series "Gross Profit" color="#0F766E": [10.4, 28.5, 72.6, 162.2, 297.5]
   }
 
-  matrix title="Table 4.2 — DCF Implied Enterprise Value Sensitivity ($B, Base Case = $1.63B @ 11.5% WACC)" highlight_col=2 compact=true {
+  matrix title="Table 4.2 — DCF Enterprise Value Sensitivity ($B, Base = $1.63B @ 11.5% WACC)" highlight_col=2 compact=true {
     headers: ["WACC \\ Terminal Growth", "3.0% TGR", "4.0% TGR (Base)", "5.0% TGR"]
     row: ["10.5% WACC (Bull)", "$1.74B", "$1.96B", "$2.28B"]
     row: ["11.5% WACC (Base)", "$1.46B", "$1.63B", "$1.85B"]

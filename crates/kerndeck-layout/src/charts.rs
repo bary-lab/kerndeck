@@ -213,8 +213,10 @@ fn nice_max_value(raw_max: f64) -> f64 {
 }
 
 fn format_chart_num(v: f64, unit: &str) -> String {
-    let base = if (v - v.round()).abs() < 0.05 {
+    let base = if (v - v.round()).abs() < 0.005 {
         format!("{}", v.round() as i64)
+    } else if v.abs() < 10.0 && ((v * 10.0) - (v * 10.0).round()).abs() > 0.04 {
+        format!("{v:.2}")
     } else {
         format!("{v:.1}")
     };
@@ -601,6 +603,9 @@ fn render_line_chart(
         );
     }
 
+    // Collect final endpoint labels so multi-series close dots never collide visually!
+    let mut end_labels: Vec<(Point, f64, Color)> = Vec::new();
+
     for (si, s) in c.series.iter().enumerate() {
         let col = colors[si];
         let mut pts = Vec::with_capacity(s.values.len());
@@ -636,27 +641,49 @@ fn render_line_chart(
                 shadow: None,
             });
         }
-        // Highlight final value label at end of line
         if let (Some(&last_p), Some(&last_v)) = (pts.last(), s.values.last()) {
-            let vst = TextStyle {
-                weight: FontWeight::Bold,
-                color: Color::ensure_wcag_contrast(col, bg, 4.6),
-                ..tick_st
-            };
-            ctx.emit_text(
-                &format_chart_num(last_v, &c.unit),
-                vst,
-                Rect::new((last_p.x - 24.0).max(chart.x), (last_p.y - 14.0).max(area.y), 44.0, 12.0),
-                TextAlign::Center,
-                bg,
-                false,
-                SemanticKind::Chart,
-                "line_end_val",
-                group,
-                false,
-                true,
-            );
+            end_labels.push((last_p, last_v, col));
         }
+    }
+
+    // Sort endpoints top-to-bottom (smallest screen Y first) and de-collide vertically.
+    end_labels.sort_by(|a, b| a.0.y.total_cmp(&b.0.y));
+    let mut prev_label_bottom = area.y - 20.0;
+    for (idx, (last_p, last_v, col)) in end_labels.iter().enumerate() {
+        let vst = TextStyle {
+            weight: FontWeight::Bold,
+            color: Color::ensure_wcag_contrast(*col, bg, 4.6),
+            ..tick_st
+        };
+        let mut ly = if idx == 0 {
+            (last_p.y - 14.5).max(area.y)
+        } else {
+            // If placing above this dot would collide with the upper dot or upper label, place cleanly BELOW this dot!
+            let above = last_p.y - 14.5;
+            let upper_dot_y = end_labels[idx - 1].0.y;
+            if above < upper_dot_y + 6.5 || above < prev_label_bottom + 2.0 {
+                (last_p.y + 6.5).min(chart.bottom() - 12.0)
+            } else {
+                above
+            }
+        };
+        if ly < prev_label_bottom + 1.5 {
+            ly = (prev_label_bottom + 1.5).min(chart.bottom() - 12.0);
+        }
+        prev_label_bottom = ly + 11.5;
+        ctx.emit_text(
+            &format_chart_num(*last_v, &c.unit),
+            vst,
+            Rect::new((last_p.x - 26.0).max(chart.x), ly, 50.0, 12.0),
+            TextAlign::Center,
+            bg,
+            false,
+            SemanticKind::Chart,
+            "line_end_val",
+            group,
+            false,
+            true,
+        );
     }
 
     let step = (n_pts / 7).max(1);

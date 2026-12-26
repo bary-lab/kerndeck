@@ -138,6 +138,18 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   2. Preserve 2-decimal precision for small currency/metric values (`$0.24`, `$0.58`, `$0.78`, `$1.15` on Page 4).
   3. Vertically center multi-line table header cells using measured height (Page 4 Table 3.1).
 
+---
+
+## v1.4.0 — Visual Craft Refinement Pass 2 (Chart Endpoint De-Collision, 2-Decimal Currency & Table Header Polish)
+- **Focus:** Fixed every subtle visual detail identified during the Research Report visual audit and re-verified across both the Research Report and Pitch Deck via `read_file`.
+- **Key Improvements:**
+  - Multi-series Line/Area endpoint vertical de-collision algorithm (`charts.rs`): automatically flips lower colliding endpoint labels cleanly below their data markers (`348M` above / `297.5M` below on Report Page 5; `48.2M` above / `38.6M` below on Pitch Deck Page 6).
+  - Smart 2-decimal precision for small currency/metric chart values (`$0.24`, `$0.58`, `$0.78`, `$1.15`).
+  - True measured-height vertical centering for multi-line table headers (`Table 3.1`).
+  - Eliminated widow wrap on `Table 4.2` title.
+- **Verification:** `eval` = **0 defects (100/100)** on both Pitch Deck (12 pages) and Research Report (6 pages).
+
+
 
 
 
