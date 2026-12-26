@@ -45,6 +45,8 @@ dependencies = [
  "kerndeck-dsl",
  "kerndeck-font",
  "kerndeck-layout",
+ "kerndeck-pdf",
+ "kerndeck-pptx",
 ]
 
 [[package]]

@@ -9,3 +9,7 @@ kerndeck-core = { path = "../kerndeck-core" }
 kerndeck-dsl = { path = "../kerndeck-dsl" }
 kerndeck-font = { path = "../kerndeck-font" }
 kerndeck-layout = { path = "../kerndeck-layout" }
+
+[dev-dependencies]
+kerndeck-pdf = { path = "../kerndeck-pdf" }
+kerndeck-pptx = { path = "../kerndeck-pptx" }

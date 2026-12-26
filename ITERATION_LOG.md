@@ -188,6 +188,23 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
 - **Focus:** Built `verify_pdf_structure()` validating exact `startxref` and every `xref` byte offset against `<id> 0 obj` headers, plus `crates/kerndeck-pdf/tests/showcase_pdf.rs` cross-checking all 5 showcases (30 total pages) against Poppler `pdfinfo` and `pdftotext`.
 - **Verification:** Zero Poppler warnings across all 5 PDFs; all 5 PDFs stay compact (`< 250 KB` even for 12-page bilingual decks) with 100% searchable Latin + CJK text extraction.
 
+---
+
+## v2.0.0 — Adversarial Chaos, Fuzzing, 100-Slide Stress & End-to-End MCP Verification Suite
+- **Focus:** Stress-tested KernDeck's typography, layout, `eval --autofix`, OOXML, PDF, and MCP layers against 10 extreme adversarial failure modes.
+- **Key Verified Scenarios (34 total workspace tests green, 0 warnings):**
+  - 50-bullet CJK+Latin overflowing wall -> `--autofix` -> **0 defects** + lossless `.kd` round-trip.
+  - 28-row giant financial table -> `--autofix` header-preserving smart split -> **0 defects**.
+  - 3,000-character unbroken bilingual paragraph -> sentence-boundary split -> **0 defects**.
+  - 45-line oversized Rust code block -> clean split -> **0 defects**.
+  - Pathological WCAG contrast traps across `executive`, `keynote-dark`, and `ivory` -> **0 defects**.
+  - Microscopic 5pt/6pt fonts + `font_scale: 0.68` -> readability floor recovery -> **0 defects**.
+  - 12-card crammed Grid + 10-milestone vertical Timeline -> **0 defects**.
+  - Hostile malformed DSL fuzz corpus -> **0 panics**.
+  - 100-slide bilingual stress deck -> layout + eval (0 defects) + verified `.pptx` + verified `.pdf` in **< 0.9s (debug)**.
+  - Full 5-tool MCP JSON-RPC 2.0 closed loop (`list_themes` -> `eval_layout` -> `autofix_document` -> `render_document` to `.pptx`, `.pdf`, `.png`) -> **0 defects**.
+
+
 
 
 
