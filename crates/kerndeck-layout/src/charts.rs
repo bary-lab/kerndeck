@@ -869,6 +869,19 @@ fn render_waterfall_chart(
         return;
     }
 
+    // Ensure Total/Base bars never visually clash with Crimson Decrease(-) bars on red/burgundy themes (`swiss`, `financial`)!
+    let accent_is_reddish = t.accent.r > 125 && t.accent.r > t.accent.g.saturating_add(45);
+    let total_col = if accent_is_reddish {
+        t.accent_secondary
+    } else {
+        t.accent
+    };
+    let base_col = if accent_is_reddish {
+        t.accent_secondary.lerp(t.ink, 0.25)
+    } else {
+        t.chart_palette[0].lerp(t.ink, 0.25)
+    };
+
     // Compact legend strip at top of plot area
     let mut plot_top = area.y;
     if c.legend {
@@ -881,7 +894,6 @@ fn render_waterfall_chart(
             letter_spacing: 0.0,
             color: t.ink_secondary,
         };
-        let total_col = t.accent;
         let items = [
             ("Total / Base", total_col),
             ("Increase (+)", t.positive),
@@ -1038,11 +1050,7 @@ fn render_waterfall_chart(
         let bh = (bot_y - top_y).max(2.0);
 
         let col = if is_total {
-            if i == 0 {
-                t.chart_palette[0].lerp(t.ink, 0.25)
-            } else {
-                t.accent
-            }
+            if i == 0 { base_col } else { total_col }
         } else if raw >= 0.0 {
             t.positive
         } else {

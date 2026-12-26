@@ -134,7 +134,7 @@ fn tool_definitions() -> Json {
         ]),
         Json::obj(vec![
             ("name", Json::str("list_themes")),
-            ("description", Json::str("List all 5 built-in consulting & keynote themes with color metadata.")),
+            ("description", Json::str("List all 7 built-in consulting, financial & keynote themes with color metadata.")),
             ("inputSchema", Json::obj(vec![("type", Json::str("object")), ("properties", Json::obj(vec![]))])),
         ]),
         Json::obj(vec![

@@ -64,7 +64,7 @@ USAGE:\n\
   kerndeck eval    <input.kd> [OPTIONS] Audit layout (overflow/overlap/margin/font/WCAG)\n\
   kerndeck inspect <file.pptx|pdf>      Validate OOXML/PDF compliance and print stats\n\
   kerndeck spec                         Print compact (<1,000-token) AI DSL specification\n\
-  kerndeck themes [--json]              List all 5 built-in consulting & keynote themes\n\
+  kerndeck themes [--json]              List all 7 built-in consulting & keynote themes\n\
   kerndeck mcp                          Start slim 5-tool MCP stdio JSON-RPC 2.0 server\n\n\
 BUILD OPTIONS:\n\
   -o, --out-dir <DIR>       Output directory (default: current directory)\n\

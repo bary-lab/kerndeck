@@ -6,7 +6,8 @@ pub const DSL_SPEC: &str = r##"# KernDeck DSL (.kd) — Compact AI Specification
 ```kd
 doc {
   kind: deck            // deck | report
-  theme: executive      // executive | keynote-dark | editorial | venture | ivory
+  theme: executive      // executive | keynote-dark | editorial | venture | ivory | swiss | financial
+  accent: "#1D4ED8"     // optional WCAG-safe enterprise brand accent override
   size: 16:9            // 16:9 | 4:3 | a4 | letter
   title: "Deck Title"
   subtitle: "Optional Subtitle"

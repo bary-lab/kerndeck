@@ -65,24 +65,29 @@ impl Theme {
     pub fn by_name(name: &str) -> Self {
         match name.trim().to_ascii_lowercase().as_str() {
             "keynote-dark" | "keynote" | "dark" | "obsidian" => Self::keynote_dark(),
-            "editorial" | "research" | "swiss" | "report" => Self::editorial(),
+            "editorial" | "research" | "report" => Self::editorial(),
             "venture" | "vc" | "slate" | "indigo" => Self::venture(),
             "ivory" | "warm" | "boardroom" | "serif" => Self::ivory(),
+            "swiss" | "bauhaus" | "minimal" | "linear" => Self::swiss(),
+            "financial" | "ft" | "crimson" | "banking" => Self::financial(),
             _ => Self::executive(),
         }
     }
 
     pub fn with_accent_override(mut self, hex: Option<&str>) -> Self {
         if let Some(h) = hex
-            && let Some(c) = Color::parse(h)
+            && let Some(raw) = Color::parse(h)
         {
-            self.accent = c;
+            // Preserve custom brand hue while guaranteeing WCAG AA contrast on card surfaces.
+            let safe_accent = Color::ensure_wcag_contrast(raw, self.surface, 4.5);
+            self.accent = safe_accent;
             self.accent_soft = if self.is_dark {
-                c.lerp(self.surface, 0.78)
+                raw.lerp(self.surface, 0.78)
             } else {
-                c.lerp(Color::WHITE, 0.88)
+                raw.lerp(Color::WHITE, 0.88)
             };
-            self.chart_palette[0] = c;
+            self.cover_bg_end = self.cover_bg_end.lerp(raw, 0.22);
+            self.chart_palette[0] = safe_accent;
         }
         self
     }
@@ -390,18 +395,131 @@ impl Theme {
             ],
         }
     }
+
+    /// 6. Swiss Bauhaus Minimal (International Typographic Style — crisp architectural grid, vermilion & jet black)
+    pub fn swiss() -> Self {
+        Self {
+            name: "swiss",
+            display_name: "Swiss Bauhaus",
+            description: "International Typographic Style — crisp architectural paper, sharp 3pt radii, jet black & Swiss vermilion.",
+            is_dark: false,
+            bg: Color::rgb(250, 250, 250),
+            bg_alt: Color::rgb(244, 244, 245),
+            cover_bg_start: Color::rgb(16, 16, 18),
+            cover_bg_end: Color::rgb(32, 32, 36),
+            cover_ink: Color::rgb(255, 255, 255),
+            cover_muted: Color::rgb(188, 188, 196),
+            surface: Color::rgb(255, 255, 255),
+            surface_soft: Color::rgb(244, 244, 245),
+            surface_dark: Color::rgb(18, 18, 20),
+            border: Color::rgb(212, 212, 216),
+            divider: Color::rgb(161, 161, 170),
+            ink: Color::rgb(12, 12, 14),
+            ink_secondary: Color::rgb(52, 52, 58),
+            ink_muted: Color::rgb(82, 82, 91),
+            accent: Color::rgb(204, 34, 34),
+            accent_secondary: Color::rgb(24, 24, 27),
+            accent_soft: Color::rgb(254, 240, 240),
+            positive: Color::rgb(15, 118, 110),
+            positive_soft: Color::rgb(236, 248, 247),
+            warning: Color::rgb(180, 83, 9),
+            warning_soft: Color::rgb(254, 244, 224),
+            danger: Color::rgb(185, 28, 28),
+            danger_soft: Color::rgb(254, 238, 238),
+            heading_family: FontFamily::Sans,
+            body_family: FontFamily::Sans,
+            card_radius: 3.0,
+            card_shadow: None,
+            code_bg: Color::rgb(18, 18, 20),
+            code_header_bg: Color::rgb(34, 34, 38),
+            code_ink: Color::rgb(240, 240, 244),
+            code_kw: Color::rgb(248, 113, 113),
+            code_str: Color::rgb(134, 239, 172),
+            code_num: Color::rgb(253, 224, 71),
+            code_comment: Color::rgb(161, 161, 170),
+            code_type: Color::rgb(147, 197, 253),
+            chart_palette: [
+                Color::rgb(204, 34, 34),
+                Color::rgb(24, 24, 27),
+                Color::rgb(15, 118, 110),
+                Color::rgb(37, 99, 235),
+                Color::rgb(180, 83, 9),
+                Color::rgb(113, 113, 122),
+            ],
+        }
+    }
+
+    /// 7. Institutional Financial (Financial Times / Wall Street Research — warm salmon-parchment & deep burgundy-navy)
+    pub fn financial() -> Self {
+        Self {
+            name: "financial",
+            display_name: "Institutional Financial",
+            description: "Financial Times & sell-side research aesthetic — warm parchment paper, serif display, deep burgundy & Oxford navy.",
+            is_dark: false,
+            bg: Color::rgb(255, 246, 238),
+            bg_alt: Color::rgb(249, 236, 224),
+            cover_bg_start: Color::rgb(46, 16, 30),
+            cover_bg_end: Color::rgb(78, 22, 46),
+            cover_ink: Color::rgb(255, 248, 242),
+            cover_muted: Color::rgb(228, 200, 208),
+            surface: Color::rgb(255, 252, 248),
+            surface_soft: Color::rgb(248, 238, 228),
+            surface_dark: Color::rgb(36, 22, 30),
+            border: Color::rgb(228, 210, 196),
+            divider: Color::rgb(208, 188, 172),
+            ink: Color::rgb(28, 20, 18),
+            ink_secondary: Color::rgb(72, 58, 52),
+            ink_muted: Color::rgb(96, 78, 70),
+            accent: Color::rgb(136, 19, 55),
+            accent_secondary: Color::rgb(15, 76, 129),
+            accent_soft: Color::rgb(250, 234, 238),
+            positive: Color::rgb(15, 118, 110),
+            positive_soft: Color::rgb(232, 246, 244),
+            warning: Color::rgb(161, 72, 10),
+            warning_soft: Color::rgb(253, 241, 222),
+            danger: Color::rgb(159, 18, 57),
+            danger_soft: Color::rgb(252, 234, 238),
+            heading_family: FontFamily::Serif,
+            body_family: FontFamily::Sans,
+            card_radius: 5.0,
+            card_shadow: Some(Shadow {
+                dx: 0.0,
+                dy: 2.0,
+                blur: 6.0,
+                color: Color::rgba(60, 28, 24, 14),
+            }),
+            code_bg: Color::rgb(30, 22, 26),
+            code_header_bg: Color::rgb(48, 34, 42),
+            code_ink: Color::rgb(244, 236, 232),
+            code_kw: Color::rgb(251, 146, 170),
+            code_str: Color::rgb(134, 239, 172),
+            code_num: Color::rgb(253, 224, 71),
+            code_comment: Color::rgb(176, 158, 154),
+            code_type: Color::rgb(147, 197, 253),
+            chart_palette: [
+                Color::rgb(136, 19, 55),
+                Color::rgb(15, 76, 129),
+                Color::rgb(15, 118, 110),
+                Color::rgb(180, 83, 9),
+                Color::rgb(88, 28, 135),
+                Color::rgb(100, 88, 82),
+            ],
+        }
+    }
 }
 
 pub struct ThemeCatalog;
 
 impl ThemeCatalog {
-    pub fn all() -> [Theme; 5] {
+    pub fn all() -> [Theme; 7] {
         [
             Theme::executive(),
             Theme::keynote_dark(),
             Theme::editorial(),
             Theme::venture(),
             Theme::ivory(),
+            Theme::swiss(),
+            Theme::financial(),
         ]
     }
 }
@@ -411,7 +529,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn all_five_themes_pass_wcag_aa_contrast() {
+    fn all_seven_themes_pass_wcag_aa_contrast() {
         for t in ThemeCatalog::all() {
             assert!(
                 Color::contrast_ratio(t.ink, t.bg) >= 7.0,
@@ -441,5 +559,9 @@ mod tests {
                 Color::contrast_ratio(t.cover_muted, t.cover_bg_end)
             );
         }
+
+        // Enterprise custom brand override keeps WCAG AA safety even for very light brand colors
+        let branded = Theme::executive().with_accent_override(Some("#38BDF8"));
+        assert!(Color::contrast_ratio(branded.accent, branded.surface) >= 4.5);
     }
 }

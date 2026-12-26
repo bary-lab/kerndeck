@@ -25,14 +25,14 @@ fn extract_tool_text(resp: &Json) -> String {
 fn mcp_closed_loop_eval_autofix_and_render_three_formats() {
     let fonts = FontRegistry::load_system();
 
-    // 1. list_themes returns all 5 themes
+    // 1. list_themes returns all 7 themes
     let themes_resp = handle_jsonrpc_line(
         r#"{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"list_themes","arguments":{}}}"#,
         &fonts,
     )
     .unwrap();
     let themes_json = Json::parse(&extract_tool_text(&themes_resp)).unwrap();
-    assert_eq!(themes_json.as_array().unwrap().len(), 5);
+    assert_eq!(themes_json.as_array().unwrap().len(), 7);
 
     // 2. Deliberately broken deck (low contrast + tiny font + 18 overflowing bullets)
     let mut bullets = String::new();

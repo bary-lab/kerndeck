@@ -319,6 +319,15 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - **Document Metadata (`subject`, `keywords`):** Embedded in PDF `/Info` (verified by Poppler `pdfinfo`) and OOXML `docProps/core.xml`.
 - **Verification:** Workspace tests + `clippy -D warnings` green; verified clickable PDF annotations, Poppler `pdfinfo` metadata, and OOXML external link validation end-to-end.
 
+---
+
+## v3.6.0 — 7 Built-In Aesthetic Systems (`swiss` Bauhaus & `financial` FT Research) + WCAG-Safe Enterprise Brand Overrides
+- **Focus:** Expanded the theme catalog from 5 to **7 WCAG AAA/AA verified aesthetic systems** and upgraded `accent: "#HEX"` custom brand overrides to guarantee automatic WCAG contrast compliance + harmonious cover gradient tinting.
+- **New Themes:**
+  - **`swiss` (Swiss Bauhaus):** International Typographic Style — crisp architectural paper, sharp `3pt` radii, jet black ink, zero shadow clutter, and Swiss vermilion accent (`#CC2222`).
+  - **`financial` (Institutional Financial):** Financial Times / sell-side research aesthetic — warm salmon-parchment (`#FFF6EE`), Georgia/Songti serif authority, deep burgundy (`#881337`) & Oxford navy.
+- **Verification:** `all_seven_themes_pass_wcag_aa_contrast` + custom brand override WCAG assertion green; MCP `list_themes` returns all 7 themes; workspace tests & `clippy -D warnings` green.
+
 
 
 
