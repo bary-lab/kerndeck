@@ -466,6 +466,12 @@ def run_chaos_ab_suite(tmp_dir: Path) -> dict:
     bullets_22 = "\n".join(
         [f'      - "**Point {i:02d}:** 商业演示稿自动质检与零溢出排版验证，确保每一页在 PowerPoint、Keynote 与 PDF 下保持一致。"' for i in range(1, 23)]
     )
+    progress_16 = "\n".join(
+        [f'    bar "Metric {i:02d} Fleet Utilization" value={60 + (i * 2) % 38} max=100 display="{60 + (i * 2) % 38}%" tone=accent' for i in range(1, 17)]
+    )
+    bullets_14_fin = "\n".join(
+        [f'      - "**Driver {i:02d}:** Enterprise volume expansion and software gross margin uplift compound FY2027 free cash flow."' for i in range(1, 15)]
+    )
 
     cases = [
         (
@@ -527,6 +533,18 @@ def run_chaos_ab_suite(tmp_dir: Path) -> dict:
             "Multi-Defect Combo (Overflow+WCAG+Font)",
             f'doc {{\n  kind: deck\n  theme: executive\n  size: 16:9\n  title: "Chaos 10"\n}}\nslide "Multi-Defect AI Output" {{\n  text "Low-contrast tiny 6pt disclaimer combined with 22 overflowing bilingual bullet points." color="#CBD5E1" size=6\n  bullets size=13 gap=6 {{\n{bullets_22}\n  }}\n}}\n',
             {"overflow_lines": 28, "wcag_fail": True, "tiny_font": True},
+        ),
+        (
+            "11_16_progress_bars_overflow",
+            "16-Bar KPI Progress Overflow",
+            f'doc {{\n  kind: deck\n  theme: financial\n  size: 16:9\n  title: "Chaos 11"\n}}\nslide "16-Bar Operational OKRs" {{\n  progress title="Global Fleet OKRs" {{\n{progress_16}\n  }}\n}}\n',
+            {"overflow_lines": 32, "wcag_fail": False, "tiny_font": False},
+        ),
+        (
+            "12_financial_bridge_overflow",
+            "Waterfall + Dense Commentary Overflow",
+            f'doc {{\n  kind: deck\n  theme: financial\n  size: 16:9\n  title: "Chaos 12"\n}}\nslide "EBITDA Bridge & Commentary" {{\n  chart waterfall title="EBITDA Bridge ($M)" unit="M" height=195 {{\n    labels: ["FY25", "Volume", "Pricing", "OpEx", "FY26"]\n    series "Bridge": [42, 28, 14, -12, 72]\n  }}\n  bullets size=13 gap=6 {{\n{bullets_14_fin}\n  }}\n}}\n',
+            {"overflow_lines": 26, "wcag_fail": False, "tiny_font": False},
         ),
     ]
 
@@ -727,7 +745,7 @@ def main() -> None:
         },
     }
 
-    print("[5/5] Running 10-Case AI Chaos Zero-Overflow / Zero-Defect Suite...")
+    print("[5/5] Running 12-Case AI Chaos Zero-Overflow / Zero-Defect Suite...")
     chaos = run_chaos_ab_suite(OUT_TMP)
 
     results = {

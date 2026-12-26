@@ -10,25 +10,25 @@ doc {
 slide "KernDeck vs. Legacy PPTX & PDF Toolchains" {
   kicker: "SAME-MACHINE A/B BENCHMARK · APPLE M5 (10-CORE, 24GB RAM)"
   row gap=12 {
-    kpi "0.70 MB" label="Single Binary (Full)" delta="2,146x smaller vs Chrome" sub="Lite: 0.67 MB" tone=positive
-    kpi "4.4 ms" label="CLI Cold Start" delta="169x faster vs Chrome" sub="python-pptx: 127 ms" tone=positive
-    kpi "47.2 ms" label="12p PPTX + PDF Build" delta="15.1x vs Chrome PDF" sub="Report: 6.4x vs ReportLab" tone=positive
-    kpi "100%" label="AI Chaos Zero-Defect" delta="10/10 vs 0/10 Legacy" sub="Auto-split + WCAG AA" tone=positive
+    kpi "0.80 MB" label="Single Binary (Full)" delta="1,888x smaller vs Chrome" sub="Lite: 0.75 MB" tone=positive
+    kpi "1.7 ms" label="CLI Cold Start" delta="298x faster vs Chrome" sub="python-pptx: 64 ms" tone=positive
+    kpi "161 ms" label="12p All-3 Build" delta="3.5x vs Chrome PDF" sub="PPTX+PDF only: 38.4 ms" tone=positive
+    kpi "100%" label="AI Chaos Zero-Defect" delta="12/12 vs 0/12 Legacy" sub="Auto-split + WCAG AA" tone=positive
   }
   grid cols=2 weights=[1.05, 1.15] gap=12 grow=1 {
-    chart hbar title="12-Page Bilingual Deck Build Latency (ms · Lower is Better)" unit="ms" legend=false height=210 grow=1 {
-      labels: ["KernDeck PPTX", "KernDeck PDF", "KernDeck Dual", "python-pptx", "Chrome PDF"]
-      series "Median Latency (ms)" color="#1D4ED8": [32.2, 38.3, 47.2, 139.9, 714.5]
+    chart hbar title="12-Page Bilingual Deck Build Latency (ms · Lower is Better)" unit="ms" legend=false height=205 grow=1 {
+      labels: ["KernDeck PPTX+PDF", "python-pptx", "KernDeck All-3*", "Chrome PDF Only"]
+      series "Median Latency (ms)" color="#1D4ED8": [38.4, 94.7, 160.7, 568.0]
     }
     table title="Same-Machine Toolchain Comparison (Apple M5)" highlight_col=1 compact=true {
       headers: ["Metric", "KernDeck", "python-pptx", "ReportLab", "Chrome PDF"]
-      row: ["Disk Footprint", "0.70 MB", "92.8 MB", "76.0 MB", "1,504 MB"]
-      row: ["Cold Start", "4.36 ms", "127.1 ms", "110.1 ms", "735 ms"]
-      row: ["12p Deck Build", "47.2 ms*", "139.9 ms", "N/A", "714 ms"]
-      row: ["6p A4 Report", "38.5 ms", "N/A", "246.1 ms", "717 ms"]
-      row: ["Dual Output", "PPTX + PDF", "PPTX only", "PDF only", "PDF only"]
-      row: ["Chaos 0-Defect", "10/10 (100%)", "0/10 (0%)", "N/A", "0/10 (0%)"]
+      row: ["Disk Footprint", "0.80 MB", "90.9 MB", "74.7 MB", "1,504 MB"]
+      row: ["Cold Start", "1.72 ms", "64.1 ms", "36.4 ms", "513 ms"]
+      row: ["12p PPTX+PDF", "38.4 ms", "94.7 ms", "N/A", "568 ms"]
+      row: ["12p All-3 (+PNG)", "161 ms*", "N/A", "N/A", "N/A"]
+      row: ["6p A4 Report", "32.3 ms", "N/A", "188.3 ms", "595 ms"]
+      row: ["Chaos 0-Defect", "12/12 (100%)", "0/12 (0%)", "N/A", "0/12 (0%)"]
     }
   }
-  callout title="Verified Output Parity" tone=accent "*Builds editable OOXML .pptx (53.8 KB) + searchable CJK/Latin .pdf (175.0 KB) simultaneously in 47.2 ms — zero Python, Chromium, or LibreOffice."
+  callout title="Verified Output Parity (14.8x Faster Dual Build)" tone=accent "*All-3 builds editable OOXML .pptx (54.4 KB) + vector CJK .pdf (176.2 KB) + 12x 1080p parallel .png in 161 ms."
 }

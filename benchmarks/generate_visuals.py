@@ -33,7 +33,8 @@ def build_benchmark_comparison(data: dict) -> Path:
     chrome_size_x = round(fp["chrome_app_mb"] / fp["kerndeck_full_mb"])
     chrome_cold_x = round(cs["chrome_headless_boot_pdf"]["median_ms"] / cs["kerndeck_cli"]["median_ms"])
     pitch_speedup_chrome = round(wp["chrome_headless_pdf"]["median_ms"] / wp["kerndeck_pptx_pdf"]["median_ms"], 1)
-    report_speedup_rl = round(wr["reportlab_pdf"]["median_ms"] / wr["kerndeck_pdf"]["median_ms"], 1)
+    all3_speedup_chrome = round(wp["chrome_headless_pdf"]["median_ms"] / wp["kerndeck_all_3_formats"]["median_ms"], 1)
+    total_chaos = ch["total_cases"]
 
     kd_path = ROOT / "benchmarks" / "benchmark_visual.kd"
     kd_src = f'''doc {{
@@ -50,25 +51,25 @@ slide "KernDeck vs. Legacy PPTX & PDF Toolchains" {{
   row gap=12 {{
     kpi "{fp["kerndeck_full_mb"]:.2f} MB" label="Single Binary (Full)" delta="{chrome_size_x:,}x smaller vs Chrome" sub="Lite: {fp["kerndeck_lite_mb"]:.2f} MB" tone=positive
     kpi "{cs["kerndeck_cli"]["median_ms"]:.1f} ms" label="CLI Cold Start" delta="{chrome_cold_x}x faster vs Chrome" sub="python-pptx: {cs["python_pptx_import"]["median_ms"]:.0f} ms" tone=positive
-    kpi "{wp["kerndeck_pptx_pdf"]["median_ms"]:.1f} ms" label="12p PPTX + PDF Build" delta="{pitch_speedup_chrome}x vs Chrome PDF" sub="Report: {report_speedup_rl}x vs ReportLab" tone=positive
-    kpi "{ch["kerndeck_pass_rate_pct"]:.0f}%" label="AI Chaos Zero-Defect" delta="10/10 vs 0/10 Legacy" sub="Auto-split + WCAG AA" tone=positive
+    kpi "{wp["kerndeck_all_3_formats"]["median_ms"]:.0f} ms" label="12p All-3 Build" delta="{all3_speedup_chrome}x vs Chrome PDF" sub="PPTX+PDF only: {wp["kerndeck_pptx_pdf"]["median_ms"]:.1f} ms" tone=positive
+    kpi "{ch["kerndeck_pass_rate_pct"]:.0f}%" label="AI Chaos Zero-Defect" delta="{ch["kerndeck_pass_count"]}/{total_chaos} vs 0/{total_chaos} Legacy" sub="Auto-split + WCAG AA" tone=positive
   }}
   grid cols=2 weights=[1.05, 1.15] gap=12 grow=1 {{
-    chart hbar title="12-Page Bilingual Deck Build Latency (ms · Lower is Better)" unit="ms" legend=false height=210 grow=1 {{
-      labels: ["KernDeck PPTX", "KernDeck PDF", "KernDeck Dual", "python-pptx", "Chrome PDF"]
-      series "Median Latency (ms)" color="#1D4ED8": [{wp["kerndeck_pptx"]["median_ms"]:.1f}, {wp["kerndeck_pdf"]["median_ms"]:.1f}, {wp["kerndeck_pptx_pdf"]["median_ms"]:.1f}, {wp["python_pptx"]["median_ms"]:.1f}, {wp["chrome_headless_pdf"]["median_ms"]:.1f}]
+    chart hbar title="12-Page Bilingual Deck Build Latency (ms · Lower is Better)" unit="ms" legend=false height=205 grow=1 {{
+      labels: ["KernDeck PPTX+PDF", "python-pptx", "KernDeck All-3*", "Chrome PDF Only"]
+      series "Median Latency (ms)" color="#1D4ED8": [{wp["kerndeck_pptx_pdf"]["median_ms"]:.1f}, {wp["python_pptx"]["median_ms"]:.1f}, {wp["kerndeck_all_3_formats"]["median_ms"]:.1f}, {wp["chrome_headless_pdf"]["median_ms"]:.1f}]
     }}
     table title="Same-Machine Toolchain Comparison ({m["cpu"]})" highlight_col=1 compact=true {{
       headers: ["Metric", "KernDeck", "python-pptx", "ReportLab", "Chrome PDF"]
       row: ["Disk Footprint", "{fp["kerndeck_full_mb"]:.2f} MB", "{fp["python_pptx_total_mb"]:.1f} MB", "{fp["reportlab_total_mb"]:.1f} MB", "{fp["chrome_app_mb"]:,.0f} MB"]
       row: ["Cold Start", "{cs["kerndeck_cli"]["median_ms"]:.2f} ms", "{cs["python_pptx_import"]["median_ms"]:.1f} ms", "{cs["reportlab_import"]["median_ms"]:.1f} ms", "{cs["chrome_headless_boot_pdf"]["median_ms"]:.0f} ms"]
-      row: ["12p Deck Build", "{wp["kerndeck_pptx_pdf"]["median_ms"]:.1f} ms*", "{wp["python_pptx"]["median_ms"]:.1f} ms", "N/A", "{wp["chrome_headless_pdf"]["median_ms"]:.0f} ms"]
+      row: ["12p PPTX+PDF", "{wp["kerndeck_pptx_pdf"]["median_ms"]:.1f} ms", "{wp["python_pptx"]["median_ms"]:.1f} ms", "N/A", "{wp["chrome_headless_pdf"]["median_ms"]:.0f} ms"]
+      row: ["12p All-3 (+PNG)", "{wp["kerndeck_all_3_formats"]["median_ms"]:.0f} ms*", "N/A", "N/A", "N/A"]
       row: ["6p A4 Report", "{wr["kerndeck_pdf"]["median_ms"]:.1f} ms", "N/A", "{wr["reportlab_pdf"]["median_ms"]:.1f} ms", "{wr["chrome_headless_pdf"]["median_ms"]:.0f} ms"]
-      row: ["Dual Output", "PPTX + PDF", "PPTX only", "PDF only", "PDF only"]
-      row: ["Chaos 0-Defect", "10/10 (100%)", "0/10 (0%)", "N/A", "0/10 (0%)"]
+      row: ["Chaos 0-Defect", "{ch["kerndeck_pass_count"]}/{total_chaos} (100%)", "0/{total_chaos} (0%)", "N/A", "0/{total_chaos} (0%)"]
     }}
   }}
-  callout title="Verified Output Parity" tone=accent "*Builds editable OOXML .pptx ({wp["artifact_kb"]["kerndeck_pptx_kb"]:.1f} KB) + searchable CJK/Latin .pdf ({wp["artifact_kb"]["kerndeck_pdf_kb"]:.1f} KB) simultaneously in {wp["kerndeck_pptx_pdf"]["median_ms"]:.1f} ms — zero Python, Chromium, or LibreOffice."
+  callout title="Verified Output Parity ({pitch_speedup_chrome}x Faster Dual Build)" tone=accent "*All-3 builds editable OOXML .pptx ({wp["artifact_kb"]["kerndeck_pptx_kb"]:.1f} KB) + vector CJK .pdf ({wp["artifact_kb"]["kerndeck_pdf_kb"]:.1f} KB) + 12x 1080p parallel .png in {wp["kerndeck_all_3_formats"]["median_ms"]:.0f} ms."
 }}
 '''
     kd_path.write_text(kd_src, encoding="utf-8")
