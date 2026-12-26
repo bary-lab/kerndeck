@@ -5,6 +5,8 @@ doc {
   title: "Global AI Inference Fabrics: Architecture & Financial Research"
   subtitle: "深度技术架构与财务研报 — 2026–2030 推理算力互联经济学"
   author: "Meridian Systems Research · Equity & Infrastructure Desk"
+  subject: "Institutional Systems & Equity Research — Distributed AI Inference Fabrics 2026–2030"
+  keywords: "AI Inference, Optical RDMA, KV-Cache, DCF Valuation, H200 Benchmarks, Semiconductor Equity Research"
   footer: "MERIDIAN RESEARCH · INSTITUTIONAL REPORT · DEC 2026"
 }
 
@@ -32,7 +34,7 @@ page "1. Executive Summary & Investment Thesis" {
   grid cols=4 gap=10 {
     kpi "68%" label="Inference Share '28E" delta="+26 pts vs '25" tone=accent
     kpi "3.48×" label="128K Goodput Lift" delta="H200 Fleet Audit" tone=positive
-    kpi "10.8 mo" label="Median CAC Payback" delta="Top-Decile Infra" tone=positive
+    kpi "10.8 mo" label="CAC Payback" delta="Top-Decile Infra" tone=positive
     kpi "14.2×" label="Target EV / NTM ARR" delta="DCF Base Case" tone=accent
   }
 
@@ -43,6 +45,8 @@ page "1. Executive Summary & Investment Thesis" {
   }
 
   callout title="Core Analytical Conclusion" tone=accent "As multi-turn reasoning models consume 10–30× more output tokens per query than 2024 chatbots, **cost per million SLA-compliant tokens (goodput)** replaces raw TFLOPS as the decisive enterprise procurement KPI."
+
+  footnote "Source: Meridian Systems Research H2 2026 Cluster Audit (n = 42 enterprise & hyperscaler fleets), IDC Semiconductor Tracker, public 10-K CapEx disclosures."
 }
 
 page "2. Systems Architecture: Overcoming the Memory & Interconnect Wall" gap=11 {
@@ -73,12 +77,14 @@ pub fn schedule(req: &InferenceReq, mesh: &OpticalMesh) -> DispatchPlan {
 """
 
   table title="Table 2.1 — Architectural Comparison of Production Serving Planes" highlight_col=1 compact=true {
-    headers: ["Architectural Layer", "Optical Disaggregated Fabric", "Co-Located vLLM (RoCEv2)", "Monolithic TensorRT-LLM"]
+    headers: ["Architectural Layer", "Optical Disaggregated Fabric", "Co-Located vLLM (RoCEv2)", "TensorRT-LLM (Static)"]
     row: ["KV-Cache Scope", "Global Rack/Cluster Pool", "Single-Node Local HBM", "Static Partitioned Node"]
     row: ["Prefill/Decode Interference", "Zero (Physically Isolated)", "Severe (Chunked Stalls)", "Moderate (Manual Tuning)"]
     row: ["Control Plane Overhead", "< 0.4 ms (Native Rust)", "8–22 ms (Python GIL/IPC)", "2–6 ms (C++ Broker)"]
-    row: ["Multi-Vendor GPU Portability", "NVIDIA + AMD + Custom ASIC", "CUDA + ROCm (Partial)", "NVIDIA Exclusive Lock-In"]
+    row: ["Multi-Vendor GPU Portability", "NVIDIA + AMD + Custom ASIC", "CUDA + ROCm (Partial)", "NVIDIA-Only Lock-In"]
   }
+
+  footnote "Note: Control plane overhead reflects P99 scheduler dispatch latency measured at 256 concurrent 128K-context agent streams across 64× H200 SXM nodes."
 }
 
 page "3. Production Benchmarks & Unit Token Economics" {
@@ -112,6 +118,8 @@ page "3. Production Benchmarks & Unit Token Economics" {
       - "**资本开支递延效应 (CapEx Deferral):** For an enterprise running 512× H200 GPUs ($18.4M CapEx + $2.6M annual power/colo), raising fleet goodput utilization from 39% to 76% yields **$9.8M in immediate avoided hardware spend**."
     }
   }
+
+  footnote "Methodology: MLPerf-aligned production trace on DeepSeek-R1-671B (FP8 weights, BF16 KV); 3-year straight-line GPU amortization + $0.11/kWh colocation power."
 }
 
 page "4. Five-Year Financial Model & DCF Valuation" {
@@ -143,6 +151,8 @@ page "4. Five-Year Financial Model & DCF Valuation" {
     row: ["11.5% WACC (Base)", "$1.46B", "$1.63B", "$1.85B"]
     row: ["12.5% WACC (Bear)", "$1.25B", "$1.38B", "$1.54B"]
   }
+
+  footnote "Valuation Basis: 5-year unlevered FCF forecast discounted at 11.5% WACC (Rf 4.2%, ERP 5.8%, Beta 1.26); terminal value computed via Gordon Growth Model."
 }
 
 page "5. Risk Assessment, Catalysts & Disclosures" {
