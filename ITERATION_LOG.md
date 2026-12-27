@@ -504,3 +504,52 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
 
 ## v5.0.0 — Final Production Release Gate, 4 Flagship Commercial Deliverables & Clean Local Handoff
 - **Focus:** Upgraded `scripts/check_release_gates.sh` to a 7-stage automated gate (46 workspace tests `-D warnings`, `clippy --all-targets -D warnings`, LITE `<= 1.2 MB`, FULL `<= 2.5 MB`, cold start `< 20 ms`, 0-defect `eval` across all 7 showcases / 40 pages, plus `init` + `fmt --check` + `diff --strict` + `--native-charts` + `inspect`), compiled all 4 flagship commercial deliverables into `out/deliverables/`, verified every `.pptx` and `.pdf` via `kerndeck inspect`, cleaned all temporary environments (`.bench-venv`), and confirmed clean strictly-local Git repository (45 local tags `v0.1.0` → `v5.0.0`, 0 remotes).
+
+
+---
+
+## v5.1.0 — Corporate `.pptx` Brand & Theme Importer (`kerndeck theme import` & `--brand`)
+- **Focus:** Eliminated enterprise B2B template lock-in by reading any existing PowerPoint/Keynote/WPS `.pptx` (`ppt/theme/theme1.xml`, `<a:srgbClr>` + `<a:sysClr lastClr="..."/>`, `<a:majorFont>`/`<a:minorFont>`, slide background polarity, footer placeholder, and embedded logo) into a portable WCAG-hardened `BrandTheme` (`.kdtheme`).
+- **Verification:** Live-reskinned the 12-page Executive Pitch Deck onto both an extracted Financial serif `.pptx` and a Keynote Dark `.pptx` (`0` defects, visually verified via `read_file`).
+
+---
+
+## v5.2.0 — Direct Markdown (`.md`) Compiler, Live CSV Data Binding & Pure-Rust LaTeX Math
+- **Focus:** Removed custom DSL adoption friction: `kerndeck build/eval/diff/convert` and MCP now accept standard Markdown (`.md`) with YAML frontmatter, `---` slide breaks, GFM tables, ```` ```chart:<kind> ```` CSV fences, ```` ```kpi ```` strips, GitHub callout alerts, `![img](path)`, and `$...$` / `$$...$$` LaTeX math (preserving currency like `$48.2M` untouched!), plus `data="file.csv"` directly inside `.kd` charts & tables.
+- **Verification:** Authored `examples/08_markdown_pitch.md` (4 pages), passed `eval` (100/100), OOXML/PDF `inspect`, and full 4-page visual `read_file` audit.
+
+---
+
+## v5.3.0 — 18-Icon Pure-Vector Icon Pack (`card icon="..."`) & Full-Bleed Hero Cover Photography (`bg_image`)
+- **Focus:** Added 18 crisp geometric vector icons (`cpu`, `shield`, `bolt`, `chart`, `globe`, `lock`, `check`, `spark`, `layers`, `database`, `cloud`, `target`, `rocket`, `users`, `clock`, `trending`, `code`, `award`) rendered natively via unified `Scene` primitives across PPTX, PDF, PNG, and SVG, plus full-bleed cover `bg_image` with automatic WCAG AAA directional dark scrim.
+- **Verification:** Visually audited via `read_file` across hero scrim cover & 6-card icon grid (`0` defects).
+
+---
+
+## v5.4.0 — Real Embedded Excel `.xlsx` Workbooks Inside `--native-charts` `.pptx`
+- **Focus:** Built a pure-Rust ISO/IEC 29500 SpreadsheetML `.xlsx` generator (`crates/kerndeck-pptx/src/xlsx.rs`) embedded at `ppt/embeddings/Microsoft_Excel_WorksheetN.xlsx` and wired via `<c:externalData r:id="rId1"/>` + `Sheet1!$A$2:$A$N` `<c:strRef>`/`<c:numRef>` so PowerPoint's **"Edit Data in Excel"** opens live editable data for every native chart. Extended `verify_pptx_package()` to recursively audit every nested `.xlsx` archive (`embedded_xlsx_count`).
+
+---
+
+## v5.5.0 — Consulting Infographics Suite (`funnel`, `radar`, `gantt`) & Pure-Rust Vector SVG Embed (`svg`)
+- **Focus:** Expanded to **11 commercial chart types** (`chart funnel` with WCAG-harmonized conversion tiers + `chart radar` 6-axis spider polygons), executive `gantt` roadmaps with autofix split support, and a zero-crate SVG vector importer (`svg "diagram.svg"` / inline `<svg>` supporting `<rect>`, `<circle>`, `<line>`, `<polygon>`, `<polyline>`, `<path d="M/L/H/V/Q/C/Z">`). Authored `examples/09_infographics_svg_hero.kd` (4 pages, visually audited at 0 defects).
+
+---
+
+## v5.6.0 — Pure-Rust Lossless Vector SVG Exporter (`-f svg`) & Zero-Dependency Browser Live Studio (`kerndeck serve`)
+- **Focus:** Added W3C SVG 1.1 exporter (`crates/kerndeck-core/src/svg.rs`, compiling 4 pages in `9.5 ms`) and a Typst-inspired zero-dependency interactive Browser Live Studio (`kerndeck serve [file.kd|md] --port 4173`) with split-pane Markdown/`.kd` editor, live SVG preview, live QA score HUD, one-click `--autofix`, and one-click `.pptx` (standard or Excel-backed charts) / `.pdf` download. Full `release-lite` binary stayed at **`0.89 MB`** (`914 KB`).
+
+---
+
+## v5.7.0 — Idiomatic Python SDK, Node.js/TypeScript SDK & Zero-FS WASM Crate (`kerndeck-wasm`)
+- **Focus:** Shipped zero-dependency Python SDK (`bindings/python/kerndeck/`, incl. fluent `Deck` builder), Node.js/TypeScript ESM SDK (`bindings/node/`), and in-memory `crates/kerndeck-wasm` crate. All 57 Rust tests + Python E2E + Node.js E2E passed.
+
+---
+
+## v5.8.0 — Open 50-Prompt General-Domain Commercial Benchmark (50/50 = 100%)
+- **Focus:** Executed `benchmarks/general_domain_suite.py` across **50 realistic commercial documents** spanning 10 mainstream categories (Fundraising, EBITDA Bridges, A4 Research, Keynotes, Funnels/Radars, Gantt/SVG, Direct Markdown+CSV+Math, Corporate `.pptx` Brand Reskin, Bilingual EN/ZH, Adversarial LLM Drafts). Caught and fixed a Gantt label font floor edge case during compaction -> achieved **50/50 (100.0%) zero-defect pass**, **100/100 valid `.pptx`/`.pdf`**, **20 verified embedded `.xlsx` workbooks**, **12.7 ms median** (all 50 documents in **1.64 seconds**), and **3.92× token reduction** vs imperative `python-pptx`. Visually audited `assets/general_domain_benchmark.png`.
+
+---
+
+## v6.0.0 — Mainstream General-Domain Production Release Gate & All-6-Showcase Packaging
+- **Focus:** Executed the upgraded 9-stage automated release gate (`./scripts/check_release_gates.sh`: 57 Rust/WASM tests `-D warnings`, `clippy -D warnings`, LITE `<= 1.2 MB`, FULL `<= 2.5 MB`, cold start `< 20 ms`, 9 showcase files / 48 pages 0-defect `eval`, full DX gate including corporate `.pptx` brand import & embedded `.xlsx` native charts, Python SDK E2E, Node.js SDK E2E), packaged all 6 flagship deliverables into `out/deliverables/`, verified every `.pptx` & `.pdf` via `kerndeck inspect`, and tagged **`v6.0.0`** (54 continuous local tags `v0.1.0` → `v6.0.0`, 0 remotes).

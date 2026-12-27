@@ -2,16 +2,17 @@
 
 **A sub-1 MB, pure-Rust, AI-native commercial presentation (`.pptx`) and research report (`.pdf`) typesetting engine.**
 
-[English](README.md) · [简体中文](README_ZH.md) · [DSL Reference](DSL_REFERENCE.md) · [A/B Benchmark Report](BENCHMARK_REPORT.md) · [Competitor Analysis](COMPETITOR_ANALYSIS.md) · [Iteration Log](ITERATION_LOG.md)
+[English](README.md) · [简体中文](README_ZH.md) · [DSL Reference](DSL_REFERENCE.md) · [A/B Benchmark](BENCHMARK_REPORT.md) · [50-Prompt Commercial Suite](GENERAL_BENCHMARK_REPORT.md) · [Competitor Analysis](COMPETITOR_ANALYSIS.md) · [Iteration Log](ITERATION_LOG.md)
 
 ---
 
 > **End AI slide text overflow, overlapping shapes, and 400 MB+ Chromium / LibreOffice export pipelines forever.**
 >
-> One compact declarative `.kd` script (`< 1,000`-token spec) compiles deterministically via **real TrueType glyph metrics** into:
-> 1. **Native Editable `.pptx` (ISO/IEC 29500 OOXML)** — editable text runs (`<a:latin>` + `<a:ea>` CJK), native `<a:tbl>` tables, `--native-charts` DrawingML `<c:chartSpace>` editable charts or pixel-faithful `<p:grpSp>` vector charts, deduplicated `<p:pic>` PNG/JPEG images, clickable hyperlinks, dynamically synced `ppt/theme/theme1.xml`, and speaker notes for PowerPoint, Keynote, and WPS.
-> 2. **Print-Grade Vector `.pdf` (PDF 1.7)** — pure-Rust subsetted TrueType `CIDFontType2` + `ToUnicode` CMap (`< 200 KB` even with bilingual CJK+Latin), native JPEG/PNG `/XObject` with alpha `/SMask`, clickable `/Link` TOC & external URLs, axial/radial shadings, `/Outlines` bookmarks, and full `/Info` metadata (`Title`/`Author`/`Subject`/`Keywords`).
-> 3. **Multi-Core Parallel `.png` Review Renders** — pure-Rust work-stealing SDF + TTF scanline rasterizer (12× 1080p slides + `.pptx` + `.pdf` in **161 ms** — **3.5× faster than Chrome Headless producing `.pdf` alone**).
+> Write **standard Markdown (`.md`)** (with GFM tables, CSV charts & LaTeX math) **or** KernDeck's compact `< 1,000`-token `.kd` DSL — even inherit any existing **corporate `.pptx` brand template** (`--brand corp.pptx`) — and compile deterministically via **real TrueType glyph metrics** into **4 native targets**:
+> 1. **Native Editable `.pptx` (ISO/IEC 29500 OOXML)** — editable text runs (`<a:latin>` + `<a:ea>` CJK), native `<a:tbl>` tables, `--native-charts` DrawingML `<c:chartSpace>` backed by **real embedded Excel `.xlsx` workbooks** (`Edit Data in Excel`), deduplicated PNG/JPEG `<p:pic>` images, dynamically synced `theme1.xml`, hyperlinks & speaker notes.
+> 2. **Print-Grade Vector `.pdf` (PDF 1.7)** — pure-Rust subsetted TrueType `CIDFontType2` + `ToUnicode` CMap (`< 200 KB` bilingual CJK+Latin), native JPEG/PNG `/XObject` + `/SMask`, clickable `/Link` TOC & URLs, shadings, bookmarks & `/Info` metadata.
+> 3. **Multi-Core Parallel `.png` Review Renders** — work-stealing SDF + TTF rasterizer (12× 1080p slides + `.pptx` + `.pdf` in **161 ms** — **3.5× faster than Chrome Headless producing `.pdf` alone**).
+> 4. **Lossless Vector `.svg` & Interactive Browser Live Studio** — `kerndeck build -f svg` (9.5 ms) + zero-dependency `kerndeck serve` split-pane web IDE + WASM-ready `kerndeck-wasm` + **Python & Node.js/TypeScript SDKs**!
 
 ![KernDeck 7 Built-In Consulting, Financial, and Keynote Themes](assets/themes_gallery.png)
 
@@ -30,8 +31,11 @@
 | **12-Page Pitch Deck (All-3 incl. 12× 1080p PNG)** | **160.7 ms** (`.pptx` + `.pdf` + 12× PNG) | N/A | N/A | N/A |
 | **6-Page A4 Research Report** | **32.3 ms** `.pdf` · **35.5 ms** **`.pptx + .pdf`** | N/A | 188.3 ms (`.pdf` only) | 594.7 ms (`.pdf` only) |
 | **12-Case AI Chaos Zero-Defect Rate** | **12 / 12 (100.0%)** in 3.3–16.8 ms | **0 / 12 (0.0%)** | N/A | **0 / 12 (0.0%)** |
+| **50-Prompt General-Domain Suite (10 Categories)** | **50 / 50 (100.0%)** · **12.7 ms** median · **20 live `.xlsx` charts** · **3.92× fewer tokens** | — | — | — |
 
-Full reproducible methodology & raw JSON: [`BENCHMARK_REPORT.md`](BENCHMARK_REPORT.md) · [`benchmarks/run_ab_benchmark.py`](benchmarks/run_ab_benchmark.py).
+Full reproducible suites: [`BENCHMARK_REPORT.md`](BENCHMARK_REPORT.md) · [`GENERAL_BENCHMARK_REPORT.md`](GENERAL_BENCHMARK_REPORT.md).
+
+![KernDeck 50-Prompt General-Domain Commercial Benchmark](assets/general_domain_benchmark.png)
 
 ---
 
@@ -62,7 +66,9 @@ All commercial documents ship in [`examples/`](examples/) and pass `kerndeck eva
 | **2. Distributed AI Architecture & Financial Research Report (A4)** | [`examples/02_tech_financial_research_report.kd`](examples/02_tech_financial_research_report.kd) | 6 | `188.3 KB` `.pdf` · `35.8 KB` `.pptx` · Institutional footnotes, DCF matrix | `editorial` |
 | **3. Minimalist Dark Hardware Launch Keynote (`NOVA-X1`)** | [`examples/03_dark_product_launch_keynote.kd`](examples/03_dark_product_launch_keynote.kd) | 8 | `31.9 KB` `.pptx` · `151.3 KB` `.pdf` · Radial glow dark hero, hardware matrix | `keynote-dark` |
 | **4. Institutional Strategy & EBITDA Value Bridge Packet** | [`examples/06_consulting_strategy_bridge.kd`](examples/06_consulting_strategy_bridge.kd) | 8 | Clickable `toc`, `waterfall`, `scatter` bubble frontier, `progress`, `quote`, `image`, SQL+Rust `code`, `link` | `financial` |
-| **5. Theme Showcases — Venture, Ivory & Swiss Bauhaus** | [`04_theme_venture.kd`](examples/04_theme_venture.kd), [`05_theme_ivory.kd`](examples/05_theme_ivory.kd), [`07_theme_swiss.kd`](examples/07_theme_swiss.kd) | 2+2+2 | Full 7-theme WCAG verification across PPTX + PDF + PNG | `venture`, `ivory`, `swiss` |
+| **5. Direct Markdown Pitch Deck (Zero DSL)** | [`examples/08_markdown_pitch.md`](examples/08_markdown_pitch.md) | 4 | Pure `.md` frontmatter, GFM table, CSV bar chart, LaTeX math (`$...$` / `$$...$$`), GitHub alerts | `executive` |
+| **6. Mainstream Infographics, SVG & Hero Cover** | [`examples/09_infographics_svg_hero.kd`](examples/09_infographics_svg_hero.kd) | 4 | Full-bleed `bg_image` cover, `funnel`, `radar`, `gantt`, inline `svg` vector diagram, 18-icon pack | `executive` |
+| **7. Theme Showcases — Venture, Ivory & Swiss Bauhaus** | [`04_theme_venture.kd`](examples/04_theme_venture.kd), [`05_theme_ivory.kd`](examples/05_theme_ivory.kd), [`07_theme_swiss.kd`](examples/07_theme_swiss.kd) | 2+2+2 | Full 7-theme WCAG verification across PPTX + PDF + PNG + SVG | `venture`, `ivory`, `swiss` |
 
 <table>
   <tr>
@@ -72,6 +78,10 @@ All commercial documents ship in [`examples/`](examples/) and pass `kerndeck eva
   <tr>
     <td width="50%"><img src="assets/showcase_strategy_p03.png" alt="EBITDA Waterfall Bridge and Peer Multiples" /><br/><sub><b>Showcase 4 (p3):</b> Adjusted EBITDA Waterfall Bridge + Multiples Table (<code>financial</code>)</sub></td>
     <td width="50%"><img src="assets/showcase_strategy_p04.png" alt="Bubble Efficiency Frontier and OKRs" /><br/><sub><b>Showcase 4 (p4):</b> Bubble Frontier + OKR Progress Bars + Pull-Quote (<code>financial</code>)</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="assets/showcase_infographics_p02.png" alt="Conversion Funnel and 6-Axis Capability Radar" /><br/><sub><b>Showcase 6 (p2):</b> GTM Conversion Funnel + 6-Axis Capability Radar (<code>executive</code>)</sub></td>
+    <td width="50%"><img src="assets/showcase_infographics_p03.png" alt="Execution Gantt Roadmap and SVG Vector Embed" /><br/><sub><b>Showcase 6 (p3):</b> 2027 Gantt Schedule + Lossless SVG Vector Embed (<code>executive</code>)</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="assets/showcase_keynote_p02.png" alt="Dark Launch Keynote Hero" /><br/><sub><b>Showcase 3 (p2):</b> Radial-Glow Dark Keynote Hero (<code>keynote-dark</code>)</sub></td>
@@ -102,11 +112,21 @@ cargo build --profile release-lite -p kerndeck-cli --no-default-features
 # Scaffold a production-ready starter deck (deck | report | keynote | strategy)
 ./target/release-lite/kerndeck init strategy my_board_deck.kd
 
-# Compile one .kd source into editable .pptx, vector .pdf, and 1920x1080 parallel .png slides
-./target/release-lite/kerndeck build examples/01_ai_infra_pitch_deck.kd -o out/pitch -s 2.0
+# Compile standard Markdown (.md) or .kd directly to PPTX + PDF + PNG + SVG
+./target/release-lite/kerndeck build examples/08_markdown_pitch.md -o out/md_pitch -f pptx,pdf,png,svg
 
-# Export PPTX with native double-click-editable DrawingML <c:chartSpace> charts
+# Extract corporate brand colors/fonts/logo from any existing .pptx and re-skin live!
+./target/release-lite/kerndeck theme import company_template.pptx -o brand.kdtheme
+./target/release-lite/kerndeck build examples/01_ai_infra_pitch_deck.kd --brand company_template.pptx -o out/branded
+
+# Export PPTX with native Excel-backed (<c:chartSpace> + embedded .xlsx) charts
 ./target/release-lite/kerndeck build examples/01_ai_infra_pitch_deck.kd -o out/pitch -f pptx --native-charts
+
+# Launch zero-dependency Typst-style Browser Live Studio (live SVG preview + 1-click export)
+./target/release-lite/kerndeck serve examples/08_markdown_pitch.md --port 4173
+
+# Python & Node.js / TypeScript Drop-In SDKs (3 lines to replace python-pptx / PptxGenJS)
+# Python: bindings/python/kerndeck/   |   Node/TS: bindings/node/   |   WASM: crates/kerndeck-wasm/
 
 # Audit layout + aesthetic composition telemetry (overflow, overlap, margins, fonts, WCAG, whitespace)
 ./target/release-lite/kerndeck eval examples/06_consulting_strategy_bridge.kd --json

@@ -17,7 +17,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
-__version__ = "5.7.0"
+__version__ = "6.0.0"
 
 
 def find_binary(explicit: Optional[str] = None) -> str:

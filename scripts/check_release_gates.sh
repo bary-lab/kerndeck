@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-echo "=== 1. Workspace Tests (-D warnings) ==="
+echo "=== 1. Workspace Tests (-D warnings, incl. kerndeck-wasm) ==="
 RUSTFLAGS="-D warnings" cargo test --workspace
 
 echo "=== 2. Clippy (-D warnings, all targets) ==="
@@ -20,7 +20,7 @@ if [ "$LITE_BYTES" -gt 1258291 ]; then
   exit 1
 fi
 
-echo "=== 4. Build release-lite (FULL tier: pptx+pdf+png+eval+diff+inspect+mcp) ==="
+echo "=== 4. Build release-lite (FULL tier: pptx+xlsx+pdf+png+svg+studio+eval+diff+inspect+mcp) ==="
 cargo build --profile release-lite -p kerndeck-cli
 FULL_BYTES=$(stat -f%z target/release-lite/kerndeck 2>/dev/null || stat -c%s target/release-lite/kerndeck)
 FULL_MB=$(awk -v b="$FULL_BYTES" 'BEGIN { printf "%.2f MB", b/1048576 }')
@@ -45,12 +45,12 @@ if med >= 20.0:
     sys.exit(1)
 EOF
 
-echo "=== 6. Zero-Defect Eval Gate Across All 7 Showcases (40 Pages) ==="
-for kd in examples/*.kd; do
-  target/release-lite/kerndeck eval "$kd"
+echo "=== 6. Zero-Defect Eval Gate Across All 9 Showcases (.kd + .md, 48 Pages) ==="
+for src in examples/*.kd examples/*.md; do
+  target/release-lite/kerndeck eval "$src"
 done
 
-echo "=== 7. DX Gate: init + fmt --check + diff + --native-charts + inspect ==="
+echo "=== 7. Mainstream DX Gate: init + fmt + diff + convert + theme import + XLSX native charts + SVG ==="
 TMP_GATE="$(mktemp -d)"
 trap 'rm -rf "$TMP_GATE"' EXIT
 for tpl in deck report keynote strategy; do
@@ -59,7 +59,17 @@ for tpl in deck report keynote strategy; do
   target/release-lite/kerndeck fmt "$TMP_GATE/${tpl}.kd" --check >/dev/null
 done
 target/release-lite/kerndeck diff examples/01_ai_infra_pitch_deck.kd examples/01_ai_infra_pitch_deck.kd --strict
-target/release-lite/kerndeck build examples/01_ai_infra_pitch_deck.kd -o "$TMP_GATE/nc" -f pptx --native-charts >/dev/null
+target/release-lite/kerndeck convert examples/08_markdown_pitch.md -o "$TMP_GATE/converted.kd" >/dev/null
+target/release-lite/kerndeck eval "$TMP_GATE/converted.kd"
+target/release-lite/kerndeck build examples/01_ai_infra_pitch_deck.kd -o "$TMP_GATE/nc" -f pptx,svg --native-charts >/dev/null
 target/release-lite/kerndeck inspect "$TMP_GATE/nc/01_ai_infra_pitch_deck.pptx"
+target/release-lite/kerndeck theme import "$TMP_GATE/nc/01_ai_infra_pitch_deck.pptx" -o "$TMP_GATE/corp.kdtheme" >/dev/null
+target/release-lite/kerndeck eval examples/08_markdown_pitch.md --brand "$TMP_GATE/corp.kdtheme"
 
-echo "=== ALL 7 RELEASE GATES PASSED ==="
+echo "=== 8. Python SDK E2E Gate ==="
+python3 bindings/python/tests/test_sdk.py
+
+echo "=== 9. Node.js / TypeScript SDK E2E Gate ==="
+node bindings/node/test.mjs
+
+echo "=== ALL 9 RELEASE GATES PASSED ==="

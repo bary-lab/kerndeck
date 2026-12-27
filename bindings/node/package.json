@@ -1,6 +1,6 @@
 {
   "name": "kerndeck",
-  "version": "5.7.0",
+  "version": "6.0.0",
   "description": "Sub-1MB pure-Rust AI-native commercial PPTX, PDF, PNG & SVG typesetting engine — Node.js / TypeScript SDK",
   "type": "module",
   "main": "./index.mjs",

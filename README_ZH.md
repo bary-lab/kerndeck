@@ -2,16 +2,17 @@
 
 **亚 1 MB 纯 Rust 打造的世界级 AI 原生商业演示稿（`.pptx`）与研报（`.pdf`）三端排版引擎。**
 
-[English](README.md) · [简体中文](README_ZH.md) · [DSL 语法手册](DSL_REFERENCE.md) · [同机 A/B 基准报告](BENCHMARK_REPORT.md) · [竞品拆解分析](COMPETITOR_ANALYSIS.md) · [版本迭代日志](ITERATION_LOG.md)
+[English](README.md) · [简体中文](README_ZH.md) · [DSL 语法手册](DSL_REFERENCE.md) · [同机 A/B 基准报告](BENCHMARK_REPORT.md) · [50 场景通用商业评测](GENERAL_BENCHMARK_REPORT.md) · [竞品拆解分析](COMPETITOR_ANALYSIS.md) · [版本迭代日志](ITERATION_LOG.md)
 
 ---
 
 > **彻底终结 AI 生成 PPT 的文字溢出、框体重叠，以及 400 MB+ Chromium / LibreOffice 笨重导出管线。**
 >
-> 一份紧凑的声明式 `.kd` 源码（完整规范 `< 1,000 tokens`），基于**真实 TrueType 字形度量、视觉平衡断行与中英混排引擎**，单次编译原生无损输出三大目标：
-> 1. **原生可编辑 `.pptx`（ISO/IEC 29500 OOXML）** — 完美支持 PowerPoint、Keynote 与 WPS 二次编辑，内含 `<a:latin>` + `<a:ea>` 中英双字体、原生 `<a:tbl>` 数据表、`--native-charts` 原生可编辑 `<c:chartSpace>` 图表或像素级 `<p:grpSp>` 矢量图、去重 `<p:pic>` PNG/JPEG 原生插图、外部超链接、动态同步品牌 `theme1.xml` 母版与演讲者备注。
-> 2. **印刷级矢量 `.pdf`（PDF 1.7）** — 内置纯 Rust TrueType 字形子集化器（`CIDFontType2` + `Identity-H` + `ToUnicode` CMap），55 MB 系统 CJK 字体自动压缩至 `< 30 KB`，支持原生 JPEG/PNG（含透明 `/SMask`）插图、可点击目录与超链接（`/Link`）、矢量渐变、`/Outlines` 书签及完整 `/Info` 元数据。
-> 3. **多核并行高清 `.png` 审稿图** — 纯 Rust 无锁并行 SDF + TTF 轮廓光栅化器，12 页 1080p `.png` + `.pptx` + `.pdf` 三端齐发仅 **`160.7 ms`**（**比 Chrome 仅导出单个 `.pdf` 还快 3.5×**）。
+> 直接写**标准 Markdown（`.md`）**（支持 GFM 表格、CSV 图表与 LaTeX 数学公式）或 `< 1,000 tokens` 声明式 `.kd`——并可直接**提取复用企业现有 `.pptx` 母版品牌配色与字体（`--brand corp.pptx`）**——单次编译原生无损输出四大目标：
+> 1. **原生可编辑 `.pptx`（ISO/IEC 29500 OOXML）** — 完美支持 PowerPoint、Keynote、WPS 二次编辑；`--native-charts` 输出带**真实内嵌 Excel `.xlsx` 工作簿**的 `<c:chartSpace>` 原生图表（PowerPoint 右键可直接进 Excel 改数），含原生表格、去重 PNG/JPEG 插图、动态 `theme1.xml` 母版与演讲者备注。
+> 2. **印刷级矢量 `.pdf`（PDF 1.7）** — 纯 Rust TrueType 字形子集化器（55 MB 中文字体压至 `< 30 KB`），支持可点击目录与超链接、透明通道 `/SMask`、矢量渐变与完整 `/Info` 元数据。
+> 3. **多核并行高清 `.png` 审稿图** — 12 页 1080p `.png` + `.pptx` + `.pdf` 三端齐发仅 **`160.7 ms`**（**比 Chrome 仅导出单个 `.pdf` 还快 3.5×**）。
+> 4. **无损矢量 `.svg` + 零依赖浏览器实时工作台 & 多语言 SDK** — 内置 `kerndeck serve` 分屏实时预览 IDE、`kerndeck-wasm` 纯内存 WASM 引擎，以及开箱即用的 **Python SDK** 与 **Node.js / TypeScript SDK**！
 
 ![KernDeck 7 套商业咨询、金融研报与发布会级内置主题](assets/themes_gallery.png)
 
@@ -30,8 +31,11 @@
 | **12 页双语路演（含 12× 1080p PNG）** | **160.7 ms**（`.pptx` + `.pdf` + 12× 并行 `.png`） | 不支持 | 不支持 | 不支持 |
 | **6 页 A4 深度技术财务研报** | **32.3 ms** `.pdf` · **35.5 ms** **`.pptx + .pdf` 双端** | 不支持 | 188.3 ms（仅 `.pdf`） | 594.7 ms（仅 `.pdf`） |
 | **12 项 AI 极端混沌负载零缺陷率** | **12 / 12 (100.0%)**（3.3–16.8 ms 收敛） | **0 / 12 (0.0%)** | 不适用 | **0 / 12 (0.0%)** |
+| **50 场景通用商业评测（10 大类）** | **50 / 50 (100.0%)** · 中位 **12.7 ms** · 20 份内嵌 `.xlsx` · 省 **3.92× Token** | — | — | — |
 
-完整同机实测环境、脚本与原始 JSON 数据见 [`BENCHMARK_REPORT.md`](BENCHMARK_REPORT.md) 与 [`benchmarks/run_ab_benchmark.py`](benchmarks/run_ab_benchmark.py)。
+完整基准报告：[`BENCHMARK_REPORT.md`](BENCHMARK_REPORT.md) · [`GENERAL_BENCHMARK_REPORT.md`](GENERAL_BENCHMARK_REPORT.md)。
+
+![KernDeck 50 场景通用商业文档评测](assets/general_domain_benchmark.png)
 
 ---
 
@@ -62,7 +66,9 @@
 | **2. 分布式 AI 推理架构与财务深度研报（A4）** | [`examples/02_tech_financial_research_report.kd`](examples/02_tech_financial_research_report.kd) | 6 | `188.3 KB` `.pdf` · `35.8 KB` `.pptx` · 机构来源脚注、DCF 估值敏感性矩阵 | `editorial` |
 | **3. 极简深色硬件新品发布会 Keynote（`NOVA-X1`）** | [`examples/03_dark_product_launch_keynote.kd`](examples/03_dark_product_launch_keynote.kd) | 8 | `31.9 KB` `.pptx` · `151.3 KB` `.pdf` · 径向光晕暗夜主视觉、参数矩阵 | `keynote-dark` |
 | **4. 机构级战略与 EBITDA 价值桥分析报告** | [`examples/06_consulting_strategy_bridge.kd`](examples/06_consulting_strategy_bridge.kd) | 8 | 可点击 `toc`、麦肯锡 `waterfall` 瀑布桥、气泡 `scatter`、`progress`、`quote`、原生 `image`、SQL+Rust `code`、`link` | `financial` |
-| **5. 主题巡礼：`venture` / `ivory` / `swiss`** | [`04_theme_venture.kd`](examples/04_theme_venture.kd)、[`05_theme_ivory.kd`](examples/05_theme_ivory.kd)、[`07_theme_swiss.kd`](examples/07_theme_swiss.kd) | 2+2+2 | 7 套主题完整 WCAG 对比度与三端一致性覆盖 | `venture`, `ivory`, `swiss` |
+| **5. 标准 Markdown 直出路演 Deck（零 DSL 门槛）** | [`examples/08_markdown_pitch.md`](examples/08_markdown_pitch.md) | 4 | 标准 `.md` Frontmatter、GFM 表格、CSV 柱状图、LaTeX 数学公式、GitHub 标注 | `executive` |
+| **6. 通用商业信息图、SVG 矢量与全屏摄影封面** | [`examples/09_infographics_svg_hero.kd`](examples/09_infographics_svg_hero.kd) | 4 | 全屏 `bg_image` 封面、漏斗图 `funnel`、6 轴雷达图 `radar`、甘特图 `gantt`、SVG 嵌入、18 矢量图标 | `executive` |
+| **7. 主题巡礼：`venture` / `ivory` / `swiss`** | [`04_theme_venture.kd`](examples/04_theme_venture.kd)、[`05_theme_ivory.kd`](examples/05_theme_ivory.kd)、[`07_theme_swiss.kd`](examples/07_theme_swiss.kd) | 2+2+2 | 7 套主题完整 WCAG 对比度与四端一致性覆盖 | `venture`, `ivory`, `swiss` |
 
 <table>
   <tr>
@@ -72,6 +78,10 @@
   <tr>
     <td width="50%"><img src="assets/showcase_strategy_p03.png" alt="EBITDA 瀑布价值桥与估值倍数表" /><br/><sub><b>样本 4（第 3 页）：</b>Adjusted EBITDA 瀑布桥 + 同业估值表 + 来源脚注（<code>financial</code>）</sub></td>
     <td width="50%"><img src="assets/showcase_strategy_p04.png" alt="气泡前沿图与 OKR 进度条" /><br/><sub><b>样本 4（第 4 页）：</b>多维气泡前沿图 + OKR 进度条 + 衬线拉引语（<code>financial</code>）</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="assets/showcase_infographics_p02.png" alt="商业转化漏斗与六轴雷达图" /><br/><sub><b>样本 6（第 2 页）：</b>GTM 销售转化漏斗 + 6 轴能力对比雷达图（<code>executive</code>）</sub></td>
+    <td width="50%"><img src="assets/showcase_infographics_p03.png" alt="项目甘特图与纯 Rust SVG 矢量嵌入" /><br/><sub><b>样本 6（第 3 页）：</b>2027 甘特排期图 + 纯 Rust 无损 SVG 拓扑嵌入（<code>executive</code>）</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="assets/showcase_keynote_p02.png" alt="深色新品发布会主视觉" /><br/><sub><b>样本 3（第 2 页）：</b>径向光晕极简深色新品发布主视觉（<code>keynote-dark</code>）</sub></td>
@@ -102,11 +112,21 @@ cargo build --profile release-lite -p kerndeck-cli --no-default-features
 # 一键初始化商业模板（deck | report | keynote | strategy）
 ./target/release-lite/kerndeck init strategy my_board_deck.kd
 
-# 将单份 .kd 编译为可编辑 .pptx、印刷级矢量 .pdf 及 1920×1080 并行审稿 .png
-./target/release-lite/kerndeck build examples/01_ai_infra_pitch_deck.kd -o out/pitch -s 2.0
+# 直接编译标准 Markdown (.md) 或 .kd 到 PPTX + PDF + PNG + SVG 四端
+./target/release-lite/kerndeck build examples/08_markdown_pitch.md -o out/md_pitch -f pptx,pdf,png,svg
 
-# 导出带原生双击可编辑 DrawingML <c:chartSpace> 数据图表的 .pptx
+# 直接提取任意企业现有 .pptx 模板的品牌配色/字体/Logo，并一键换肤！
+./target/release-lite/kerndeck theme import company_template.pptx -o brand.kdtheme
+./target/release-lite/kerndeck build examples/01_ai_infra_pitch_deck.kd --brand company_template.pptx -o out/branded
+
+# 导出带原生内嵌 Excel (.xlsx) 数据工作簿的可编辑图表 .pptx
 ./target/release-lite/kerndeck build examples/01_ai_infra_pitch_deck.kd -o out/pitch -f pptx --native-charts
+
+# 启动零依赖本地浏览器实时分屏工作台（所见即所得 SVG 预览 + 一键 Autofix / 导出）
+./target/release-lite/kerndeck serve examples/08_markdown_pitch.md --port 4173
+
+# Python & Node.js/TypeScript 原生 SDK（3 行代码平替 python-pptx / PptxGenJS）
+# Python: bindings/python/kerndeck/   |   Node/TS: bindings/node/   |   WASM: crates/kerndeck-wasm/
 
 # 版面质检 + 留白构图遥测（溢出 / 重叠 / 边距 / 字号 / WCAG 对比度 / 留白率）
 ./target/release-lite/kerndeck eval examples/06_consulting_strategy_bridge.kd --json
