@@ -1,5 +1,9 @@
 # KernDeck
 
+[![CI](https://github.com/bary-lab/kerndeck/actions/workflows/ci.yml/badge.svg)](https://github.com/bary-lab/kerndeck/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/bary-lab/kerndeck)](https://github.com/bary-lab/kerndeck/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **亚 1 MB 纯 Rust 打造的世界级 AI 原生商业演示稿（`.pptx`）与研报（`.pdf`）三端排版引擎。**
 
 [English](README.md) · [简体中文](README_ZH.md) · [DSL 语法手册](DSL_REFERENCE.md) · [同机 A/B 基准报告](BENCHMARK_REPORT.md) · [50 场景通用商业评测](GENERAL_BENCHMARK_REPORT.md) · [竞品拆解分析](COMPETITOR_ANALYSIS.md) · [版本迭代日志](ITERATION_LOG.md)
@@ -98,12 +102,32 @@
 
 ## 快速开始
 
-### 1. 编译超轻量生产二进制
+### 1. 直接下载预编译二进制（推荐，macOS / Linux / Windows）
+从 [GitHub Releases](https://github.com/bary-lab/kerndeck/releases) 直接获取亚 1 MB 单文件预编译二进制（附 `SHA256SUMS.txt` 校验）：
+
 ```bash
-# 全功能档（0.80 MB）：PPTX + 原生图表 + 矢量 PDF + 多核并行 PNG + Eval/Diff + MCP
+# macOS (Apple Silicon arm64)
+curl -fL https://github.com/bary-lab/kerndeck/releases/latest/download/kerndeck-macos-arm64.tar.gz | tar -xz
+./kerndeck --version
+
+# Linux (x86_64)
+curl -fL https://github.com/bary-lab/kerndeck/releases/latest/download/kerndeck-linux-x86_64.tar.gz | tar -xz
+./kerndeck --version
+```
+
+```powershell
+# Windows (x86_64 PowerShell)
+Invoke-WebRequest -Uri https://github.com/bary-lab/kerndeck/releases/latest/download/kerndeck-windows-x86_64.zip -OutFile kerndeck.zip
+Expand-Archive -Path kerndeck.zip -DestinationPath . -Force
+.\kerndeck.exe --version
+```
+
+或使用 Cargo 从源码编译超轻量生产二进制：
+```bash
+# 全功能档（0.89 MB / 914 KB）：PPTX + 原生图表 + 矢量 PDF + 多核并行 PNG + SVG + 实时工作台 + Eval/Diff + MCP
 cargo build --profile release-lite -p kerndeck-cli
 
-# 极简轻量档（0.75 MB）：PPTX + 原生图表 + 矢量 PDF + Eval/Diff + MCP（裁剪 PNG 光栅化器）
+# 极简轻量档（0.83 MB / 848 KB）：PPTX + 原生图表 + 矢量 PDF + SVG + Eval/Diff + MCP（裁剪 PNG 光栅化器）
 cargo build --profile release-lite -p kerndeck-cli --no-default-features
 ```
 
@@ -164,11 +188,11 @@ KernDeck 内置零依赖 **MCP JSON-RPC 2.0 stdio 服务**，仅暴露 5 个高�
 ```bash
 ./scripts/check_release_gates.sh
 ```
-自动验证：工作区 46 项单元/OOXML/原生图表/Poppler PDF/200 页压测/混沌测试/MCP E2E（`-D warnings`）、`clippy --all-targets -D warnings`、轻量档 `<= 1.2 MB`、全功能档 `<= 2.5 MB`、冷启动 `< 20 ms`、`init`/`fmt --check` 以及全部 7 份示例（40 页）0 缺陷满分。
+自动验证：工作区 66 项单元/OOXML/原生图表/Poppler PDF/40·100·200 页压测/对抗混沌/无系统字体可移植性/MCP E2E 测试（`-D warnings`）、`clippy --all-targets -D warnings`、轻量档 `<= 1.2 MB`、全功能档 `<= 2.5 MB`、冷启动 `< 20 ms`、`init`/`fmt --check`、全部 9 份示例（48 页）0 缺陷满分以及 Python / Node.js SDK 端到端测试。
 
 ---
 
-## 10-Crate 纯 Rust 模块化架构
+## 11-Crate 纯 Rust 模块化架构
 
 | Crate | 核心职责 | 第三方依赖 |
 | :--- | :--- | :--- |
@@ -181,4 +205,5 @@ KernDeck 内置零依赖 **MCP JSON-RPC 2.0 stdio 服务**，仅暴露 5 个高�
 | `kerndeck-pdf` | PDF 1.7 矢量编译器（子集化 `CIDFontType2`、`ToUnicode`、可点击 `/Link`、JPEG/PNG `/XObject`、`/Outlines`、`/Info`）与校验器 | 无 |
 | `kerndeck-png` | 纯 Rust `std::thread::scope` 多核并行 SDF + TTF 扫描线光栅化器与自适应 RGB8/RGBA8 PNG 编码器 | 无 |
 | `kerndeck-mcp` | 极简 5 工具 MCP JSON-RPC 2.0 stdio 服务器（支持 `native_charts`、`autofix` 与构图遥测） | 无 |
-| `kerndeck-cli` | 统一命令行入口（`build`/`eval`/`diff`/`inspect`/`init`/`fmt`/`watch`/`spec`/`themes`/`mcp`）与 `full`/`lite` 档位 | 无 |
+| `kerndeck-cli` | 统一命令行入口（`build`/`eval`/`diff`/`inspect`/`init`/`fmt`/`watch`/`serve`/`spec`/`themes`/`theme import`/`mcp`）与 `full`/`lite` 档位 | 无 |
+| `kerndeck-wasm` | 零文件系统纯内存 SVG / Autofix / PPTX 编译库（面向浏览器与嵌入式 WASM 运行时） | 无 |

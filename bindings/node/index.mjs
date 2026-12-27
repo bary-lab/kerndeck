@@ -12,15 +12,16 @@ export function findBinary(explicit) {
     return process.env.KERNDECK_BIN;
   }
   const repoRoot = resolve(__dirname, "..", "..");
+  const exe = process.platform === "win32" ? ".exe" : "";
   for (const rel of [
-    "target/release-lite/kerndeck",
-    "target/release/kerndeck",
-    "target/debug/kerndeck",
+    `target/release-lite/kerndeck${exe}`,
+    `target/release/kerndeck${exe}`,
+    `target/debug/kerndeck${exe}`,
   ]) {
     const cand = join(repoRoot, rel);
     if (existsSync(cand)) return cand;
   }
-  return "kerndeck";
+  return process.platform === "win32" ? "kerndeck.exe" : "kerndeck";
 }
 
 function detectSuffix(source) {

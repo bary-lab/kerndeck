@@ -17,7 +17,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
-__version__ = "6.0.0"
+__version__ = "6.1.0"
 
 
 def find_binary(explicit: Optional[str] = None) -> str:
@@ -29,10 +29,11 @@ def find_binary(explicit: Optional[str] = None) -> str:
         return env
     here = Path(__file__).resolve()
     repo_root = here.parents[3]
+    exe = ".exe" if os.name == "nt" else ""
     for rel in (
-        "target/release-lite/kerndeck",
-        "target/release/kerndeck",
-        "target/debug/kerndeck",
+        f"target/release-lite/kerndeck{exe}",
+        f"target/release/kerndeck{exe}",
+        f"target/debug/kerndeck{exe}",
     ):
         cand = repo_root / rel
         if cand.exists():

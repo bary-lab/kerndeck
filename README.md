@@ -1,5 +1,9 @@
 # KernDeck
 
+[![CI](https://github.com/bary-lab/kerndeck/actions/workflows/ci.yml/badge.svg)](https://github.com/bary-lab/kerndeck/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/bary-lab/kerndeck)](https://github.com/bary-lab/kerndeck/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **A sub-1 MB, pure-Rust, AI-native commercial presentation (`.pptx`) and research report (`.pdf`) typesetting engine.**
 
 [English](README.md) · [简体中文](README_ZH.md) · [DSL Reference](DSL_REFERENCE.md) · [A/B Benchmark](BENCHMARK_REPORT.md) · [50-Prompt Commercial Suite](GENERAL_BENCHMARK_REPORT.md) · [Competitor Analysis](COMPETITOR_ANALYSIS.md) · [Iteration Log](ITERATION_LOG.md)
@@ -98,12 +102,32 @@ All commercial documents ship in [`examples/`](examples/) and pass `kerndeck eva
 
 ## Quick Start
 
-### 1. Build Ultra-Compact Release Binaries
+### 1. Install Prebuilt Binary (macOS / Linux / Windows)
+Download the latest single sub-1 MB binary from [GitHub Releases](https://github.com/bary-lab/kerndeck/releases) (verified with `SHA256SUMS.txt`):
+
 ```bash
-# Full tier (0.80 MB): PPTX + Native Charts + Vector PDF + Parallel PNG + Eval/Diff + MCP
+# macOS (Apple Silicon arm64)
+curl -fL https://github.com/bary-lab/kerndeck/releases/latest/download/kerndeck-macos-arm64.tar.gz | tar -xz
+./kerndeck --version
+
+# Linux (x86_64)
+curl -fL https://github.com/bary-lab/kerndeck/releases/latest/download/kerndeck-linux-x86_64.tar.gz | tar -xz
+./kerndeck --version
+```
+
+```powershell
+# Windows (x86_64 PowerShell)
+Invoke-WebRequest -Uri https://github.com/bary-lab/kerndeck/releases/latest/download/kerndeck-windows-x86_64.zip -OutFile kerndeck.zip
+Expand-Archive -Path kerndeck.zip -DestinationPath . -Force
+.\kerndeck.exe --version
+```
+
+Or build from source with Cargo:
+```bash
+# Full tier (0.89 MB / 914 KB): PPTX + Native Charts + Vector PDF + Parallel PNG + SVG + Studio + Eval/Diff + MCP
 cargo build --profile release-lite -p kerndeck-cli
 
-# Lite tier (0.75 MB): PPTX + Native Charts + Vector PDF + Eval/Diff + MCP (no PNG rasterizer)
+# Lite tier (0.83 MB / 848 KB): PPTX + Native Charts + Vector PDF + SVG + Eval/Diff + MCP (no PNG rasterizer)
 cargo build --profile release-lite -p kerndeck-cli --no-default-features
 ```
 
@@ -164,11 +188,11 @@ KernDeck ships a zero-dependency **MCP stdio JSON-RPC 2.0 server** exposing exac
 ```bash
 ./scripts/check_release_gates.sh
 ```
-Verifies: `RUSTFLAGS="-D warnings" cargo test --workspace` (46 unit, OOXML, native-charts, Poppler PDF, 200-slide stress, chaos, and MCP E2E tests), `clippy --all-targets -D warnings`, LITE `<= 1.2 MB`, FULL `<= 2.5 MB`, cold start `< 20 ms`, `init` + `fmt --check`, and 0-defect `eval` across all 7 showcases (40 pages).
+Verifies: `RUSTFLAGS="-D warnings" cargo test --workspace` (66 unit, OOXML, native-charts, Poppler PDF, 40/100/200-slide stress, adversarial chaos, headless fontless portability, and MCP E2E tests), `clippy --all-targets -D warnings`, LITE `<= 1.2 MB`, FULL `<= 2.5 MB`, cold start `< 20 ms`, `init` + `fmt --check`, 0-defect `eval` across all 9 showcases (48 pages), plus Python and Node.js SDK E2E suites.
 
 ---
 
-## Architecture (10-Crate Pure-Rust Workspace)
+## Architecture (11-Crate Pure-Rust Workspace)
 
 ```text
   .kd DSL Source ──▶ kerndeck-dsl (hand-written parser + canonical formatter + <1k-token spec)
@@ -200,4 +224,5 @@ Verifies: `RUSTFLAGS="-D warnings" cargo test --workspace` (46 unit, OOXML, nati
 | `kerndeck-pdf` | Vector PDF 1.7 compiler (subsetted `CIDFontType2`, `ToUnicode`, clickable `/Link` TOC/URI, JPEG/PNG `/XObject`, `/Outlines`, `/Info`) + verifier | — |
 | `kerndeck-png` | Multi-core `std::thread::scope` work-stealing SDF + TTF scanline rasterizer + adaptive RGB8/RGBA8 PNG encoder | — |
 | `kerndeck-mcp` | Slim 5-tool MCP JSON-RPC 2.0 stdio server (`native_charts`, `autofix`, composition telemetry) | — |
-| `kerndeck-cli` | Single binary (`build`, `eval`, `diff`, `inspect`, `init`, `fmt`, `watch`, `spec`, `themes`, `mcp`) | — |
+| `kerndeck-cli` | Single binary (`build`, `eval`, `diff`, `inspect`, `init`, `fmt`, `watch`, `serve`, `spec`, `themes`, `theme import`, `mcp`) | — |
+| `kerndeck-wasm` | Zero-filesystem in-memory SVG/autofix/PPTX library crate targeting browser & embedded WASM runtimes | — |

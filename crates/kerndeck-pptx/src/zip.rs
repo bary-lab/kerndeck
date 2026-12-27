@@ -134,9 +134,13 @@ pub fn read_zip_entries(bytes: &[u8]) -> Result<Vec<ZipEntry>, String> {
     ]) as usize;
 
     let mut pos = cd_off;
-    let mut out = Vec::with_capacity(total_entries);
+    let max_entries = bytes.len() / 46;
+    let mut out = Vec::with_capacity(total_entries.min(max_entries));
     for _ in 0..total_entries {
-        if pos + 46 > bytes.len() || &bytes[pos..pos + 4] != b"PK\x01\x02" {
+        let Some(hdr_end) = pos.checked_add(46) else {
+            return Err("Central Directory offset overflow".to_string());
+        };
+        if hdr_end > bytes.len() || &bytes[pos..pos + 4] != b"PK\x01\x02" {
             return Err("invalid Central Directory entry".to_string());
         }
         let method = u16::from_le_bytes([bytes[pos + 10], bytes[pos + 11]]);
@@ -162,21 +166,42 @@ pub fn read_zip_entries(bytes: &[u8]) -> Result<Vec<ZipEntry>, String> {
             bytes[pos + 45],
         ]) as usize;
 
-        let name = std::str::from_utf8(&bytes[pos + 46..pos + 46 + name_len])
+        let Some(name_end) = hdr_end.checked_add(name_len) else {
+            return Err("ZIP entry name length overflow".to_string());
+        };
+        let Some(next_pos) = name_end.checked_add(extra_len).and_then(|v| v.checked_add(comment_len)) else {
+            return Err("Central Directory entry length overflow".to_string());
+        };
+        if next_pos > bytes.len() {
+            return Err("truncated Central Directory entry".to_string());
+        }
+
+        let name = std::str::from_utf8(&bytes[hdr_end..name_end])
             .map_err(|_| "non-UTF8 ZIP entry name")?
             .to_string();
-        pos += 46 + name_len + extra_len + comment_len;
+        pos = next_pos;
 
-        if local_off + 30 > bytes.len() || &bytes[local_off..local_off + 4] != b"PK\x03\x04" {
+        let Some(local_hdr_end) = local_off.checked_add(30) else {
+            return Err(format!("local header offset overflow for {name}"));
+        };
+        if local_hdr_end > bytes.len() || &bytes[local_off..local_off + 4] != b"PK\x03\x04" {
             return Err(format!("invalid local header for {name}"));
         }
         let l_name_len = u16::from_le_bytes([bytes[local_off + 26], bytes[local_off + 27]]) as usize;
         let l_extra_len = u16::from_le_bytes([bytes[local_off + 28], bytes[local_off + 29]]) as usize;
-        let data_start = local_off + 30 + l_name_len + l_extra_len;
-        if data_start + comp_size > bytes.len() {
+        let Some(data_start) = local_hdr_end
+            .checked_add(l_name_len)
+            .and_then(|v| v.checked_add(l_extra_len))
+        else {
+            return Err(format!("local header length overflow for {name}"));
+        };
+        let Some(data_end) = data_start.checked_add(comp_size) else {
+            return Err(format!("payload size overflow for {name}"));
+        };
+        if data_end > bytes.len() {
             return Err(format!("truncated payload for {name}"));
         }
-        let raw = &bytes[data_start..data_start + comp_size];
+        let raw = &bytes[data_start..data_end];
         let data = match method {
             0 => raw.to_vec(),
             8 => inflate_raw(raw)?,

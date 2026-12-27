@@ -45,7 +45,10 @@ pub fn parse_markdown(src: &str) -> Result<Document, ParseError> {
     {
         let fm = &after_open[..end_idx];
         parse_frontmatter(fm, &mut doc);
-        let next_pos = end_idx + 4;
+        let next_pos = after_open[end_idx..]
+            .find('\n')
+            .map(|n| end_idx + n + 1)
+            .unwrap_or(after_open.len());
         rest = after_open.get(next_pos..).unwrap_or("");
         rest = rest.trim_start_matches(['\r', '\n']);
     }
@@ -233,7 +236,12 @@ fn parse_md_slide(chunk: &str, slide_idx: usize, doc: &mut Document) -> SlideNod
             i += 1;
             continue;
         }
-        if let Some(h3) = trimmed.strip_prefix("### ") {
+        if let Some(h3) = trimmed
+            .strip_prefix("###### ")
+            .or_else(|| trimmed.strip_prefix("##### "))
+            .or_else(|| trimmed.strip_prefix("#### "))
+            .or_else(|| trimmed.strip_prefix("### "))
+        {
             slide.body.push(Node::Text(TextNode {
                 text: render_inline_math(h3.trim()),
                 heading_level: 3,
@@ -378,20 +386,21 @@ fn parse_md_slide(chunk: &str, slide_idx: usize, doc: &mut Document) -> SlideNod
             continue;
         }
 
-        // Regular paragraph (accumulate consecutive plain lines)
+        // Regular paragraph (accumulate consecutive plain lines; always consume >= 1 line so malformed syntax never loops)
         let mut para = Vec::new();
         while i < lines.len() {
             let lt = lines[i].trim();
-            if lt.is_empty()
-                || lt.starts_with('#')
-                || lt.starts_with("```")
-                || lt.starts_with("$$")
-                || lt.starts_with('>')
-                || lt.starts_with("![")
-                || lt.starts_with('|')
-                || lt.starts_with("<!--")
-                || is_unordered_bullet(lt)
-                || is_ordered_bullet(lt)
+            if !para.is_empty()
+                && (lt.is_empty()
+                    || lt.starts_with('#')
+                    || lt.starts_with("```")
+                    || lt.starts_with("$$")
+                    || lt.starts_with('>')
+                    || lt.starts_with("![")
+                    || lt.starts_with('|')
+                    || lt.starts_with("<!--")
+                    || is_unordered_bullet(lt)
+                    || is_ordered_bullet(lt))
             {
                 break;
             }

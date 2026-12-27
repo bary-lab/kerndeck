@@ -41,8 +41,12 @@ fn all_seven_showcases_produce_compact_spec_valid_searchable_pdfs() {
         let audit = verify_pdf_structure(&pdf)
             .unwrap_or_else(|e| panic!("PDF structural failure for {rel}: {e}"));
         assert_eq!(audit.page_count, expected_pages, "{rel} page count");
-        assert!(audit.embedded_fonts >= 2, "{rel} expected embedded TrueType CIDFontType2 subsets");
-        assert!(audit.tounicode_cmaps >= 2, "{rel} expected ToUnicode CMaps");
+        let has_latin_ttf = fonts.has_truetype(kerndeck_font::FontSlot::LatinSansRegular);
+        let has_cjk_ttf = fonts.has_cjk_truetype();
+        if has_latin_ttf {
+            assert!(audit.embedded_fonts >= 2, "{rel} expected embedded TrueType CIDFontType2 subsets");
+            assert!(audit.tounicode_cmaps >= 2, "{rel} expected ToUnicode CMaps");
+        }
         assert!(
             audit.bytes < max_bytes,
             "{rel} PDF too large ({} bytes >= {max_bytes}); TrueType subsetting should stay compact",
@@ -51,8 +55,9 @@ fn all_seven_showcases_produce_compact_spec_valid_searchable_pdfs() {
 
         // Cross-check with Poppler when installed
         let tmp = std::env::temp_dir().join(format!(
-            "kerndeck_verify_{}.pdf",
-            rel.replace(['/', '.'], "_")
+            "kerndeck_verify_{}_{}.pdf",
+            std::process::id(),
+            rel.replace(['/', '\\', '.'], "_")
         ));
         std::fs::write(&tmp, &pdf).expect("write tmp pdf");
 
@@ -73,8 +78,12 @@ fn all_seven_showcases_produce_compact_spec_valid_searchable_pdfs() {
             && out.status.success()
         {
             let txt = String::from_utf8_lossy(&out.stdout);
-            assert!(txt.contains(expect_en), "{rel} missing '{expect_en}' in pdftotext");
-            assert!(txt.contains(expect_zh), "{rel} missing CJK '{expect_zh}' in pdftotext");
+            if has_latin_ttf {
+                assert!(txt.contains(expect_en), "{rel} missing '{expect_en}' in pdftotext");
+            }
+            if has_cjk_ttf {
+                assert!(txt.contains(expect_zh), "{rel} missing CJK '{expect_zh}' in pdftotext");
+            }
         }
         let _ = std::fs::remove_file(&tmp);
     }

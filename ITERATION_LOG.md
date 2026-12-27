@@ -553,3 +553,18 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
 
 ## v6.0.0 — Mainstream General-Domain Production Release Gate & All-6-Showcase Packaging
 - **Focus:** Executed the upgraded 9-stage automated release gate (`./scripts/check_release_gates.sh`: 57 Rust/WASM tests `-D warnings`, `clippy -D warnings`, LITE `<= 1.2 MB`, FULL `<= 2.5 MB`, cold start `< 20 ms`, 9 showcase files / 48 pages 0-defect `eval`, full DX gate including corporate `.pptx` brand import & embedded `.xlsx` native charts, Python SDK E2E, Node.js SDK E2E), packaged all 6 flagship deliverables into `out/deliverables/`, verified every `.pptx` & `.pdf` via `kerndeck inspect`, and tagged **`v6.0.0`** (54 continuous local tags `v0.1.0` → `v6.0.0`, 0 remotes).
+
+---
+
+## v6.1.0 — Cross-Platform Linux & Windows Hardening, Adversarial Chaos Suite & 3-OS CI/Release Pipeline
+- **Cross-Platform Hardening (Linux, macOS, Windows & Headless):**
+  - Refactored `crates/kerndeck-font/src/registry.rs` with clean `#[cfg(target_os = ...)]` font discovery preferring metric-compatible Liberation/Noto on Linux (ahead of wider DejaVu), full Arial/Segoe UI/Georgia/Consolas coverage on Windows, TrueType CJK ahead of CFF CJK on Linux, and `has_truetype()` / `has_cjk_truetype()` capability helpers.
+  - Guarded `crates/kerndeck-font/src/subset.rs` against CFF OpenType fonts and updated `crates/kerndeck-pdf` Poppler tests to conditionally verify CJK extraction only when TrueType CJK fonts exist on the host, with PID-scoped temp paths for Windows parallel-test safety.
+  - Fixed `--no-default-features` (lite tier) test compatibility in `crates/kerndeck-mcp/tests/e2e_mcp.rs` and added Windows `.exe` discovery in Python and Node.js SDKs (`bindings/python`, `bindings/node`).
+  - Hardened `crates/kerndeck-pptx/src/zip.rs` and `crates/kerndeck-core/src/image.rs` with checked arithmetic against out-of-bounds slices on malformed/corrupt ZIP and PNG buffers; fixed 4 infinite-loop edge cases and CRLF frontmatter handling in `crates/kerndeck-dsl/src/markdown.rs` plus bounded LaTeX macro expansion in `crates/kerndeck-dsl/src/math.rs`.
+- **Adversarial Chaos & Scale Stress Suite (`crates/kerndeck-eval/tests/adversarial_scale_suite.rs` + CLI unit tests):**
+  - Added 8 new tests covering malformed `.kd` DSL & broken Markdown fuzzing, extreme text overflow autofix convergence (asserting 0 `TextOverflow` and 0 total defects under both system and empty headless fonts), corrupt/empty `--brand` `.pptx` & `.kdtheme` resilience, headless zero-font portability across all 9 showcases, and a 40-slide commercial deck verifying byte-for-byte deterministic `.pptx` (standard & `--native-charts` `.xlsx`), `.pdf`, and `.svg` output.
+- **3-OS GitHub Actions CI & Prebuilt Release Workflows:**
+  - Added `.github/workflows/ci.yml` (`ubuntu-latest` with `fonts-dejavu-core fonts-liberation`, `macos-latest`, `windows-latest`) running `clippy`, `test` (both default & `--no-default-features`), and `release-lite` smoke builds.
+  - Added `.github/workflows/release.yml` building `macos-arm64`, `linux-x86_64`, and `windows-x86_64` archives + `SHA256SUMS.txt` and publishing via `softprops/action-gh-release@v2` on `v*` tags.
+- **Verification & Metrics:** 66 full / 65 lite workspace tests passing (`RUSTFLAGS="-D warnings"`), `clippy --all-targets -D warnings` clean across both feature sets, `release-lite` binary footprint **`868,400` bytes (`0.83 MB`)** lite / **`935,776` bytes (`0.89 MB`)** full, all 9 release gates passed.

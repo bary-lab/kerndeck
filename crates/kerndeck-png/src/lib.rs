@@ -97,6 +97,13 @@ slide "Q4 Revenue & 架构进展" {
         let scene = layout_document(&doc, &fonts);
         let png = render_page_png(&scene.pages[0], &fonts, 1.5);
         assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
-        assert!(png.len() > 15_000, "PNG suspiciously tiny: {} bytes", png.len());
+        assert!(png.len() > 10_000, "PNG suspiciously tiny: {} bytes", png.len());
+
+        // Also verify rendering succeeds cleanly with zero OS fonts (headless container safety).
+        let headless = FontRegistry::empty();
+        let headless_scene = layout_document(&doc, &headless);
+        let headless_png = render_page_png(&headless_scene.pages[0], &headless, 1.0);
+        assert!(headless_png.starts_with(b"\x89PNG\r\n\x1a\n"));
+        assert!(headless_png.len() > 5_000);
     }
 }

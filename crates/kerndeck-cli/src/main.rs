@@ -1251,3 +1251,73 @@ fn cmd_serve(args: &[String]) -> ExitCode {
         ExitCode::FAILURE
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cli_version_matches_cargo_package_version() {
+        assert_eq!(VERSION, "6.1.0");
+    }
+
+    #[test]
+    fn cli_brand_loader_and_build_reject_corrupt_and_empty_pptx_cleanly() {
+        let dir = std::env::temp_dir().join(format!("kerndeck_cli_brand_test_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("create temp dir");
+
+        let empty_pptx = dir.join("empty.pptx");
+        std::fs::write(&empty_pptx, b"").expect("write empty pptx");
+        assert!(load_brand_file(&empty_pptx).is_err());
+
+        let corrupt_pptx = dir.join("corrupt.pptx");
+        std::fs::write(&corrupt_pptx, b"PK\x03\x04corrupted_garbage_bytes").expect("write corrupt pptx");
+        assert!(load_brand_file(&corrupt_pptx).is_err());
+
+        let corrupt_theme = dir.join("corrupt.kdtheme");
+        std::fs::write(&corrupt_theme, "{ invalid json").expect("write corrupt kdtheme");
+        assert!(load_brand_file(&corrupt_theme).is_err());
+
+        let deck_path = dir.join("sample.kd");
+        std::fs::write(
+            &deck_path,
+            "doc { kind: deck theme: executive size: 16:9 title: \"Test\" }\nslide \"S1\" { text \"Hello\" }\n",
+        )
+        .expect("write sample kd");
+
+        let out_dir = dir.join("out");
+        let build_args = vec![
+            deck_path.display().to_string(),
+            "-o".to_string(),
+            out_dir.display().to_string(),
+            "-f".to_string(),
+            "pptx,pdf,svg".to_string(),
+            "--brand".to_string(),
+            corrupt_pptx.display().to_string(),
+        ];
+        assert_eq!(cmd_build(&build_args), ExitCode::FAILURE);
+
+        let eval_args = vec![
+            deck_path.display().to_string(),
+            "--brand".to_string(),
+            empty_pptx.display().to_string(),
+        ];
+        assert_eq!(cmd_eval(&eval_args), ExitCode::FAILURE);
+
+        // Valid build works under both full and lite builds (pptx, pdf, svg)
+        let ok_args = vec![
+            deck_path.display().to_string(),
+            "-o".to_string(),
+            out_dir.display().to_string(),
+            "-f".to_string(),
+            "pptx,pdf,svg".to_string(),
+        ];
+        assert_eq!(cmd_build(&ok_args), ExitCode::SUCCESS);
+        assert!(out_dir.join("sample.pptx").exists());
+        assert!(out_dir.join("sample.pdf").exists());
+        assert!(out_dir.join("sample_p01.svg").exists());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

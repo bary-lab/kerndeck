@@ -107,137 +107,280 @@ impl FontSlot {
     }
 
     fn candidates(self) -> &'static [(&'static str, u32)] {
-        match self {
-            FontSlot::LatinSansRegular => &[
-                ("/System/Library/Fonts/HelveticaNeue.ttc", 0),
-                ("/System/Library/Fonts/Avenir Next.ttc", 7),
-                ("/System/Library/Fonts/Supplemental/Arial.ttf", 0),
-                ("/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf", 0),
-                ("/usr/share/fonts/noto/NotoSans-Regular.ttf", 0),
-                ("/usr/share/fonts/google-noto/NotoSans-Regular.ttf", 0),
-                ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0),
-                ("/usr/share/fonts/TTF/DejaVuSans.ttf", 0),
-                ("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", 0),
-                ("/usr/share/fonts/liberation-sans/LiberationSans-Regular.ttf", 0),
-                ("C:\\Windows\\Fonts\\segoeui.ttf", 0),
-                ("C:\\Windows\\Fonts\\arial.ttf", 0),
-            ],
-            FontSlot::LatinSansMedium => &[
-                ("/System/Library/Fonts/HelveticaNeue.ttc", 10),
-                ("/System/Library/Fonts/Avenir Next.ttc", 5),
-                ("/System/Library/Fonts/HelveticaNeue.ttc", 0),
-                ("/System/Library/Fonts/Supplemental/Arial.ttf", 0),
-                ("/usr/share/fonts/truetype/noto/NotoSans-Medium.ttf", 0),
-                ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0),
-                ("C:\\Windows\\Fonts\\segoeuib.ttf", 0),
-            ],
-            FontSlot::LatinSansBold => &[
-                ("/System/Library/Fonts/HelveticaNeue.ttc", 1),
-                ("/System/Library/Fonts/Avenir Next.ttc", 0),
-                ("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 0),
-                ("/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf", 0),
-                ("/usr/share/fonts/noto/NotoSans-Bold.ttf", 0),
-                ("/usr/share/fonts/google-noto/NotoSans-Bold.ttf", 0),
-                ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 0),
-                ("/usr/share/fonts/TTF/DejaVuSans-Bold.ttf", 0),
-                ("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", 0),
-                ("/usr/share/fonts/liberation-sans/LiberationSans-Bold.ttf", 0),
-                ("C:\\Windows\\Fonts\\segoeuib.ttf", 0),
-                ("C:\\Windows\\Fonts\\arialbd.ttf", 0),
-            ],
-            FontSlot::LatinSansItalic => &[
-                ("/System/Library/Fonts/HelveticaNeue.ttc", 2),
-                ("/System/Library/Fonts/Avenir Next.ttc", 4),
-                ("/System/Library/Fonts/Supplemental/Arial Italic.ttf", 0),
-                ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Oblique.ttf", 0),
-                ("C:\\Windows\\Fonts\\segoeuii.ttf", 0),
-            ],
-            FontSlot::LatinSansBoldItalic => &[
-                ("/System/Library/Fonts/HelveticaNeue.ttc", 3),
-                ("/System/Library/Fonts/Avenir Next.ttc", 1),
-                ("/System/Library/Fonts/Supplemental/Arial Bold Italic.ttf", 0),
-                ("/usr/share/fonts/truetype/dejavu/DejaVuSans-BoldOblique.ttf", 0),
-                ("C:\\Windows\\Fonts\\segoeuiz.ttf", 0),
-            ],
-            FontSlot::LatinSerifRegular => &[
-                ("/System/Library/Fonts/Supplemental/Georgia.ttf", 0),
-                ("/System/Library/Fonts/NewYork.ttf", 0),
-                ("/System/Library/Fonts/Supplemental/Times New Roman.ttf", 0),
-                ("/usr/share/fonts/truetype/noto/NotoSerif-Regular.ttf", 0),
-                ("/usr/share/fonts/noto/NotoSerif-Regular.ttf", 0),
-                ("/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf", 0),
-                ("/usr/share/fonts/TTF/DejaVuSerif.ttf", 0),
-                ("/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf", 0),
-                ("C:\\Windows\\Fonts\\georgia.ttf", 0),
-            ],
-            FontSlot::LatinSerifBold => &[
-                ("/System/Library/Fonts/Supplemental/Georgia Bold.ttf", 0),
-                ("/System/Library/Fonts/Supplemental/Times New Roman Bold.ttf", 0),
-                ("/usr/share/fonts/truetype/noto/NotoSerif-Bold.ttf", 0),
-                ("/usr/share/fonts/noto/NotoSerif-Bold.ttf", 0),
-                ("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf", 0),
-                ("/usr/share/fonts/TTF/DejaVuSerif-Bold.ttf", 0),
-                ("/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf", 0),
-                ("C:\\Windows\\Fonts\\georgiab.ttf", 0),
-            ],
-            FontSlot::LatinSerifItalic => &[
-                ("/System/Library/Fonts/Supplemental/Georgia Italic.ttf", 0),
-                ("/System/Library/Fonts/Supplemental/Times New Roman Italic.ttf", 0),
-                ("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Italic.ttf", 0),
-                ("C:\\Windows\\Fonts\\georgiai.ttf", 0),
-            ],
-            FontSlot::LatinMonoRegular => &[
-                ("/System/Library/Fonts/Menlo.ttc", 0),
-                ("/System/Library/Fonts/SFNSMono.ttf", 0),
-                ("/System/Library/Fonts/Supplemental/Courier New.ttf", 0),
-                ("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 0),
-                ("/usr/share/fonts/TTF/DejaVuSansMono.ttf", 0),
-                ("/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf", 0),
-                ("C:\\Windows\\Fonts\\consola.ttf", 0),
-            ],
-            FontSlot::LatinMonoBold => &[
-                ("/System/Library/Fonts/Menlo.ttc", 1),
-                ("/System/Library/Fonts/Supplemental/Courier New Bold.ttf", 0),
-                ("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", 0),
-                ("C:\\Windows\\Fonts\\consolab.ttf", 0),
-            ],
-            FontSlot::CjkSansRegular => &[
-                ("/System/Library/Fonts/STHeiti Light.ttc", 1),
-                ("/System/Library/Fonts/STHeiti Medium.ttc", 1),
-                ("/System/Library/Fonts/Supplemental/Arial Unicode.ttf", 0),
-                ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 2),
-                ("/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc", 2),
-                ("/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc", 2),
-                ("/usr/share/fonts/truetype/wqy/wqy-microhei.ttc", 0),
-                ("/usr/share/fonts/wenquanyi/wqy-zenhei/wqy-zenhei.ttc", 0),
-                ("C:\\Windows\\Fonts\\msyh.ttc", 0),
-            ],
-            FontSlot::CjkSansBold => &[
-                ("/System/Library/Fonts/STHeiti Medium.ttc", 1),
-                ("/System/Library/Fonts/STHeiti Light.ttc", 1),
-                ("/System/Library/Fonts/Supplemental/Arial Unicode.ttf", 0),
-                ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 2),
-                ("/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc", 2),
-                ("/usr/share/fonts/google-noto-cjk/NotoSansCJK-Bold.ttc", 2),
-                ("/usr/share/fonts/truetype/wqy/wqy-microhei.ttc", 0),
-                ("C:\\Windows\\Fonts\\msyhbd.ttc", 0),
-            ],
-            FontSlot::CjkSerifRegular => &[
-                ("/System/Library/Fonts/Supplemental/Songti.ttc", 6),
-                ("/System/Library/Fonts/STHeiti Light.ttc", 1),
-                ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc", 2),
-                ("/usr/share/fonts/noto-cjk/NotoSerifCJK-Regular.ttc", 2),
-                ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 2),
-                ("C:\\Windows\\Fonts\\simsun.ttc", 0),
-            ],
-            FontSlot::CjkSerifBold => &[
-                ("/System/Library/Fonts/Supplemental/Songti.ttc", 1),
-                ("/System/Library/Fonts/STHeiti Medium.ttc", 1),
-                ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc", 2),
-                ("/usr/share/fonts/noto-cjk/NotoSerifCJK-Bold.ttc", 2),
-                ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 2),
-                ("C:\\Windows\\Fonts\\simsun.ttc", 0),
-            ],
+        #[cfg(target_os = "macos")]
+        {
+            match self {
+                FontSlot::LatinSansRegular => &[
+                    ("/System/Library/Fonts/HelveticaNeue.ttc", 0),
+                    ("/System/Library/Fonts/Avenir Next.ttc", 7),
+                    ("/System/Library/Fonts/Supplemental/Arial.ttf", 0),
+                ],
+                FontSlot::LatinSansMedium => &[
+                    ("/System/Library/Fonts/HelveticaNeue.ttc", 10),
+                    ("/System/Library/Fonts/Avenir Next.ttc", 5),
+                    ("/System/Library/Fonts/HelveticaNeue.ttc", 0),
+                    ("/System/Library/Fonts/Supplemental/Arial.ttf", 0),
+                ],
+                FontSlot::LatinSansBold => &[
+                    ("/System/Library/Fonts/HelveticaNeue.ttc", 1),
+                    ("/System/Library/Fonts/Avenir Next.ttc", 0),
+                    ("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 0),
+                ],
+                FontSlot::LatinSansItalic => &[
+                    ("/System/Library/Fonts/HelveticaNeue.ttc", 2),
+                    ("/System/Library/Fonts/Avenir Next.ttc", 4),
+                    ("/System/Library/Fonts/Supplemental/Arial Italic.ttf", 0),
+                ],
+                FontSlot::LatinSansBoldItalic => &[
+                    ("/System/Library/Fonts/HelveticaNeue.ttc", 3),
+                    ("/System/Library/Fonts/Avenir Next.ttc", 1),
+                    ("/System/Library/Fonts/Supplemental/Arial Bold Italic.ttf", 0),
+                ],
+                FontSlot::LatinSerifRegular => &[
+                    ("/System/Library/Fonts/Supplemental/Georgia.ttf", 0),
+                    ("/System/Library/Fonts/NewYork.ttf", 0),
+                    ("/System/Library/Fonts/Supplemental/Times New Roman.ttf", 0),
+                ],
+                FontSlot::LatinSerifBold => &[
+                    ("/System/Library/Fonts/Supplemental/Georgia Bold.ttf", 0),
+                    ("/System/Library/Fonts/Supplemental/Times New Roman Bold.ttf", 0),
+                ],
+                FontSlot::LatinSerifItalic => &[
+                    ("/System/Library/Fonts/Supplemental/Georgia Italic.ttf", 0),
+                    ("/System/Library/Fonts/Supplemental/Times New Roman Italic.ttf", 0),
+                ],
+                FontSlot::LatinMonoRegular => &[
+                    ("/System/Library/Fonts/Menlo.ttc", 0),
+                    ("/System/Library/Fonts/SFNSMono.ttf", 0),
+                    ("/System/Library/Fonts/Supplemental/Courier New.ttf", 0),
+                ],
+                FontSlot::LatinMonoBold => &[
+                    ("/System/Library/Fonts/Menlo.ttc", 1),
+                    ("/System/Library/Fonts/Supplemental/Courier New Bold.ttf", 0),
+                ],
+                FontSlot::CjkSansRegular => &[
+                    ("/System/Library/Fonts/STHeiti Light.ttc", 1),
+                    ("/System/Library/Fonts/STHeiti Medium.ttc", 1),
+                    ("/System/Library/Fonts/Supplemental/Arial Unicode.ttf", 0),
+                ],
+                FontSlot::CjkSansBold => &[
+                    ("/System/Library/Fonts/STHeiti Medium.ttc", 1),
+                    ("/System/Library/Fonts/STHeiti Light.ttc", 1),
+                    ("/System/Library/Fonts/Supplemental/Arial Unicode.ttf", 0),
+                ],
+                FontSlot::CjkSerifRegular => &[
+                    ("/System/Library/Fonts/Supplemental/Songti.ttc", 6),
+                    ("/System/Library/Fonts/STHeiti Light.ttc", 1),
+                ],
+                FontSlot::CjkSerifBold => &[
+                    ("/System/Library/Fonts/Supplemental/Songti.ttc", 1),
+                    ("/System/Library/Fonts/STHeiti Medium.ttc", 1),
+                ],
+            }
+        }
+        #[cfg(target_os = "windows")]
+        {
+            match self {
+                FontSlot::LatinSansRegular => &[
+                    ("C:\\Windows\\Fonts\\arial.ttf", 0),
+                    ("C:\\Windows\\Fonts\\segoeui.ttf", 0),
+                    ("C:\\Windows\\Fonts\\calibri.ttf", 0),
+                ],
+                FontSlot::LatinSansMedium => &[
+                    ("C:\\Windows\\Fonts\\seguisb.ttf", 0),
+                    ("C:\\Windows\\Fonts\\arial.ttf", 0),
+                    ("C:\\Windows\\Fonts\\segoeui.ttf", 0),
+                    ("C:\\Windows\\Fonts\\segoeuib.ttf", 0),
+                ],
+                FontSlot::LatinSansBold => &[
+                    ("C:\\Windows\\Fonts\\arialbd.ttf", 0),
+                    ("C:\\Windows\\Fonts\\segoeuib.ttf", 0),
+                    ("C:\\Windows\\Fonts\\calibrib.ttf", 0),
+                ],
+                FontSlot::LatinSansItalic => &[
+                    ("C:\\Windows\\Fonts\\ariali.ttf", 0),
+                    ("C:\\Windows\\Fonts\\segoeuii.ttf", 0),
+                    ("C:\\Windows\\Fonts\\calibrii.ttf", 0),
+                ],
+                FontSlot::LatinSansBoldItalic => &[
+                    ("C:\\Windows\\Fonts\\arialbi.ttf", 0),
+                    ("C:\\Windows\\Fonts\\segoeuiz.ttf", 0),
+                    ("C:\\Windows\\Fonts\\calibriz.ttf", 0),
+                ],
+                FontSlot::LatinSerifRegular => &[
+                    ("C:\\Windows\\Fonts\\georgia.ttf", 0),
+                    ("C:\\Windows\\Fonts\\times.ttf", 0),
+                    ("C:\\Windows\\Fonts\\cambria.ttc", 0),
+                ],
+                FontSlot::LatinSerifBold => &[
+                    ("C:\\Windows\\Fonts\\georgiab.ttf", 0),
+                    ("C:\\Windows\\Fonts\\timesbd.ttf", 0),
+                    ("C:\\Windows\\Fonts\\cambriab.ttf", 0),
+                ],
+                FontSlot::LatinSerifItalic => &[
+                    ("C:\\Windows\\Fonts\\georgiai.ttf", 0),
+                    ("C:\\Windows\\Fonts\\timesi.ttf", 0),
+                    ("C:\\Windows\\Fonts\\cambriai.ttf", 0),
+                ],
+                FontSlot::LatinMonoRegular => &[
+                    ("C:\\Windows\\Fonts\\consola.ttf", 0),
+                    ("C:\\Windows\\Fonts\\cour.ttf", 0),
+                ],
+                FontSlot::LatinMonoBold => &[
+                    ("C:\\Windows\\Fonts\\consolab.ttf", 0),
+                    ("C:\\Windows\\Fonts\\courbd.ttf", 0),
+                ],
+                FontSlot::CjkSansRegular => &[
+                    ("C:\\Windows\\Fonts\\msyh.ttc", 0),
+                    ("C:\\Windows\\Fonts\\msyh.ttf", 0),
+                    ("C:\\Windows\\Fonts\\simhei.ttf", 0),
+                    ("C:\\Windows\\Fonts\\YuGothR.ttc", 0),
+                ],
+                FontSlot::CjkSansBold => &[
+                    ("C:\\Windows\\Fonts\\msyhbd.ttc", 0),
+                    ("C:\\Windows\\Fonts\\msyhbd.ttf", 0),
+                    ("C:\\Windows\\Fonts\\simhei.ttf", 0),
+                    ("C:\\Windows\\Fonts\\YuGothB.ttc", 0),
+                ],
+                FontSlot::CjkSerifRegular => &[
+                    ("C:\\Windows\\Fonts\\simsun.ttc", 0),
+                    ("C:\\Windows\\Fonts\\msyh.ttc", 0),
+                ],
+                FontSlot::CjkSerifBold => &[
+                    ("C:\\Windows\\Fonts\\simsun.ttc", 0),
+                    ("C:\\Windows\\Fonts\\msyhbd.ttc", 0),
+                ],
+            }
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+        {
+            // Prefer metric-compatible Liberation (Arial/Times/Courier twins) & Noto before wider DejaVu.
+            match self {
+                FontSlot::LatinSansRegular => &[
+                    ("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", 0),
+                    ("/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf", 0),
+                    ("/usr/share/fonts/liberation-sans/LiberationSans-Regular.ttf", 0),
+                    ("/usr/share/fonts/liberation/LiberationSans-Regular.ttf", 0),
+                    ("/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf", 0),
+                    ("/usr/share/fonts/noto/NotoSans-Regular.ttf", 0),
+                    ("/usr/share/fonts/google-noto/NotoSans-Regular.ttf", 0),
+                    ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0),
+                    ("/usr/share/fonts/TTF/DejaVuSans.ttf", 0),
+                ],
+                FontSlot::LatinSansMedium => &[
+                    ("/usr/share/fonts/truetype/noto/NotoSans-Medium.ttf", 0),
+                    ("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", 0),
+                    ("/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf", 0),
+                    ("/usr/share/fonts/liberation-sans/LiberationSans-Regular.ttf", 0),
+                    ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0),
+                    ("/usr/share/fonts/TTF/DejaVuSans.ttf", 0),
+                ],
+                FontSlot::LatinSansBold => &[
+                    ("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", 0),
+                    ("/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf", 0),
+                    ("/usr/share/fonts/liberation-sans/LiberationSans-Bold.ttf", 0),
+                    ("/usr/share/fonts/liberation/LiberationSans-Bold.ttf", 0),
+                    ("/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf", 0),
+                    ("/usr/share/fonts/noto/NotoSans-Bold.ttf", 0),
+                    ("/usr/share/fonts/google-noto/NotoSans-Bold.ttf", 0),
+                    ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 0),
+                    ("/usr/share/fonts/TTF/DejaVuSans-Bold.ttf", 0),
+                ],
+                FontSlot::LatinSansItalic => &[
+                    ("/usr/share/fonts/truetype/liberation/LiberationSans-Italic.ttf", 0),
+                    ("/usr/share/fonts/truetype/liberation2/LiberationSans-Italic.ttf", 0),
+                    ("/usr/share/fonts/liberation-sans/LiberationSans-Italic.ttf", 0),
+                    ("/usr/share/fonts/truetype/noto/NotoSans-Italic.ttf", 0),
+                    ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Oblique.ttf", 0),
+                    ("/usr/share/fonts/TTF/DejaVuSans-Oblique.ttf", 0),
+                    ("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", 0),
+                    ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0),
+                ],
+                FontSlot::LatinSansBoldItalic => &[
+                    ("/usr/share/fonts/truetype/liberation/LiberationSans-BoldItalic.ttf", 0),
+                    ("/usr/share/fonts/truetype/liberation2/LiberationSans-BoldItalic.ttf", 0),
+                    ("/usr/share/fonts/liberation-sans/LiberationSans-BoldItalic.ttf", 0),
+                    ("/usr/share/fonts/truetype/noto/NotoSans-BoldItalic.ttf", 0),
+                    ("/usr/share/fonts/truetype/dejavu/DejaVuSans-BoldOblique.ttf", 0),
+                    ("/usr/share/fonts/TTF/DejaVuSans-BoldOblique.ttf", 0),
+                    ("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", 0),
+                    ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 0),
+                ],
+                FontSlot::LatinSerifRegular => &[
+                    ("/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf", 0),
+                    ("/usr/share/fonts/truetype/liberation2/LiberationSerif-Regular.ttf", 0),
+                    ("/usr/share/fonts/liberation-serif/LiberationSerif-Regular.ttf", 0),
+                    ("/usr/share/fonts/truetype/noto/NotoSerif-Regular.ttf", 0),
+                    ("/usr/share/fonts/noto/NotoSerif-Regular.ttf", 0),
+                    ("/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf", 0),
+                    ("/usr/share/fonts/TTF/DejaVuSerif.ttf", 0),
+                ],
+                FontSlot::LatinSerifBold => &[
+                    ("/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf", 0),
+                    ("/usr/share/fonts/truetype/liberation2/LiberationSerif-Bold.ttf", 0),
+                    ("/usr/share/fonts/liberation-serif/LiberationSerif-Bold.ttf", 0),
+                    ("/usr/share/fonts/truetype/noto/NotoSerif-Bold.ttf", 0),
+                    ("/usr/share/fonts/noto/NotoSerif-Bold.ttf", 0),
+                    ("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf", 0),
+                    ("/usr/share/fonts/TTF/DejaVuSerif-Bold.ttf", 0),
+                ],
+                FontSlot::LatinSerifItalic => &[
+                    ("/usr/share/fonts/truetype/liberation/LiberationSerif-Italic.ttf", 0),
+                    ("/usr/share/fonts/truetype/liberation2/LiberationSerif-Italic.ttf", 0),
+                    ("/usr/share/fonts/liberation-serif/LiberationSerif-Italic.ttf", 0),
+                    ("/usr/share/fonts/truetype/noto/NotoSerif-Italic.ttf", 0),
+                    ("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Italic.ttf", 0),
+                    ("/usr/share/fonts/TTF/DejaVuSerif-Italic.ttf", 0),
+                    ("/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf", 0),
+                    ("/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf", 0),
+                ],
+                FontSlot::LatinMonoRegular => &[
+                    ("/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf", 0),
+                    ("/usr/share/fonts/truetype/liberation2/LiberationMono-Regular.ttf", 0),
+                    ("/usr/share/fonts/liberation-mono/LiberationMono-Regular.ttf", 0),
+                    ("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 0),
+                    ("/usr/share/fonts/TTF/DejaVuSansMono.ttf", 0),
+                ],
+                FontSlot::LatinMonoBold => &[
+                    ("/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf", 0),
+                    ("/usr/share/fonts/truetype/liberation2/LiberationMono-Bold.ttf", 0),
+                    ("/usr/share/fonts/liberation-mono/LiberationMono-Bold.ttf", 0),
+                    ("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", 0),
+                    ("/usr/share/fonts/TTF/DejaVuSansMono-Bold.ttf", 0),
+                    ("/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf", 0),
+                    ("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 0),
+                ],
+                FontSlot::CjkSansRegular => &[
+                    ("/usr/share/fonts/truetype/wqy/wqy-microhei.ttc", 0),
+                    ("/usr/share/fonts/wenquanyi/wqy-zenhei/wqy-zenhei.ttc", 0),
+                    ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 0),
+                    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 2),
+                    ("/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc", 2),
+                    ("/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc", 2),
+                ],
+                FontSlot::CjkSansBold => &[
+                    ("/usr/share/fonts/truetype/wqy/wqy-microhei.ttc", 0),
+                    ("/usr/share/fonts/wenquanyi/wqy-zenhei/wqy-zenhei.ttc", 0),
+                    ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 0),
+                    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 2),
+                    ("/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc", 2),
+                    ("/usr/share/fonts/google-noto-cjk/NotoSansCJK-Bold.ttc", 2),
+                ],
+                FontSlot::CjkSerifRegular => &[
+                    ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 0),
+                    ("/usr/share/fonts/truetype/wqy/wqy-microhei.ttc", 0),
+                    ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc", 2),
+                    ("/usr/share/fonts/noto-cjk/NotoSerifCJK-Regular.ttc", 2),
+                    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 2),
+                ],
+                FontSlot::CjkSerifBold => &[
+                    ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 0),
+                    ("/usr/share/fonts/truetype/wqy/wqy-microhei.ttc", 0),
+                    ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc", 2),
+                    ("/usr/share/fonts/noto-cjk/NotoSerifCJK-Bold.ttc", 2),
+                    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 2),
+                ],
+            }
         }
     }
 }
@@ -364,6 +507,14 @@ impl FontRegistry {
 
     pub fn face(&self, slot: FontSlot) -> Option<Arc<LoadedFace>> {
         self.ensure_slot(slot)
+    }
+
+    pub fn has_truetype(&self, slot: FontSlot) -> bool {
+        self.ensure_slot(slot).is_some_and(|f| f.is_truetype)
+    }
+
+    pub fn has_cjk_truetype(&self) -> bool {
+        self.has_truetype(FontSlot::CjkSansRegular) || self.has_truetype(FontSlot::CjkSerifRegular)
     }
 
     pub fn loaded_count(&self) -> usize {
@@ -582,7 +733,9 @@ mod tests {
         let w_w = reg.char_advance('W', FontFamily::Sans, FontWeight::Regular, false, 16.0);
         let w_zh = reg.char_advance('算', FontFamily::Sans, FontWeight::Regular, false, 16.0);
 
-        assert!(reg.loaded_count() >= 1);
+        if reg.face(FontSlot::LatinSansRegular).is_some() {
+            assert!(reg.loaded_count() >= 1);
+        }
         assert!(w_w > w_i * 2.2, "w_w={w_w}, w_i={w_i}");
         assert!(w_zh > 13.0 && w_zh < 19.0, "w_zh={w_zh}");
     }

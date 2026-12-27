@@ -285,7 +285,10 @@ fn read_brace_group(s: &str, start: usize) -> Option<(String, usize)> {
 
 fn expand_frac(input: &str) -> String {
     let mut s = input.to_string();
-    while let Some(pos) = s.find("\\frac") {
+    for _ in 0..64 {
+        let Some(pos) = s.find("\\frac") else {
+            break;
+        };
         let after = pos + 5;
         if let Some((num, next)) = read_brace_group(&s, after)
             && let Some((den, end)) = read_brace_group(&s, next)
@@ -309,7 +312,10 @@ fn expand_frac(input: &str) -> String {
 
 fn expand_sqrt(input: &str) -> String {
     let mut s = input.to_string();
-    while let Some(pos) = s.find("\\sqrt") {
+    for _ in 0..64 {
+        let Some(pos) = s.find("\\sqrt") else {
+            break;
+        };
         let after = pos + 5;
         if let Some((arg, end)) = read_brace_group(&s, after) {
             let t = arg.trim();
@@ -328,7 +334,10 @@ fn expand_sqrt(input: &str) -> String {
 
 fn strip_wrapper_cmd(input: &str, cmd: &str) -> String {
     let mut s = input.to_string();
-    while let Some(pos) = s.find(cmd) {
+    for _ in 0..64 {
+        let Some(pos) = s.find(cmd) else {
+            break;
+        };
         let after = pos + cmd.len();
         if let Some((inner, end)) = read_brace_group(&s, after) {
             s.replace_range(pos..end, &inner);

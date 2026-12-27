@@ -138,8 +138,13 @@ pub fn decode_png_rgba(bytes: &[u8]) -> Result<DecodedImage, String> {
             as usize;
         let tag = &bytes[pos + 4..pos + 8];
         let data_start = pos + 8;
-        let data_end = data_start + len;
-        if data_end + 4 > bytes.len() {
+        let Some(data_end) = data_start.checked_add(len) else {
+            return Err("PNG chunk length overflow".to_string());
+        };
+        let Some(next_pos) = data_end.checked_add(4) else {
+            return Err("PNG chunk offset overflow".to_string());
+        };
+        if next_pos > bytes.len() {
             return Err("Truncated PNG chunk".to_string());
         }
         let chunk = &bytes[data_start..data_end];

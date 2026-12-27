@@ -1,0 +1,545 @@
+//! Adversarial Chaos, Broken Markdown, Corrupt Brand PPTX Resilience, Cross-Platform
+//! Headless Portability & 40-Slide Deterministic Multi-Target Scale Stress Suite.
+
+use kerndeck_core::xml::validate_xml_well_formed;
+use kerndeck_core::{BrandTheme, render_scene_svgs};
+use kerndeck_dsl::{
+    parse_auto, parse_document, parse_markdown, resolve_document_assets, serialize_document,
+};
+use kerndeck_eval::{DefectKind, autofix_document, evaluate_scene};
+use kerndeck_font::FontRegistry;
+use kerndeck_layout::layout_document;
+use kerndeck_pdf::{compile_pdf, verify_pdf_structure};
+use kerndeck_pptx::{
+    PptxOptions, compile_pptx, compile_pptx_with_options, extract_brand_from_pptx,
+    read_zip_entries, verify_pptx_package, zip::ZipWriter,
+};
+use std::path::PathBuf;
+
+fn repo_root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .to_path_buf()
+}
+
+#[test]
+fn chaos_malformed_kd_and_broken_markdown_never_panic_or_hang() {
+    let fonts = FontRegistry::empty();
+
+    let malformed_kd = [
+        "",
+        "   \r\n\t// comment only\r\n# hash comment",
+        "doc { kind: deck theme: executive",
+        "doc { title: \"unterminated",
+        "slide \"x\" { code \"\"\"unterminated triple quote",
+        "slide \"bad_escape\" { text \"trailing\\",
+        "slide \"deep\" { row { col { row { col { card { bullets { - \"ok\" } } } } } } }",
+        "slide \"bad_nums\" { grid cols=0 gap=-999 { kpi \"\" label=\"\" spark=[1e308, -1e308] } }",
+        "slide \"bad_chart\" { chart bar { labels: [] series \"S\": [] } }",
+        "slide \"bad_table\" { table { headers: [] row: [\"a\", \"b\", \"c\"] } }",
+        "slide \"bad_svg\" { svg \"\"\"<svg viewBox=\"0 0 -10 0\"><path d=\"M L Q C Z ???\"/></svg>\"\"\" }",
+        "doc { size: 0:0 font_scale: 99999 }",
+        "slide { image \"nonexistent_file_xyz.png\" }",
+        "slide { table data=\"nonexistent_data.csv\" {} }",
+        "}{}{][)(==::,,--",
+    ];
+
+    for sample in malformed_kd {
+        if let Ok(mut doc) = parse_document(sample) {
+            resolve_document_assets(&mut doc);
+            let scene = layout_document(&doc, &fonts);
+            let _ = evaluate_scene(&scene);
+            let _ = render_scene_svgs(&scene);
+        }
+    }
+
+    // Hostile & broken Markdown that previously risked parser loops or frontmatter panics.
+    let broken_markdown = [
+        "",
+        "---\n",
+        "---\r\ntitle: \"Windows CRLF\"\r\ntheme: executive\r\n---\r\n# CRLF Slide\r\nBody line",
+        "---\ntitle: Unclosed frontmatter\n# Never closed",
+        "---\n: invalid yaml :\n---   \n# Trailing spaces on closer",
+        "# Title\n#### Heading 4\n##### Heading 5\n###### Heading 6\n#NoSpaceHashtag",
+        "# Broken Image & Pipe\n![unclosed alt text without paren\n![alt](unclosed_paren\n| orphan pipe without separator\n| another | pipe\n<!-- unclosed html comment\nNormal paragraph after hazards.",
+        "# Unclosed Fences\n```chart:bar title=\"Broken\"\nA,B\n1,not_a_number\n",
+        "# Unclosed KPI\n```kpi\nonly_one_col\n$10M | ARR | +50% | unknown_tone\n",
+        "# Broken Math\n$$ \\frac{\\frac{1}{2}}{3} + \\sqrt{unclosed\nInline $10M to $20M and $\\frac{a}{b}$ and $$$$$$",
+        "---\n---\n---\n",
+        "> [!WARNING]\n>\n> Trailing quote line\n> — Author Without Role",
+        "- item 1\n1. ordered mixed\n- item 2",
+    ];
+
+    for sample in broken_markdown {
+        let mut doc = parse_markdown(sample).expect("parse_markdown must not fail or hang");
+        resolve_document_assets(&mut doc);
+        let scene = layout_document(&doc, &fonts);
+        let _ = evaluate_scene(&scene);
+        let _ = render_scene_svgs(&scene);
+        // Also verify parse_auto handles `.md` hint cleanly
+        let _ = parse_auto(sample, Some("broken.md"));
+    }
+}
+
+#[test]
+fn chaos_extreme_text_overflow_autofix_converges_to_zero_overflow() {
+    let long_url = "https://global-enterprise-analytics.example.com/v4/deployments/ultra-long-unbreakable-cluster-endpoint-token-0123456789abcdef";
+    let mut bullets = String::new();
+    for i in 1..=60 {
+        bullets.push_str(&format!(
+            "      - \"**Point {i:02}:** Extreme multilingual overflow payload 极端文本溢出自愈收敛验证 with unbroken endpoint {long_url} and latency delta -68%.\"\n"
+        ));
+    }
+
+    let giant_para = "Deterministic zero-overflow layout convergence must eliminate every single horizontal and vertical text overflow across bilingual English and 中文商业演示文稿内容。 ".repeat(26);
+
+    let src = format!(
+        r##"
+doc {{
+  kind: deck
+  theme: executive
+  size: 16:9
+  title: "Extreme Overflow Convergence"
+  footer: "CHAOS CONVERGENCE"
+}}
+slide "Overcrowded 60-Bullet Bilingual Slide" {{
+  kicker: "OVERFLOW 01"
+  text "Micro low-contrast header" size=6 color="#CBD5E1"
+  card title="Overflowing Card" {{
+    bullets color="#CBD5E1" {{
+{bullets}    }}
+  }}
+}}
+slide "4000-Char Wall of Text" {{
+  kicker: "OVERFLOW 02"
+  text "{giant_para}"
+}}
+"##
+    );
+
+    let doc = parse_document(&src).expect("parse extreme overflow");
+
+    // Verify convergence under BOTH system fonts AND headless synthetic font metrics (no macOS fonts).
+    for (label, fonts) in [
+        ("system_fonts", FontRegistry::load_system()),
+        ("headless_empty_fonts", FontRegistry::empty()),
+    ] {
+        let outcome = autofix_document(&doc, &fonts);
+        let initial_overflow_or_margin = outcome
+            .initial_report
+            .count_by_kind(DefectKind::TextOverflow)
+            + outcome
+                .initial_report
+                .count_by_kind(DefectKind::MarginViolation);
+        assert!(
+            initial_overflow_or_margin >= 2,
+            "{label}: expected >= 2 initial overflow/margin defects, got {initial_overflow_or_margin}"
+        );
+        assert_eq!(
+            outcome.final_report.count_by_kind(DefectKind::TextOverflow),
+            0,
+            "{label}: expected 0 TextOverflow after autofix, got: {:#?}",
+            outcome.final_report.defects
+        );
+        assert_eq!(
+            outcome.final_report.total_defects(),
+            0,
+            "{label}: expected 0 total defects after autofix, got: {:#?}",
+            outcome.final_report.defects
+        );
+        assert_eq!(outcome.final_report.score, 100);
+        assert!(
+            outcome.document.slides.len() >= 4,
+            "{label}: expected autofix to split extreme slides cleanly"
+        );
+
+        // Reparsed serialized DSL must remain 0 defects!
+        let fixed_kd = serialize_document(&outcome.document);
+        let reparsed = parse_document(&fixed_kd).expect("reparse fixed kd");
+        let recheck = evaluate_scene(&layout_document(&reparsed, &fonts));
+        assert_eq!(
+            recheck.total_defects(),
+            0,
+            "{label}: reparsed autofixed deck introduced defects: {:#?}",
+            recheck.defects
+        );
+    }
+
+    // Broken Markdown extreme overflow deck also converges to 0 defects!
+    let mut md = String::from(
+        "---\nkind: deck\ntheme: financial\ntitle: \"Markdown Overflow\"\n---\n# Extreme Markdown Bullets\n\n",
+    );
+    for i in 1..=35 {
+        md.push_str(&format!(
+            "- **Item {i:02}:** Sustained enterprise quarterly ARR growth and margin expansion across APAC, EMEA, and North America regions (+{}% YoY).\n",
+            20 + i
+        ));
+    }
+    let md_doc = parse_markdown(&md).expect("parse md overflow");
+    let md_outcome = autofix_document(&md_doc, &FontRegistry::empty());
+    assert!(md_outcome.initial_report.total_defects() > 0);
+    assert_eq!(md_outcome.final_report.count_by_kind(DefectKind::TextOverflow), 0);
+    assert_eq!(md_outcome.final_report.total_defects(), 0);
+}
+
+#[test]
+fn chaos_corrupt_empty_brand_pptx_and_kdtheme_never_panic() {
+    // 1. Empty & truncated raw buffers
+    let empty_and_short: &[&[u8]] = &[
+        b"",
+        b"PK",
+        b"PK\x03\x04",
+        b"not a zip file at all - random bytes 1234567890",
+        &[0u8; 21],
+        &[0u8; 22],
+        &[0xFFu8; 128],
+    ];
+    for buf in empty_and_short {
+        assert!(read_zip_entries(buf).is_err());
+        assert!(extract_brand_from_pptx(buf, None).is_err());
+        assert!(verify_pptx_package(buf).is_err());
+    }
+
+    // 2. Crafted malicious EOCD with huge total_entries & out-of-bounds cd_off
+    let mut bad_eocd = vec![0u8; 22];
+    bad_eocd[0..4].copy_from_slice(b"PK\x05\x06");
+    bad_eocd[10..12].copy_from_slice(&65535u16.to_le_bytes());
+    bad_eocd[16..20].copy_from_slice(&u32::MAX.to_le_bytes());
+    assert!(read_zip_entries(&bad_eocd).is_err());
+    assert!(extract_brand_from_pptx(&bad_eocd, None).is_err());
+
+    // 3. Crafted EOCD + Central Directory header with name_len overflowing buffer (previously panicked!)
+    let mut bad_cd = Vec::new();
+    bad_cd.extend_from_slice(b"PK\x01\x02");
+    bad_cd.resize(46, 0);
+    bad_cd[28..30].copy_from_slice(&65535u16.to_le_bytes()); // name_len = 65535 > buffer len
+    let cd_size = bad_cd.len() as u32;
+    bad_cd.extend_from_slice(b"PK\x05\x06");
+    bad_cd.extend_from_slice(&0u16.to_le_bytes());
+    bad_cd.extend_from_slice(&0u16.to_le_bytes());
+    bad_cd.extend_from_slice(&1u16.to_le_bytes());
+    bad_cd.extend_from_slice(&1u16.to_le_bytes());
+    bad_cd.extend_from_slice(&cd_size.to_le_bytes());
+    bad_cd.extend_from_slice(&0u32.to_le_bytes());
+    bad_cd.extend_from_slice(&0u16.to_le_bytes());
+    assert!(read_zip_entries(&bad_cd).is_err());
+    assert!(extract_brand_from_pptx(&bad_cd, None).is_err());
+
+    // 4. Valid empty ZIP (0 entries -> missing ppt/theme/theme1.xml)
+    let empty_zip = ZipWriter::new().finish();
+    assert_eq!(read_zip_entries(&empty_zip).expect("empty zip parses").len(), 0);
+    assert!(extract_brand_from_pptx(&empty_zip, None).is_err());
+    assert!(verify_pptx_package(&empty_zip).is_err());
+
+    // 5. Valid ZIP with no theme XML
+    let mut no_theme_zip = ZipWriter::new();
+    no_theme_zip.add_file("hello.txt", b"not a pptx");
+    let no_theme_bytes = no_theme_zip.finish();
+    assert!(extract_brand_from_pptx(&no_theme_bytes, None).is_err());
+    assert!(verify_pptx_package(&no_theme_bytes).is_err());
+
+    // 6. Valid ZIP with non-UTF8 theme XML
+    let mut bad_utf8_zip = ZipWriter::new();
+    bad_utf8_zip.add_file("ppt/theme/theme1.xml", &[0xFF, 0xFE, 0xFD, 0xFC]);
+    let bad_utf8_bytes = bad_utf8_zip.finish();
+    assert!(extract_brand_from_pptx(&bad_utf8_bytes, None).is_err());
+
+    // 7. Valid ZIP with corrupted CRC32 payload bitflip
+    let mut crc_zip = ZipWriter::new();
+    crc_zip.add_file("ppt/theme/theme1.xml", b"<a:theme name=\"Corrupt\"/>");
+    let mut crc_bytes = crc_zip.finish();
+    // Flip a byte inside the local payload area
+    if let Some(b) = crc_bytes.get_mut(55) {
+        *b ^= 0xFF;
+    }
+    assert!(read_zip_entries(&crc_bytes).is_err());
+    assert!(extract_brand_from_pptx(&crc_bytes, None).is_err());
+
+    // 8. Valid ZIP with truncated/garbage theme XML falls back gracefully without panicking
+    let mut weird_xml_zip = ZipWriter::new();
+    weird_xml_zip.add_file(
+        "ppt/theme/theme1.xml",
+        b"<a:theme name=\"\"><a:clrScheme><a:accent1><a:srgbClr val=\"ZZZZZZ\"/></a:accent1>",
+    );
+    let weird_xml_bytes = weird_xml_zip.finish();
+    let recovered = extract_brand_from_pptx(&weird_xml_bytes, None)
+        .expect("graceful default recovery on minimal theme xml");
+    assert!(recovered.accent.starts_with('#'));
+
+    // 9. Corrupt / empty .kdtheme JSON strings return clean Err without panicking
+    for bad_json in ["", "   ", "{unclosed", "{bad: json}", "[1, 2", "{\"a\":"] {
+        assert!(
+            BrandTheme::from_json_str(bad_json).is_err(),
+            "expected error for malformed kdtheme: {bad_json:?}"
+        );
+    }
+}
+
+#[test]
+fn stress_40_slide_commercial_deck_deterministic_pptx_pdf_svg() {
+    let mut src = String::from(
+        r##"doc {
+  kind: deck
+  theme: executive
+  size: 16:9
+  title: "40-Slide Global Enterprise Board Deck"
+  author: "KernDeck Stress Lab"
+  footer: "BOARD PACKET · CONFIDENTIAL · 40 SLIDES"
+}
+slide cover {
+  kicker: "FY2026 BOARD REVIEW"
+  title: "Global Commercial Operations & Infrastructure Scale"
+  subtitle: "Deterministic 40-slide multi-target stress benchmark (PPTX + PDF + SVG)"
+  meta: "Q4 2026 · 40 Slides · Zero-Overflow Verified"
+}
+"##,
+    );
+
+    for i in 2..=40 {
+        match i % 4 {
+            0 => {
+                // KPI strip + Bar chart + Takeaways card
+                src.push_str(&format!(
+                    r##"slide "Region #{i:02} — Quarterly Revenue & Margin" {{
+  kicker: "SECTION {i:02} · FINANCIALS"
+  notes: "Speaker note for slide {i}: highlight sustained margin expansion."
+  grid cols=3 gap=12 {{
+    kpi "${rev}.4M" label="Regional ARR" delta="+{growth}% YoY" tone=positive spark=[12,18,27,39]
+    kpi "78.{d}%" label="Gross Margin" delta="+4.{d} pts" tone=accent
+    kpi "14{d}%" label="Net Retention" delta="Top Decile" tone=positive
+  }}
+  row gap=14 grow=1 {{
+    chart bar title="Quarterly ARR ($M)" unit="M" height=210 grow=1.15 {{
+      labels: ["Q1", "Q2", "Q3", "Q4"]
+      series "Cloud": [{q1}, {q2}, {q3}, {q4}]
+      series "On-Prem": [8, 10, 12, 15]
+    }}
+    card title="Operating Drivers #{i:02}" tone=soft grow=0.85 {{
+      bullets size=12 gap=6 {{
+        - "**Enterprise Expansion:** Multi-year sovereign contracts grew {growth}% YoY."
+        - "**Deterministic Quality:** 零溢出排版保障所有高管审稿页版面一致。"
+        - "**Cost Discipline:** Unit inference cost fell 42% per million tokens."
+      }}
+    }}
+  }}
+}}
+"##,
+                    rev = 20 + i,
+                    growth = 40 + (i % 30),
+                    d = i % 9,
+                    q1 = 10 + (i % 10),
+                    q2 = 16 + (i % 12),
+                    q3 = 24 + (i % 14),
+                    q4 = 34 + (i % 16),
+                ));
+            }
+            1 => {
+                // Waterfall / Line chart + Matrix table
+                src.push_str(&format!(
+                    r##"slide "Segment #{i:02} — EBITDA Bridge & Peer Matrix" {{
+  kicker: "SECTION {i:02} · STRATEGY"
+  grid cols=2 weights=[1.05, 0.95] gap=14 grow=1 {{
+    chart waterfall title="EBITDA Bridge ($M)" unit="M" height=220 grow=1 {{
+      labels: ["FY25", "Volume", "Mix", "OpEx", "FY26"]
+      series "EBITDA": [30.0, 18.5, 9.2, -6.7, 51.0]
+    }}
+    table title="Peer Operating Multiples #{i:02}" highlight_col=1 compact=true grow=1 {{
+      headers: ["Cohort", "ARR Growth", "Gross Margin", "Rule of 40"]
+      row: ["KernDeck Tier {i}", "+138%", "78.4%", "112%"]
+      row: ["Cloud Peers", "+42%", "71.0%", "54%"]
+      row: ["Legacy Vendors", "+14%", "64.5%", "31%"]
+    }}
+  }}
+  footnote "Source: Audited FY25 actuals and FY26 management forecast (Slide {i})."
+}}
+"##
+                ));
+            }
+            2 => {
+                // Funnel + Radar / Progress + Quote
+                src.push_str(&format!(
+                    r##"slide "GTM #{i:02} — Conversion Funnel & OKR Scorecard" {{
+  kicker: "SECTION {i:02} · GO-TO-MARKET"
+  grid cols=2 gap=14 grow=1 {{
+    chart funnel title="Enterprise Pipeline #{i:02}" height=220 grow=1 {{
+      labels: ["Inbound", "Qualified", "Technical POC", "Closed Won"]
+      series "Accounts": [1200, 480, 165, 62]
+    }}
+    col gap=12 grow=1 {{
+      progress title="Quarterly Execution OKRs" {{
+        item "SOC 2 Type II Rollout" value=94 max=100 display="94%" tone=positive
+        item "Self-Serve Activation" value=82 max=100 display="82%" tone=accent
+        item "Cluster SLA Uptime" value=99.95 max=100 display="99.95%" tone=positive
+      }}
+      quote "Zero-defect automation eliminated 14 hours of manual board-deck formatting per cycle." author="VP Operations" role="Cycle #{i:02}" tone=accent
+    }}
+  }}
+}}
+"##
+                ));
+            }
+            _ => {
+                // Architecture flow + Code block + Callout
+                src.push_str(&format!(
+                    r##"slide "Platform #{i:02} — Architecture & Kernel Telemetry" {{
+  kicker: "SECTION {i:02} · ENGINEERING"
+  flow direction=horizontal {{
+    step "Ingest" desc="Markdown / .kd AST" tone=accent
+    step "Layout" desc="TrueType Flex/Grid" tone=accent
+    step "Verify" desc="Zero-Defect QA" tone=positive
+    step "Compile" desc="PPTX + PDF + SVG" tone=positive
+  }}
+  code lang="rust" title="pipeline_{i:02}.rs" size=10 """
+pub fn verify_slide_{i:02}(defects: usize) -> bool {{
+    defects == 0
+}}
+"""
+  callout title="Deterministic Guarantee" tone=soft "Slide #{i:02} compiles identically across macOS, Linux, and Windows toolchains."
+}}
+"##
+                ));
+            }
+        }
+    }
+
+    let doc = parse_document(&src).expect("parse 40-slide commercial deck");
+    let fonts = FontRegistry::load_system();
+    let scene = layout_document(&doc, &fonts);
+    assert_eq!(scene.pages.len(), 40);
+
+    let report = evaluate_scene(&scene);
+    assert_eq!(
+        report.total_defects(),
+        0,
+        "40-slide commercial deck had QA defects: {:#?}",
+        report.defects
+    );
+    assert_eq!(report.score, 100);
+
+    // Run compilation TWICE across PPTX (standard + native Excel charts), PDF, and SVG to verify 100% determinism!
+    let pptx_1 = compile_pptx(&scene).expect("pptx run 1");
+    let pptx_2 = compile_pptx(&scene).expect("pptx run 2");
+    assert_eq!(pptx_1, pptx_2, "standard PPTX output must be byte-for-byte deterministic");
+
+    let pptx_nc_1 = compile_pptx_with_options(&scene, &PptxOptions { native_charts: true })
+        .expect("native-charts pptx run 1");
+    let pptx_nc_2 = compile_pptx_with_options(&scene, &PptxOptions { native_charts: true })
+        .expect("native-charts pptx run 2");
+    assert_eq!(
+        pptx_nc_1, pptx_nc_2,
+        "native-charts PPTX output must be byte-for-byte deterministic"
+    );
+
+    let pdf_1 = compile_pdf(&scene, &fonts).expect("pdf run 1");
+    let pdf_2 = compile_pdf(&scene, &fonts).expect("pdf run 2");
+    assert_eq!(pdf_1, pdf_2, "PDF output must be byte-for-byte deterministic");
+
+    let svgs_1 = render_scene_svgs(&scene);
+    let svgs_2 = render_scene_svgs(&scene);
+    assert_eq!(svgs_1.len(), 40);
+    assert_eq!(svgs_1, svgs_2, "SVG output must be byte-for-byte deterministic");
+
+    // Structural validation of all 3 target formats
+    let pptx_audit = verify_pptx_package(&pptx_nc_1).expect("verify 40-slide OOXML PPTX");
+    assert_eq!(pptx_audit.slide_count, 40);
+    assert!(pptx_audit.native_chart_count >= 10);
+    assert!(pptx_audit.embedded_xlsx_count >= 10);
+    assert!(pptx_audit.native_table_count >= 9);
+    assert!(pptx_audit.notes_count >= 9);
+
+    let pdf_audit = verify_pdf_structure(&pdf_1).expect("verify 40-slide PDF 1.7");
+    assert_eq!(pdf_audit.page_count, 40);
+
+    for (idx, svg) in svgs_1.iter().enumerate() {
+        validate_xml_well_formed(svg)
+            .unwrap_or_else(|e| panic!("malformed SVG on slide {}: {e}", idx + 1));
+    }
+}
+
+#[test]
+fn cross_platform_headless_empty_fonts_all_nine_examples_compile_cleanly() {
+    let root = repo_root();
+    let fonts = FontRegistry::empty();
+    let examples = [
+        "examples/01_ai_infra_pitch_deck.kd",
+        "examples/02_tech_financial_research_report.kd",
+        "examples/03_dark_product_launch_keynote.kd",
+        "examples/04_theme_venture.kd",
+        "examples/05_theme_ivory.kd",
+        "examples/06_consulting_strategy_bridge.kd",
+        "examples/07_theme_swiss.kd",
+        "examples/08_markdown_pitch.md",
+        "examples/09_infographics_svg_hero.kd",
+    ];
+
+    for rel in examples {
+        let full = root.join(rel);
+        let src = std::fs::read_to_string(&full).expect("read example");
+        let mut doc = parse_auto(&src, full.to_str()).expect("parse example");
+        doc.base_dir = full.parent().map(|p| p.display().to_string());
+        resolve_document_assets(&mut doc);
+
+        let scene = layout_document(&doc, &fonts);
+        assert!(!scene.pages.is_empty(), "{rel} produced 0 pages");
+
+        // Even with zero OS fonts (synthetic proportional metrics), autofix must yield 0 defects
+        // and all 3 vector outputs (PPTX, PDF, SVG) must validate cleanly!
+        let outcome = autofix_document(&doc, &fonts);
+        assert_eq!(
+            outcome.final_report.total_defects(),
+            0,
+            "{rel} headless autofix failed: {:#?}",
+            outcome.final_report.defects
+        );
+
+        let fixed_scene = layout_document(&outcome.document, &fonts);
+        let pptx = compile_pptx(&fixed_scene).expect("headless pptx");
+        verify_pptx_package(&pptx).unwrap_or_else(|e| panic!("{rel} headless pptx invalid: {e}"));
+
+        let pdf = compile_pdf(&fixed_scene, &fonts).expect("headless pdf");
+        verify_pdf_structure(&pdf).unwrap_or_else(|e| panic!("{rel} headless pdf invalid: {e}"));
+
+        let svgs = render_scene_svgs(&fixed_scene);
+        assert_eq!(svgs.len(), fixed_scene.pages.len());
+        for svg in &svgs {
+            validate_xml_well_formed(svg).expect("valid svg");
+        }
+    }
+}
+
+#[test]
+fn cross_platform_eval_without_system_fonts_zero_defects_across_all_nine_examples() {
+    let root = repo_root();
+    let files = [
+        "examples/01_ai_infra_pitch_deck.kd",
+        "examples/02_tech_financial_research_report.kd",
+        "examples/03_dark_product_launch_keynote.kd",
+        "examples/04_theme_venture.kd",
+        "examples/05_theme_ivory.kd",
+        "examples/06_consulting_strategy_bridge.kd",
+        "examples/07_theme_swiss.kd",
+        "examples/08_markdown_pitch.md",
+        "examples/09_infographics_svg_hero.kd",
+    ];
+
+    // Pure headless synthetic metrics (zero OS fonts) must evaluate all 9 showcases cleanly.
+    let empty_fonts = FontRegistry::empty();
+    for rel in files {
+        let full = root.join(rel);
+        let src = std::fs::read_to_string(&full).expect("read example");
+        let mut doc = parse_auto(&src, full.to_str()).expect("parse example");
+        doc.base_dir = full.parent().map(|p| p.display().to_string());
+        resolve_document_assets(&mut doc);
+        let scene = layout_document(&doc, &empty_fonts);
+        let rep = evaluate_scene(&scene);
+        assert_eq!(
+            rep.total_defects(),
+            0,
+            "{rel} had defects under headless FontRegistry::empty(): {:#?}",
+            rep.defects
+        );
+    }
+}

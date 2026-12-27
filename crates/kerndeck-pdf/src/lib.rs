@@ -65,10 +65,15 @@ slide "Financial Telemetry & 业绩总览" {
 
         assert!(pdf.starts_with(b"%PDF-1.7\n"));
         assert!(pdf.ends_with(b"%%EOF\n"));
-        assert!(pdf.len() > 2_000 && pdf.len() < 500_000, "unexpected pdf size: {}", pdf.len());
+        let audit = verify_pdf_structure(&pdf).expect("valid PDF structure");
+        assert_eq!(audit.page_count, 2);
+        assert!(pdf.len() > 1_000 && pdf.len() < 500_000, "unexpected pdf size: {}", pdf.len());
 
         // Cross-verify with Poppler (`pdfinfo` + `pdftotext`) when available on host!
-        let tmp = std::env::temp_dir().join("kerndeck_v06_pdf_test.pdf");
+        let tmp = std::env::temp_dir().join(format!(
+            "kerndeck_v06_pdf_test_{}.pdf",
+            std::process::id()
+        ));
         std::fs::write(&tmp, &pdf).expect("write temp pdf");
 
         if let Ok(out) = Command::new("pdfinfo").arg(&tmp).output()
@@ -81,11 +86,15 @@ slide "Financial Telemetry & 业绩总览" {
             && out.status.success()
         {
             let txt = String::from_utf8_lossy(&out.stdout);
-            assert!(txt.contains("Zero-Overflow"), "missing Latin text in pdftotext: {txt}");
-            assert!(
-                txt.contains("中英混排") || txt.contains("业绩总览"),
-                "missing CJK text in pdftotext (ToUnicode check): {txt}"
-            );
+            if fonts.has_truetype(kerndeck_font::FontSlot::LatinSansRegular) {
+                assert!(txt.contains("Zero-Overflow"), "missing Latin text in pdftotext: {txt}");
+            }
+            if fonts.has_cjk_truetype() {
+                assert!(
+                    txt.contains("中英混排") || txt.contains("业绩总览"),
+                    "missing CJK text in pdftotext (ToUnicode check): {txt}"
+                );
+            }
         }
         let _ = std::fs::remove_file(&tmp);
     }

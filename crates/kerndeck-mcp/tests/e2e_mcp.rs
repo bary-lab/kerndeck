@@ -66,13 +66,18 @@ fn mcp_closed_loop_eval_autofix_and_render_three_formats() {
         fix_json.to_pretty_string()
     );
 
-    // 4. render_document compiles fixed deck to PPTX + PDF + PNG in temp dir!
-    let out_dir = std::env::temp_dir().join("kerndeck_mcp_e2e_out");
+    // 4. render_document compiles fixed deck to PPTX + PDF (+ PNG when feature enabled) in temp dir!
+    let out_dir = std::env::temp_dir().join(format!("kerndeck_mcp_e2e_out_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&out_dir);
     let fixed_src = fix_json
         .get("fixed_source")
         .and_then(Json::as_str)
         .unwrap();
+
+    #[cfg(feature = "png")]
+    let formats = vec![Json::str("pptx"), Json::str("pdf"), Json::str("png")];
+    #[cfg(not(feature = "png"))]
+    let formats = vec![Json::str("pptx"), Json::str("pdf")];
 
     let render_req = Json::obj(vec![
         ("jsonrpc", Json::str("2.0")),
@@ -88,10 +93,7 @@ fn mcp_closed_loop_eval_autofix_and_render_three_formats() {
                         ("source", Json::str(fixed_src)),
                         ("out_dir", Json::str(out_dir.display().to_string())),
                         ("stem", Json::str("mcp_test")),
-                        (
-                            "formats",
-                            Json::Array(vec![Json::str("pptx"), Json::str("pdf"), Json::str("png")]),
-                        ),
+                        ("formats", Json::Array(formats)),
                         ("scale", Json::Number(1.0)),
                     ]),
                 ),
@@ -109,6 +111,42 @@ fn mcp_closed_loop_eval_autofix_and_render_three_formats() {
     );
     assert!(out_dir.join("mcp_test.pptx").exists());
     assert!(out_dir.join("mcp_test.pdf").exists());
+    #[cfg(feature = "png")]
     assert!(out_dir.join("mcp_test_p01.png").exists());
+
+    // In lite builds (without `png` feature), requesting PNG must fail cleanly with isError=true.
+    #[cfg(not(feature = "png"))]
+    {
+        let png_req = Json::obj(vec![
+            ("jsonrpc", Json::str("2.0")),
+            ("id", Json::Number(14.0)),
+            ("method", Json::str("tools/call")),
+            (
+                "params",
+                Json::obj(vec![
+                    ("name", Json::str("render_document")),
+                    (
+                        "arguments",
+                        Json::obj(vec![
+                            ("source", Json::str(fixed_src)),
+                            ("out_dir", Json::str(out_dir.display().to_string())),
+                            ("stem", Json::str("mcp_test_lite")),
+                            ("formats", Json::Array(vec![Json::str("png")])),
+                        ]),
+                    ),
+                ]),
+            ),
+        ]);
+        let png_resp = handle_jsonrpc_line(&png_req.to_compact_string(), &fonts).unwrap();
+        assert_eq!(
+            png_resp
+                .get("result")
+                .and_then(|r| r.get("isError"))
+                .and_then(Json::as_bool),
+            Some(true),
+            "lite build should report structured MCP error for disabled png format"
+        );
+    }
+
     let _ = std::fs::remove_dir_all(&out_dir);
 }

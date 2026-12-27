@@ -374,6 +374,9 @@ mod tests {
             let Some(loaded) = reg.face(slot) else {
                 continue;
             };
+            if !loaded.is_truetype {
+                continue;
+            }
             let mut gids = BTreeSet::new();
             for ch in sample.chars() {
                 if let Some(g) = reg.resolve_glyph(
