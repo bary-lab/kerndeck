@@ -5,6 +5,7 @@ pub mod geom;
 pub mod image;
 pub mod json;
 pub mod scene;
+pub mod svg;
 pub mod xml;
 
 pub use brand::BrandTheme;
@@ -17,3 +18,4 @@ pub use scene::{
     PositionedSpan, Scene, SceneTheme, SemanticBox, SemanticKind, Shadow, Stroke, TableCellRender,
     TableCmd, TextAlign, TextBoxCmd, TextStyle,
 };
+pub use svg::{render_page_svg, render_scene_svgs};

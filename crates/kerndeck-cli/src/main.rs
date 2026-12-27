@@ -1,6 +1,9 @@
-//! `kerndeck` CLI — Ultra-lightweight pure-Rust commercial PPTX, vector PDF, and PNG engine.
+//! `kerndeck` CLI — Ultra-lightweight pure-Rust commercial PPTX, vector PDF, PNG & SVG engine.
 
-use kerndeck_core::BrandTheme;
+#[cfg(feature = "png")]
+mod studio;
+
+use kerndeck_core::{BrandTheme, render_scene_svgs};
 use kerndeck_core::json::Json;
 use kerndeck_dsl::{
     DSL_SPEC, parse_auto, parse_document, resolve_document_assets, serialize_document,
@@ -48,6 +51,7 @@ fn main() -> ExitCode {
         "convert" => cmd_convert(&args[1..]),
         "diff" => cmd_diff(&args[1..]),
         "watch" => cmd_watch(&args[1..]),
+        "serve" => cmd_serve(&args[1..]),
         "mcp" => {
             if let Err(e) = kerndeck_mcp::run_stdio_server() {
                 eprintln!("kerndeck mcp error: {e}");
@@ -79,13 +83,14 @@ USAGE:\n\
   kerndeck fmt     <input.kd> [OPTIONS] Deterministically format .kd source (--write|--check)\n\
   kerndeck diff    <old.kd> <new.kd>    Compare QA defects, whitespace & layout shifts (--json)\n\
   kerndeck watch   <input.kd> [OPTIONS] Sub-40ms live-reload authoring watcher\n\
+  kerndeck serve   [file.kd|md] [--port 4173] Launch local Browser Live Studio (SVG preview)\n\
   kerndeck spec                         Print compact (<1,000-token) AI DSL specification\n\
   kerndeck themes [--json]              List all 7 built-in consulting & keynote themes\n\
   kerndeck theme import <corp.pptx>     Extract corporate brand palette/fonts/logo into .kdtheme\n\
   kerndeck mcp                          Start slim 5-tool MCP stdio JSON-RPC 2.0 server\n\n\
 BUILD OPTIONS:\n\
   -o, --out-dir <DIR>       Output directory (default: current directory)\n\
-  -f, --formats <LIST>      Comma-separated formats: pptx,pdf,png (default: all enabled)\n\
+  -f, --formats <LIST>      Comma-separated formats: pptx,pdf,png,svg (default: pptx,pdf,png)\n\
   -s, --scale <FLOAT>       PNG raster scale (default: 2.0 -> 1920x1080 for 16:9)\n\
       --brand <FILE>        Apply corporate brand from any .pptx template or .kdtheme file\n\
       --autofix             Run zero-defect --autofix before compiling\n\
@@ -447,8 +452,19 @@ fn cmd_build(args: &[String]) -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             }
+            "svg" => {
+                let svgs = render_scene_svgs(&scene);
+                for (idx, svg) in svgs.into_iter().enumerate() {
+                    let out_path = out_dir.join(format!("{stem}_p{:02}.svg", idx + 1));
+                    if let Err(e) = std::fs::write(&out_path, svg.as_bytes()) {
+                        eprintln!("Write failed: {e}");
+                        return ExitCode::FAILURE;
+                    }
+                    record_output(&mut json_outputs, "svg", &out_path, svg.len(), as_json);
+                }
+            }
             other => {
-                eprintln!("Unknown format '{other}' (expected pptx, pdf, or png)");
+                eprintln!("Unknown format '{other}' (expected pptx, pdf, png, or svg)");
                 return ExitCode::FAILURE;
             }
         }
@@ -1198,4 +1214,40 @@ fn cmd_convert(args: &[String]) -> ExitCode {
         print!("{kd}");
     }
     ExitCode::SUCCESS
+}
+
+fn cmd_serve(args: &[String]) -> ExitCode {
+    #[cfg(feature = "png")]
+    {
+        let mut file: Option<PathBuf> = None;
+        let mut port = 4173u16;
+        let mut i = 0;
+        while i < args.len() {
+            match args[i].as_str() {
+                "-p" | "--port" => {
+                    i += 1;
+                    if let Some(p) = args.get(i).and_then(|s| s.parse::<u16>().ok()) {
+                        port = p;
+                    }
+                }
+                a if !a.starts_with('-') && file.is_none() => file = Some(PathBuf::from(a)),
+                other => {
+                    eprintln!("Unknown serve option: {other}");
+                    return ExitCode::FAILURE;
+                }
+            }
+            i += 1;
+        }
+        if let Err(e) = studio::run_live_studio(file, port) {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+        ExitCode::SUCCESS
+    }
+    #[cfg(not(feature = "png"))]
+    {
+        let _ = args;
+        eprintln!("`kerndeck serve` is disabled in lite build; rebuild with default features.");
+        ExitCode::FAILURE
+    }
 }
