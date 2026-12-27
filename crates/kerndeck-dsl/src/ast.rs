@@ -1,6 +1,6 @@
 //! Abstract Syntax Tree for KernDeck's compact declarative `.kd` DSL.
 
-use kerndeck_core::{DocKind, ImageFit, PageSize, TextAlign};
+use kerndeck_core::{BrandTheme, DocKind, ImageFit, PageSize, TextAlign};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Document {
@@ -13,11 +13,14 @@ pub struct Document {
     pub subject: String,
     pub keywords: String,
     pub footer: String,
+    pub logo: Option<String>,
     pub accent_override: Option<String>,
     pub font_scale: f32,
     pub margin_override: Option<f32>,
-    /// Optional base directory for resolving relative `image "..."` paths (populated by CLI/caller, not serialized).
+    /// Optional base directory for resolving relative `image "..."` / `.kdtheme` paths (not serialized).
     pub base_dir: Option<String>,
+    /// Optional runtime corporate brand override (e.g. CLI `--brand company.pptx`, not serialized).
+    pub brand_override: Option<BrandTheme>,
     pub slides: Vec<SlideNode>,
     /// Optional flowing sections for multi-page research reports (auto-paginated).
     pub flow_blocks: Vec<Node>,
@@ -35,10 +38,12 @@ impl Default for Document {
             subject: String::new(),
             keywords: String::new(),
             footer: String::new(),
+            logo: None,
             accent_override: None,
             font_scale: 1.0,
             margin_override: None,
             base_dir: None,
+            brand_override: None,
             slides: Vec::new(),
             flow_blocks: Vec::new(),
         }

@@ -47,7 +47,12 @@ pub fn serialize_document(doc: &Document) -> String {
             DocKind::Report => "report",
         }
     ));
-    out.push_str(&format!("  theme: {}\n", doc.theme));
+    let theme_val = if doc.theme.contains('.') || doc.theme.contains('/') || doc.theme.contains(' ') {
+        quote(&doc.theme)
+    } else {
+        doc.theme.clone()
+    };
+    out.push_str(&format!("  theme: {theme_val}\n"));
     let size_str = match doc.page_size {
         PageSize::Slide16x9 => "16:9",
         PageSize::Slide4x3 => "4:3",
@@ -74,6 +79,9 @@ pub fn serialize_document(doc: &Document) -> String {
     }
     if !doc.footer.is_empty() {
         out.push_str(&format!("  footer: {}\n", quote(&doc.footer)));
+    }
+    if let Some(logo) = &doc.logo {
+        out.push_str(&format!("  logo: {}\n", quote(logo)));
     }
     if let Some(accent) = &doc.accent_override {
         out.push_str(&format!("  accent: {}\n", quote(accent)));

@@ -1,12 +1,15 @@
 //! `kerndeck` CLI — Ultra-lightweight pure-Rust commercial PPTX, vector PDF, and PNG engine.
 
+use kerndeck_core::BrandTheme;
 use kerndeck_core::json::Json;
 use kerndeck_dsl::{DSL_SPEC, parse_document, serialize_document};
 use kerndeck_eval::{autofix_document, evaluate_scene};
 use kerndeck_font::FontRegistry;
 use kerndeck_layout::{ThemeCatalog, layout_document};
 use kerndeck_pdf::{compile_pdf, verify_pdf_structure};
-use kerndeck_pptx::{PptxOptions, compile_pptx_with_options, verify_pptx_package};
+use kerndeck_pptx::{
+    PptxOptions, compile_pptx_with_options, extract_brand_from_pptx, verify_pptx_package,
+};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Instant;
@@ -34,6 +37,7 @@ fn main() -> ExitCode {
             cmd_themes(&args[1..]);
             ExitCode::SUCCESS
         }
+        "theme" => cmd_theme(&args[1..]),
         "eval" => cmd_eval(&args[1..]),
         "build" => cmd_build(&args[1..]),
         "inspect" => cmd_inspect(&args[1..]),
@@ -73,11 +77,13 @@ USAGE:\n\
   kerndeck watch   <input.kd> [OPTIONS] Sub-40ms live-reload authoring watcher\n\
   kerndeck spec                         Print compact (<1,000-token) AI DSL specification\n\
   kerndeck themes [--json]              List all 7 built-in consulting & keynote themes\n\
+  kerndeck theme import <corp.pptx>     Extract corporate brand palette/fonts/logo into .kdtheme\n\
   kerndeck mcp                          Start slim 5-tool MCP stdio JSON-RPC 2.0 server\n\n\
 BUILD OPTIONS:\n\
   -o, --out-dir <DIR>       Output directory (default: current directory)\n\
   -f, --formats <LIST>      Comma-separated formats: pptx,pdf,png (default: all enabled)\n\
   -s, --scale <FLOAT>       PNG raster scale (default: 2.0 -> 1920x1080 for 16:9)\n\
+      --brand <FILE>        Apply corporate brand from any .pptx template or .kdtheme file\n\
       --autofix             Run zero-defect --autofix before compiling\n\
       --native-charts       Emit native editable DrawingML <c:chartSpace> charts in .pptx\n\
       --json                Output machine-readable JSON build report\n\n\
@@ -119,6 +125,7 @@ fn cmd_eval(args: &[String]) -> ExitCode {
     let mut input: Option<PathBuf> = None;
     let mut autofix = false;
     let mut write_path: Option<PathBuf> = None;
+    let mut brand_path: Option<PathBuf> = None;
     let mut as_json = false;
 
     let mut i = 0;
@@ -126,6 +133,12 @@ fn cmd_eval(args: &[String]) -> ExitCode {
         match args[i].as_str() {
             "--autofix" => autofix = true,
             "--json" => as_json = true,
+            "--brand" => {
+                i += 1;
+                if let Some(p) = args.get(i) {
+                    brand_path = Some(PathBuf::from(p));
+                }
+            }
             "--write" | "-w" => {
                 i += 1;
                 if let Some(p) = args.get(i) {
@@ -162,6 +175,15 @@ fn cmd_eval(args: &[String]) -> ExitCode {
         }
     };
     doc.base_dir = path.parent().map(|p| p.display().to_string());
+    if let Some(bp) = &brand_path {
+        match load_brand_file(bp) {
+            Ok(bt) => doc.brand_override = Some(bt),
+            Err(e) => {
+                eprintln!("Failed to load brand {}: {e}", bp.display());
+                return ExitCode::FAILURE;
+            }
+        }
+    }
 
     let fonts = FontRegistry::load_system();
     if autofix {
@@ -242,6 +264,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
     let mut scale = 2.0_f32;
     let mut autofix = false;
     let mut native_charts = false;
+    let mut brand_path: Option<PathBuf> = None;
     let mut as_json = false;
 
     let mut i = 0;
@@ -269,6 +292,12 @@ fn cmd_build(args: &[String]) -> ExitCode {
             }
             "--autofix" => autofix = true,
             "--native-charts" => native_charts = true,
+            "--brand" => {
+                i += 1;
+                if let Some(p) = args.get(i) {
+                    brand_path = Some(PathBuf::from(p));
+                }
+            }
             "--json" => as_json = true,
             arg if !arg.starts_with('-') && input.is_none() => {
                 input = Some(PathBuf::from(arg));
@@ -302,6 +331,15 @@ fn cmd_build(args: &[String]) -> ExitCode {
         }
     };
     parsed.base_dir = path.parent().map(|p| p.display().to_string());
+    if let Some(bp) = &brand_path {
+        match load_brand_file(bp) {
+            Ok(bt) => parsed.brand_override = Some(bt),
+            Err(e) => {
+                eprintln!("Failed to load brand {}: {e}", bp.display());
+                return ExitCode::FAILURE;
+            }
+        }
+    }
 
     let fonts = FontRegistry::load_system();
     let (doc, autofix_summary) = if autofix {
@@ -1006,4 +1044,96 @@ fn cmd_diff(args: &[String]) -> ExitCode {
     } else {
         ExitCode::SUCCESS
     }
+}
+
+fn load_brand_file(path: &Path) -> Result<BrandTheme, String> {
+    let lower = path.to_string_lossy().to_ascii_lowercase();
+    if lower.ends_with(".pptx") {
+        let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+        extract_brand_from_pptx(&bytes, None)
+    } else {
+        let raw = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+        BrandTheme::from_json_str(&raw)
+    }
+}
+
+fn cmd_theme(args: &[String]) -> ExitCode {
+    if args.first().map(|s| s.as_str()) != Some("import") {
+        eprintln!("Usage: kerndeck theme import <corp.pptx> [-o brand.kdtheme] [--logo-out logo.png] [--json]");
+        return ExitCode::FAILURE;
+    }
+    let mut pptx_path: Option<PathBuf> = None;
+    let mut out_path: Option<PathBuf> = None;
+    let mut logo_out: Option<PathBuf> = None;
+    let mut as_json = false;
+
+    let mut i = 1;
+    while i < args.len() {
+        match args[i].as_str() {
+            "-o" | "--out" => {
+                i += 1;
+                if let Some(p) = args.get(i) {
+                    out_path = Some(PathBuf::from(p));
+                }
+            }
+            "--logo-out" => {
+                i += 1;
+                if let Some(p) = args.get(i) {
+                    logo_out = Some(PathBuf::from(p));
+                }
+            }
+            "--json" => as_json = true,
+            a if !a.starts_with('-') && pptx_path.is_none() => {
+                pptx_path = Some(PathBuf::from(a));
+            }
+            other => {
+                eprintln!("Unknown theme import option: {other}");
+                return ExitCode::FAILURE;
+            }
+        }
+        i += 1;
+    }
+
+    let Some(src_path) = pptx_path else {
+        eprintln!("Usage: kerndeck theme import <corp.pptx> [-o brand.kdtheme] [--logo-out logo.png] [--json]");
+        return ExitCode::FAILURE;
+    };
+    let bytes = match std::fs::read(&src_path) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("Failed to read {}: {e}", src_path.display());
+            return ExitCode::FAILURE;
+        }
+    };
+    let brand = match extract_brand_from_pptx(&bytes, logo_out.as_deref()) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("Failed to extract brand from {}: {e}", src_path.display());
+            return ExitCode::FAILURE;
+        }
+    };
+    let pretty = brand.to_json().to_pretty_string();
+    if let Some(op) = &out_path
+        && let Err(e) = std::fs::write(op, &pretty)
+    {
+        eprintln!("Failed to write {}: {e}", op.display());
+        return ExitCode::FAILURE;
+    }
+    if as_json || out_path.is_none() {
+        println!("{pretty}");
+    } else if let Some(op) = &out_path {
+        println!(
+            "Extracted corporate brand '{}' ({}, accent {}, {}) -> {}",
+            brand.name,
+            if brand.is_dark { "dark" } else { "light" },
+            brand.accent,
+            match brand.heading_family {
+                kerndeck_core::FontFamily::Serif => "serif",
+                kerndeck_core::FontFamily::Mono => "mono",
+                kerndeck_core::FontFamily::Sans => "sans",
+            },
+            op.display()
+        );
+    }
+    ExitCode::SUCCESS
 }

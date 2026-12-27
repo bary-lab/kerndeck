@@ -1,7 +1,8 @@
 //! Five consulting-firm and Silicon Valley keynote aesthetic themes with WCAG-verified palettes.
 
-use kerndeck_core::{Color, FontFamily, Shadow};
+use kerndeck_core::{BrandTheme, Color, FontFamily, Shadow};
 use kerndeck_dsl::Tone;
+use std::path::Path;
 
 #[derive(Debug, Clone)]
 pub struct Theme {
@@ -72,6 +73,98 @@ impl Theme {
             "financial" | "ft" | "crimson" | "banking" => Self::financial(),
             _ => Self::executive(),
         }
+    }
+
+    /// Resolve a theme from an optional runtime `BrandTheme`, a `.kdtheme`/`.json` path, or a built-in slug.
+    pub fn resolve(
+        name: &str,
+        base_dir: Option<&str>,
+        brand_override: Option<&BrandTheme>,
+    ) -> (Self, Option<BrandTheme>) {
+        if let Some(brand) = brand_override {
+            return (Self::from_brand(brand), Some(brand.clone()));
+        }
+        let low = name.trim().to_ascii_lowercase();
+        if low.ends_with(".kdtheme") || low.ends_with(".json") {
+            let p = Path::new(name.trim());
+            let resolved = if p.is_absolute() {
+                p.to_path_buf()
+            } else if let Some(base) = base_dir {
+                Path::new(base).join(p)
+            } else {
+                p.to_path_buf()
+            };
+            if let Ok(raw) = std::fs::read_to_string(&resolved)
+                && let Ok(brand) = BrandTheme::from_json_str(&raw)
+            {
+                return (Self::from_brand(&brand), Some(brand));
+            }
+        }
+        (Self::by_name(name), None)
+    }
+
+    /// Synthesize a full WCAG 2.1 AA hardened `Theme` from an imported corporate `BrandTheme`.
+    pub fn from_brand(brand: &BrandTheme) -> Self {
+        let mut t = Self::by_name(&brand.base);
+        t.is_dark = brand.is_dark;
+        t.heading_family = brand.heading_family;
+        t.body_family = brand.body_family;
+
+        let bg = Color::parse(&brand.bg).unwrap_or(t.bg);
+        let surface = Color::parse(&brand.surface).unwrap_or(t.surface);
+        let raw_ink = Color::parse(&brand.ink).unwrap_or(t.ink);
+        let ink = Color::ensure_wcag_contrast(raw_ink, bg, 7.0);
+        let raw_accent = Color::parse(&brand.accent).unwrap_or(t.accent);
+        let accent = Color::ensure_wcag_contrast(raw_accent, surface, 4.5);
+        let raw_accent2 = Color::parse(&brand.accent_secondary).unwrap_or(t.accent_secondary);
+        let accent2 = Color::ensure_wcag_contrast(raw_accent2, surface, 4.5);
+
+        t.bg = bg;
+        t.bg_alt = if t.is_dark { bg.lighten(0.05) } else { bg.darken(0.03) };
+        t.surface = surface;
+        t.surface_soft = if t.is_dark {
+            surface.lighten(0.06)
+        } else {
+            bg.lerp(ink, 0.04)
+        };
+        t.border = if t.is_dark {
+            surface.lighten(0.14)
+        } else {
+            bg.lerp(ink, 0.14)
+        };
+        t.divider = t.border;
+        t.ink = ink;
+        t.ink_secondary = Color::ensure_wcag_contrast(ink.lerp(bg, 0.22), surface, 4.6);
+        t.ink_muted = Color::ensure_wcag_contrast(ink.lerp(bg, 0.36), surface, 4.5);
+        t.accent = accent;
+        t.accent_secondary = accent2;
+        t.accent_soft = if t.is_dark {
+            raw_accent.lerp(surface, 0.78)
+        } else {
+            raw_accent.lerp(Color::WHITE, 0.88)
+        };
+        t.cover_bg_start = if t.is_dark {
+            bg
+        } else {
+            raw_accent.lerp(Color::rgb(10, 16, 30), 0.74)
+        };
+        t.cover_bg_end = if t.is_dark {
+            raw_accent.lerp(bg, 0.65)
+        } else {
+            raw_accent.lerp(Color::rgb(15, 23, 42), 0.50)
+        };
+        t.cover_ink = Color::ensure_wcag_contrast(Color::rgb(248, 250, 252), t.cover_bg_start, 7.0);
+        t.cover_muted = Color::ensure_wcag_contrast(Color::rgb(203, 213, 225), t.cover_bg_start, 4.6);
+
+        let mut pal = t.chart_palette;
+        for (i, hex) in brand.chart_palette.iter().take(6).enumerate() {
+            if let Some(c) = Color::parse(hex) {
+                pal[i] = Color::ensure_wcag_contrast(c, surface, 3.2);
+            }
+        }
+        pal[0] = accent;
+        t.chart_palette = pal;
+        t
     }
 
     pub fn with_accent_override(mut self, hex: Option<&str>) -> Self {

@@ -579,6 +579,9 @@ impl Parser {
                         doc.footer = s;
                     }
                 }
+                "logo" => {
+                    doc.logo = val.as_str();
+                }
                 "accent" => {
                     doc.accent_override = val.as_str();
                 }

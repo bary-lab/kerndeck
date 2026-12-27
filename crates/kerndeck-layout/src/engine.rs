@@ -182,7 +182,27 @@ impl<'a> LayoutCtx<'a> {
 
 /// Compile a parsed `.kd` `Document` into a fully positioned, backend-agnostic `Scene`.
 pub fn layout_document(doc: &Document, fonts: &FontRegistry) -> Scene {
-    let theme = Theme::by_name(&doc.theme).with_accent_override(doc.accent_override.as_deref());
+    let (resolved_theme, imported_brand) =
+        Theme::resolve(&doc.theme, doc.base_dir.as_deref(), doc.brand_override.as_ref());
+    let theme = resolved_theme.with_accent_override(doc.accent_override.as_deref());
+    let effective_doc_owned;
+    let doc = if let Some(brand) = &imported_brand {
+        let mut cloned = doc.clone();
+        if cloned.footer.is_empty()
+            && let Some(bf) = &brand.footer
+        {
+            cloned.footer = bf.clone();
+        }
+        if cloned.logo.is_none()
+            && let Some(bl) = &brand.logo_path
+        {
+            cloned.logo = Some(bl.clone());
+        }
+        effective_doc_owned = cloned;
+        &effective_doc_owned
+    } else {
+        doc
+    };
     let page_size = doc.page_size.size();
     let default_margin = match doc.kind {
         DocKind::Deck => Edges::new(34.0, 42.0, 32.0, 42.0),
@@ -235,7 +255,10 @@ pub fn layout_document(doc: &Document, fonts: &FontRegistry) -> Scene {
     }
 
     let scene_theme = SceneTheme {
-        name: theme.display_name.to_string(),
+        name: imported_brand
+            .as_ref()
+            .map(|b| b.name.clone())
+            .unwrap_or_else(|| theme.display_name.to_string()),
         dk1: if theme.is_dark { theme.bg } else { theme.ink },
         lt1: if theme.is_dark { theme.ink } else { theme.bg },
         dk2: if theme.is_dark { theme.surface } else { theme.surface_dark },
@@ -452,6 +475,33 @@ fn compute_page_background(
     }
 }
 
+fn emit_brand_logo(ctx: &mut LayoutCtx<'_>, logo_path: &str, rect: Rect) {
+    let p = std::path::Path::new(logo_path);
+    let resolved = if p.is_absolute() {
+        p.to_path_buf()
+    } else if let Some(base) = ctx.base_dir {
+        std::path::Path::new(base).join(p)
+    } else {
+        p.to_path_buf()
+    };
+    if let Ok(bytes) = std::fs::read(&resolved)
+        && let Ok(info) = kerndeck_core::inspect_image_bytes(&bytes)
+    {
+        ctx.commands.push(DrawCmd::Image(kerndeck_core::ImageCmd {
+            rect,
+            radius: 3.0,
+            fit: kerndeck_core::ImageFit::Contain,
+            format: info.format,
+            pixel_w: info.width,
+            pixel_h: info.height,
+            bytes,
+            border: None,
+            shadow: None,
+            alt: "Brand Logo".to_string(),
+        }));
+    }
+}
+
 fn render_cover_slide(
     ctx: &mut LayoutCtx<'_>,
     doc: &Document,
@@ -494,6 +544,15 @@ fn render_cover_slide(
         stroke: None,
         shadow: None,
     });
+
+    // Optional corporate brand logo in top-right cover chrome.
+    if let Some(logo_path) = &doc.logo {
+        emit_brand_logo(
+            ctx,
+            logo_path,
+            Rect::new(size.w - margin.right - 96.0, margin.top, 96.0, 28.0),
+        );
+    }
 
     let left = margin.left + 18.0;
     let content_w = (size.w - left - margin.right - 24.0).max(200.0);
@@ -1081,6 +1140,13 @@ fn render_standard_page(
             stroke: None,
             shadow: None,
         });
+        if let Some(logo_path) = &doc.logo {
+            emit_brand_logo(
+                ctx,
+                logo_path,
+                Rect::new(size.w - margin.right - 74.0, margin.top - 4.0, 74.0, 20.0),
+            );
+        }
     } else {
         // Editorial Report running top header
         let hdr_y = margin.top - 22.0;
