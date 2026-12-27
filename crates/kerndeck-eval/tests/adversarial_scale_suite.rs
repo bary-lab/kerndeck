@@ -9,10 +9,11 @@ use kerndeck_dsl::{
 use kerndeck_eval::{DefectKind, autofix_document, evaluate_scene};
 use kerndeck_font::FontRegistry;
 use kerndeck_layout::layout_document;
-use kerndeck_pdf::{compile_pdf, verify_pdf_structure};
+use kerndeck_pdf::{compile_handout_pdf, compile_pdf, verify_pdf_structure};
 use kerndeck_pptx::{
-    PptxOptions, compile_pptx, compile_pptx_with_options, extract_brand_from_pptx,
-    inspect_pptx_archive, read_zip_entries, verify_pptx_package, zip::ZipWriter,
+    ImportFormat, PptxOptions, compile_pptx, compile_pptx_with_options, extract_brand_from_pptx,
+    import_pptx_deck, import_pptx_to_source, inspect_pptx_archive, read_zip_entries,
+    verify_pptx_package, zip::ZipWriter,
 };
 use std::path::PathBuf;
 
@@ -797,4 +798,144 @@ flowchart TD
         assert!(svg.contains("<path "), "expected cylinder/curve <path> in SVG");
         assert!(svg.contains("<text "), "expected node label <text> in SVG");
     }
+}
+
+#[test]
+fn flagship_pptx_reverse_import_restyle_and_zero_defect_recompile() {
+    let root = repo_root();
+    let fonts = FontRegistry::load_system();
+
+    // Corrupt / empty archives must return clean Err without panicking.
+    assert!(import_pptx_deck(b"").is_err());
+    assert!(import_pptx_deck(b"not a zip file").is_err());
+    assert!(import_pptx_deck(b"PK\x03\x04truncated").is_err());
+
+    for rel in [
+        "examples/01_ai_infra_pitch_deck.kd",
+        "examples/08_markdown_pitch.md",
+    ] {
+        let full = root.join(rel);
+        let src = std::fs::read_to_string(&full).expect("read flagship example");
+        let mut doc = parse_auto(&src, full.to_str()).expect("parse flagship");
+        doc.base_dir = full.parent().map(|p| p.display().to_string());
+        resolve_document_assets(&mut doc);
+
+        let orig_scene = layout_document(&doc, &fonts);
+        let orig_pages = orig_scene.pages.len();
+        let pptx = compile_pptx(&orig_scene).expect("compile flagship pptx");
+
+        // 1. Reverse-import to `.kd` with theme restyle (`keynote-dark`)
+        let (deck, kd_src) =
+            import_pptx_to_source(&pptx, ImportFormat::Kd, Some("keynote-dark"))
+                .expect("reverse-import to .kd");
+        assert_eq!(deck.slides.len(), orig_pages, "{rel} slide count mismatch");
+        assert!(kd_src.contains("theme: keynote-dark"));
+
+        let parsed_kd = parse_document(&kd_src)
+            .unwrap_or_else(|e| panic!("failed to reparse imported .kd for {rel}: {e}\n{kd_src}"));
+        let fixed_kd = autofix_document(&parsed_kd, &fonts);
+        assert_eq!(
+            fixed_kd.final_report.total_defects(),
+            0,
+            "imported .kd for {rel} still had defects after autofix: {:#?}",
+            fixed_kd.final_report.defects
+        );
+        let re_scene = layout_document(&fixed_kd.document, &fonts);
+        let re_pptx = compile_pptx(&re_scene).expect("recompile restyled pptx");
+        verify_pptx_package(&re_pptx).expect("restyled pptx OOXML valid");
+        let re_pdf = compile_pdf(&re_scene, &fonts).expect("recompile restyled pdf");
+        verify_pdf_structure(&re_pdf).expect("restyled pdf valid");
+        for svg in render_scene_svgs(&re_scene) {
+            validate_xml_well_formed(&svg).expect("restyled svg valid");
+        }
+
+        // 2. Reverse-import to Markdown `.md`
+        let (_, md_src) =
+            import_pptx_to_source(&pptx, ImportFormat::Markdown, Some("executive"))
+                .expect("reverse-import to .md");
+        let parsed_md = parse_auto(&md_src, Some("imported.md"))
+            .unwrap_or_else(|e| panic!("failed to reparse imported .md for {rel}: {e}\n{md_src}"));
+        let fixed_md = autofix_document(&parsed_md, &fonts);
+        assert_eq!(
+            fixed_md.final_report.total_defects(),
+            0,
+            "imported .md for {rel} still had defects after autofix: {:#?}",
+            fixed_md.final_report.defects
+        );
+    }
+}
+
+#[test]
+fn presenter_handout_pdf_e2e_searchable_slides_and_notes() {
+    let fonts = FontRegistry::load_system();
+    let src = r##"
+doc {
+  kind: deck
+  theme: executive
+  size: 16:9
+  title: "Q4 Board Handout"
+  author: "KernDeck Systems"
+  transition: fade
+}
+slide cover {
+  kicker: "INVESTOR BRIEFING"
+  title: "Deterministic Presentation Engine"
+  subtitle: "100% Vector Slide + Presenter Script"
+  notes: "Welcome everyone. Emphasize zero-overflow typesetting and sub-1MB footprint (零溢出架构)."
+}
+slide "Commercial Metrics" transition=push {
+  kicker: "01 · TRACTION"
+  notes: "Call out 142% net dollar retention and enterprise adoption."
+  bullets {
+    - "Annualized ARR reached $48.2M (+380% YoY)"
+    - "Single native binary across macOS, Linux, and Windows"
+  }
+}
+"##;
+    let doc = parse_document(src).expect("parse handout deck");
+    let scene = layout_document(&doc, &fonts);
+    let handout = compile_handout_pdf(&scene, &fonts).expect("compile handout pdf");
+
+    let audit = verify_pdf_structure(&handout).expect("valid handout pdf");
+    assert_eq!(audit.page_count, 2);
+
+    let ascii = String::from_utf8_lossy(&handout);
+    assert!(ascii.contains("/MediaBox [0 0 595.28 841.89]"));
+    assert!(ascii.contains("/Subtype /Form"));
+
+    let tmp = std::env::temp_dir().join(format!(
+        "kerndeck_e2e_handout_{}.pdf",
+        std::process::id()
+    ));
+    std::fs::write(&tmp, &handout).expect("write tmp handout pdf");
+    if let Ok(out) = std::process::Command::new("pdftotext")
+        .args(["-enc", "UTF-8"])
+        .arg(&tmp)
+        .arg("-")
+        .output()
+        && out.status.success()
+    {
+        let txt = String::from_utf8_lossy(&out.stdout);
+        if fonts.has_truetype(kerndeck_font::FontSlot::LatinSansRegular) {
+            assert!(
+                txt.contains("Deterministic Presentation Engine"),
+                "missing slide text in handout pdftotext: {txt}"
+            );
+            assert!(
+                txt.contains("142% net dollar retention"),
+                "missing speaker notes in handout pdftotext: {txt}"
+            );
+            assert!(
+                txt.contains("SPEAKER NOTES"),
+                "missing handout panel header: {txt}"
+            );
+        }
+        if fonts.has_cjk_truetype() {
+            assert!(
+                txt.contains("零溢出架构"),
+                "missing CJK speaker notes in handout pdftotext: {txt}"
+            );
+        }
+    }
+    let _ = std::fs::remove_file(&tmp);
 }

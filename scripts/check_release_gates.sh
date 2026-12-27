@@ -50,9 +50,10 @@ for src in examples/*.kd examples/*.md; do
   target/release-lite/kerndeck eval "$src"
 done
 
-echo "=== 7. Mainstream DX Gate: init + fmt + diff + convert + theme import + XLSX native charts + SVG ==="
+echo "=== 7. Mainstream DX Gate: init + fmt + diff + convert + import-pptx + handout PDF + theme import + XLSX native charts + SVG + installer ==="
 TMP_GATE="$(mktemp -d)"
 trap 'rm -rf "$TMP_GATE"' EXIT
+sh -n install.sh
 for tpl in deck report keynote strategy; do
   target/release-lite/kerndeck init "$tpl" "$TMP_GATE/${tpl}.kd" >/dev/null
   target/release-lite/kerndeck eval "$TMP_GATE/${tpl}.kd"
@@ -64,6 +65,12 @@ target/release-lite/kerndeck eval "$TMP_GATE/converted.kd"
 target/release-lite/kerndeck build examples/01_ai_infra_pitch_deck.kd -o "$TMP_GATE/nc" -f pptx,svg --native-charts >/dev/null
 target/release-lite/kerndeck inspect "$TMP_GATE/nc/01_ai_infra_pitch_deck.pptx"
 target/release-lite/kerndeck inspect-pptx "$TMP_GATE/nc/01_ai_infra_pitch_deck.pptx" --json >/dev/null
+target/release-lite/kerndeck import-pptx "$TMP_GATE/nc/01_ai_infra_pitch_deck.pptx" -o "$TMP_GATE/reimported.kd" --theme keynote-dark >/dev/null
+target/release-lite/kerndeck eval "$TMP_GATE/reimported.kd" --autofix --write "$TMP_GATE/reimported_fixed.kd" >/dev/null
+target/release-lite/kerndeck import-pptx "$TMP_GATE/nc/01_ai_infra_pitch_deck.pptx" -o "$TMP_GATE/reimported.md" >/dev/null
+target/release-lite/kerndeck eval "$TMP_GATE/reimported.md" --autofix >/dev/null
+target/release-lite/kerndeck build examples/01_ai_infra_pitch_deck.kd -o "$TMP_GATE/handout" -f pdf --handout >/dev/null
+target/release-lite/kerndeck inspect "$TMP_GATE/handout/01_ai_infra_pitch_deck_handout.pdf"
 target/release-lite/kerndeck theme import "$TMP_GATE/nc/01_ai_infra_pitch_deck.pptx" -o "$TMP_GATE/corp.kdtheme" >/dev/null
 target/release-lite/kerndeck eval examples/08_markdown_pitch.md --brand "$TMP_GATE/corp.kdtheme"
 

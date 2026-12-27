@@ -8,7 +8,10 @@ pub mod verify;
 pub mod xlsx;
 pub mod zip;
 
-pub use import::extract_brand_from_pptx;
+pub use import::{
+    ImportFormat, ImportedBlock, ImportedDeck, ImportedSlide, ImportedTable,
+    extract_brand_from_pptx, import_pptx_deck, import_pptx_to_source, render_imported_deck,
+};
 pub use ooxml::{PptxOptions, compile_pptx, compile_pptx_with_options};
 pub use verify::{PptxAudit, PptxInspection, inspect_pptx_archive, verify_pptx_package};
 pub use zip::{ZipEntry, read_zip_entries};

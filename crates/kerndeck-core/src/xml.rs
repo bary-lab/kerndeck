@@ -17,6 +17,43 @@ pub fn escape_xml(input: &str) -> String {
     out
 }
 
+/// Decode standard XML predefined and numeric character entities (`&amp;`, `&lt;`, `&#x...;`, `&#...;`).
+pub fn unescape_xml(input: &str) -> String {
+    if !input.contains('&') {
+        return input.to_string();
+    }
+    let mut out = String::with_capacity(input.len());
+    let mut rest = input;
+    while let Some(amp) = rest.find('&') {
+        out.push_str(&rest[..amp]);
+        let after = &rest[amp + 1..];
+        if let Some(semi) = after.find(';') {
+            let ent = &after[..semi];
+            let decoded = match ent {
+                "amp" => Some('&'),
+                "lt" => Some('<'),
+                "gt" => Some('>'),
+                "quot" => Some('"'),
+                "apos" => Some('\''),
+                s if s.starts_with("#x") || s.starts_with("#X") => {
+                    u32::from_str_radix(&s[2..], 16).ok().and_then(char::from_u32)
+                }
+                s if s.starts_with('#') => s[1..].parse::<u32>().ok().and_then(char::from_u32),
+                _ => None,
+            };
+            if let Some(ch) = decoded {
+                out.push(ch);
+                rest = &after[semi + 1..];
+                continue;
+            }
+        }
+        out.push('&');
+        rest = after;
+    }
+    out.push_str(rest);
+    out
+}
+
 /// Lightweight strict XML tag-balance & syntax checker for unit/integration validation of OOXML parts.
 pub fn validate_xml_well_formed(xml: &str) -> Result<(), String> {
     let bytes = xml.as_bytes();
@@ -121,6 +158,10 @@ mod tests {
     #[test]
     fn xml_escape_and_validation() {
         assert_eq!(escape_xml("A & B < \"C\""), "A &amp; B &lt; &quot;C&quot;");
+        assert_eq!(
+            unescape_xml("A &amp; B &lt; &quot;C&quot; &#x2014; &#65; &apos;ok&apos;"),
+            "A & B < \"C\" — A 'ok'"
+        );
         assert!(validate_xml_well_formed(
             r#"<?xml version="1.0" encoding="UTF-8"?><p:sld xmlns:p="http://x"><p:cSld><a:rPr b="1"/></p:cSld></p:sld>"#
         ).is_ok());

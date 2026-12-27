@@ -95,6 +95,11 @@ All commercial documents ship in [`examples/`](examples/) and pass `kerndeck eva
 </table>
 
 <p align="center">
+  <img src="assets/showcase_import_restyle_v64.png" alt="Corporate PPTX Reverse-Import, Theme Restyle, and A4 Speaker-Notes Handout PDF" width="96%" /><br/>
+  <sub><b>v6.4.0 Round-Trip &amp; Presenter Handout Pipeline:</b> Reverse-import any corporate <code>.pptx</code> via <code>kerndeck import-pptx --theme keynote-dark</code> (0 defects) and export print-grade portrait A4 Speaker-Notes Handout PDFs via <code>--handout</code>.</sub>
+</p>
+
+<p align="center">
   <img src="assets/showcase_report_p05.png" alt="A4 Equity Research Financial Model" width="58%" /><br/>
   <sub><b>Showcase 2 (p5):</b> Institutional A4 Equity Research Financial Model, DCF Matrix & Source Footnote (<code>editorial</code> serif CJK+Latin)</sub>
 </p>
@@ -103,32 +108,25 @@ All commercial documents ship in [`examples/`](examples/) and pass `kerndeck eva
 
 ## Quick Start
 
-### 1. Install Prebuilt Binary (macOS / Linux / Windows)
-Download the latest single sub-1 MB binary from [GitHub Releases](https://github.com/bary-lab/kerndeck/releases) (verified with `SHA256SUMS.txt`):
+### 1. One-Command Verified Install (macOS / Linux / Windows)
+Install the latest SHA-256 verified prebuilt binary from [GitHub Releases](https://github.com/bary-lab/kerndeck/releases) in one line (`~/.local/bin` by default; override via `KERNDECK_INSTALL_DIR` or `KERNDECK_VERSION`):
 
 ```bash
-# macOS (Apple Silicon arm64)
-curl -fL https://github.com/bary-lab/kerndeck/releases/latest/download/kerndeck-macos-arm64.tar.gz | tar -xz
-./kerndeck --version
-
-# Linux (x86_64)
-curl -fL https://github.com/bary-lab/kerndeck/releases/latest/download/kerndeck-linux-x86_64.tar.gz | tar -xz
-./kerndeck --version
+# macOS (Apple Silicon arm64) & Linux (x86_64) — auto-detects OS/arch & verifies SHA256SUMS.txt
+curl -fsSL https://raw.githubusercontent.com/bary-lab/kerndeck/main/install.sh | sh
 ```
 
 ```powershell
-# Windows (x86_64 PowerShell)
-Invoke-WebRequest -Uri https://github.com/bary-lab/kerndeck/releases/latest/download/kerndeck-windows-x86_64.zip -OutFile kerndeck.zip
-Expand-Archive -Path kerndeck.zip -DestinationPath . -Force
-.\kerndeck.exe --version
+# Windows (x86_64 PowerShell) — downloads .zip, verifies SHA-256 & installs to %USERPROFILE%\.local\bin
+irm https://raw.githubusercontent.com/bary-lab/kerndeck/main/install.ps1 | iex
 ```
 
 Or build from source with Cargo:
 ```bash
-# Full tier (0.97 MB / 995 KB): PPTX + Native Charts + Mermaid Diagrams + Syntax Code + Transitions + PDF + PNG + SVG + Studio + MCP
+# Full tier (1.00 MB / 1,028 KB): PPTX + Native Charts + Mermaid Diagrams + Syntax Code + import-pptx + A4 Handout PDF + PNG + SVG + Studio + MCP
 cargo build --profile release-lite -p kerndeck-cli
 
-# Lite tier (0.89 MB / 913 KB): PPTX + Native Charts + Mermaid Diagrams + Syntax Code + Transitions + PDF + SVG + MCP (no PNG)
+# Lite tier (0.92 MB / 946 KB): PPTX + Native Charts + Mermaid Diagrams + Syntax Code + import-pptx + A4 Handout PDF + SVG + MCP (no PNG)
 cargo build --profile release-lite -p kerndeck-cli --no-default-features
 ```
 
@@ -139,6 +137,13 @@ cargo build --profile release-lite -p kerndeck-cli --no-default-features
 
 # Compile standard Markdown (.md) or .kd directly to PPTX + PDF + PNG + SVG
 ./target/release-lite/kerndeck build examples/08_markdown_pitch.md -o out/md_pitch -f pptx,pdf,png,svg
+
+# Reverse-import ANY corporate .pptx into editable .kd or .md, restyle & re-export!
+./target/release-lite/kerndeck import-pptx company_deck.pptx -o restyled.kd --theme keynote-dark
+./target/release-lite/kerndeck import-pptx company_deck.pptx -o restyled.md --format md
+
+# Export print-grade portrait A4 Speaker-Notes Handout PDF (<stem>_handout.pdf)
+./target/release-lite/kerndeck build examples/01_ai_infra_pitch_deck.kd -o out/handout -f pdf --handout
 
 # Extract corporate brand colors/fonts/logo from any existing .pptx and re-skin live!
 ./target/release-lite/kerndeck theme import company_template.pptx -o brand.kdtheme
@@ -190,7 +195,7 @@ KernDeck ships a zero-dependency **MCP stdio JSON-RPC 2.0 server** exposing exac
 ```bash
 ./scripts/check_release_gates.sh
 ```
-Verifies: `RUSTFLAGS="-D warnings" cargo test --workspace` (74 unit, Mermaid diagram, OOXML transitions, `inspect-pptx`, 8-lang syntax highlighting, multi-column Markdown, OOXML, native-charts, Poppler PDF, 40/100/200-slide stress, adversarial chaos, headless fontless portability, and MCP E2E tests), `clippy --all-targets -D warnings`, LITE `<= 1.2 MB`, FULL `<= 2.5 MB`, cold start `< 20 ms`, `init` + `fmt --check`, 0-defect `eval` across all 10 showcases (53 pages), plus Python and Node.js SDK E2E suites.
+Verifies: `RUSTFLAGS="-D warnings" cargo test --workspace` (79 unit, corporate `.pptx` reverse-import round-trip, portrait A4 Speaker-Notes Handout PDF, Mermaid diagram, OOXML transitions, `inspect-pptx`, 8-lang syntax highlighting, multi-column Markdown, OOXML, native-charts, Poppler PDF, 40/100/200-slide stress, adversarial chaos, headless fontless portability, and MCP E2E tests), `clippy --all-targets -D warnings`, LITE `<= 1.2 MB`, FULL `<= 2.5 MB`, cold start `< 20 ms`, `sh -n install.sh`, `init` + `fmt --check`, `import-pptx` + `--handout`, 0-defect `eval` across all 10 showcases (53 pages), plus Python and Node.js SDK E2E suites.
 
 ---
 
@@ -226,5 +231,5 @@ Verifies: `RUSTFLAGS="-D warnings" cargo test --workspace` (74 unit, Mermaid dia
 | `kerndeck-pdf` | Vector PDF 1.7 compiler (subsetted `CIDFontType2`, `ToUnicode`, clickable `/Link` TOC/URI, JPEG/PNG `/XObject`, `/Outlines`, `/Info`) + verifier | — |
 | `kerndeck-png` | Multi-core `std::thread::scope` work-stealing SDF + TTF scanline rasterizer + adaptive RGB8/RGBA8 PNG encoder | — |
 | `kerndeck-mcp` | Slim 5-tool MCP JSON-RPC 2.0 stdio server (`native_charts`, `autofix`, composition telemetry) | — |
-| `kerndeck-cli` | Single binary (`build`, `eval`, `diff`, `inspect`, `init`, `fmt`, `watch`, `serve`, `spec`, `themes`, `theme import`, `mcp`) | — |
+| `kerndeck-cli` | Single binary (`build`, `eval`, `diff`, `inspect`, `inspect-pptx`, `import-pptx`, `init`, `fmt`, `watch`, `serve`, `spec`, `themes`, `theme import`, `mcp`) | — |
 | `kerndeck-wasm` | Zero-filesystem in-memory SVG/autofix/PPTX library crate targeting browser & embedded WASM runtimes | — |

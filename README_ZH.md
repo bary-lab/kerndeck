@@ -95,6 +95,11 @@
 </table>
 
 <p align="center">
+  <img src="assets/showcase_import_restyle_v64.png" alt="企业 .pptx 逆向导入、一键换肤与 A4 演讲者讲义 PDF" width="96%" /><br/>
+  <sub><b>v6.4.0 企业 PPTX 逆向导入与讲义全链路：</b>通过 <code>kerndeck import-pptx --theme keynote-dark</code> 逆向导入任意企业 <code>.pptx</code> 并一键换肤（0 缺陷），配合 <code>--handout</code> 导出印刷级竖版 A4 演讲者讲义 PDF。</sub>
+</p>
+
+<p align="center">
   <img src="assets/showcase_report_p05.png" alt="A4 财务预测与 DCF 估值研报" width="58%" /><br/>
   <sub><b>样本 2（第 5 页）：</b>机构级 A4 财务模型、DCF 敏感性矩阵与估值方法论脚注（<code>editorial</code> 衬线中英混排）</sub>
 </p>
@@ -103,32 +108,25 @@
 
 ## 快速开始
 
-### 1. 直接下载预编译二进制（推荐，macOS / Linux / Windows）
-从 [GitHub Releases](https://github.com/bary-lab/kerndeck/releases) 直接获取亚 1 MB 单文件预编译二进制（附 `SHA256SUMS.txt` 校验）：
+### 1. 一行命令自动校验安装（推荐，macOS / Linux / Windows）
+一行命令从 [GitHub Releases](https://github.com/bary-lab/kerndeck/releases) 自动识别系统架构、严格校验 `SHA256SUMS.txt` 并安装到 `~/.local/bin`（支持通过 `KERNDECK_INSTALL_DIR` / `KERNDECK_VERSION` 覆盖）：
 
 ```bash
-# macOS (Apple Silicon arm64)
-curl -fL https://github.com/bary-lab/kerndeck/releases/latest/download/kerndeck-macos-arm64.tar.gz | tar -xz
-./kerndeck --version
-
-# Linux (x86_64)
-curl -fL https://github.com/bary-lab/kerndeck/releases/latest/download/kerndeck-linux-x86_64.tar.gz | tar -xz
-./kerndeck --version
+# macOS (Apple Silicon arm64) & Linux (x86_64) — 自动检测架构并校验 SHA-256
+curl -fsSL https://raw.githubusercontent.com/bary-lab/kerndeck/main/install.sh | sh
 ```
 
 ```powershell
-# Windows (x86_64 PowerShell)
-Invoke-WebRequest -Uri https://github.com/bary-lab/kerndeck/releases/latest/download/kerndeck-windows-x86_64.zip -OutFile kerndeck.zip
-Expand-Archive -Path kerndeck.zip -DestinationPath . -Force
-.\kerndeck.exe --version
+# Windows (x86_64 PowerShell) — 下载 .zip、校验 SHA-256 并安装到 %USERPROFILE%\.local\bin
+irm https://raw.githubusercontent.com/bary-lab/kerndeck/main/install.ps1 | iex
 ```
 
 或使用 Cargo 从源码编译超轻量生产二进制：
 ```bash
-# 全功能档（0.97 MB / 995 KB）：PPTX + 原生图表 + Mermaid 架构图 + 语法高亮 + 切页动效 + 矢量 PDF + 并行 PNG + SVG + 实时工作台 + MCP
+# 全功能档（1.00 MB / 1,028 KB）：PPTX + 原生图表 + Mermaid 架构图 + 语法高亮 + import-pptx 逆向导入 + A4 演讲讲义 PDF + 并行 PNG + SVG + 实时工作台 + MCP
 cargo build --profile release-lite -p kerndeck-cli
 
-# 极简轻量档（0.89 MB / 913 KB）：PPTX + 原生图表 + Mermaid 架构图 + 语法高亮 + 切页动效 + 矢量 PDF + SVG + MCP（裁剪 PNG）
+# 极简轻量档（0.92 MB / 946 KB）：PPTX + 原生图表 + Mermaid 架构图 + 语法高亮 + import-pptx 逆向导入 + A4 演讲讲义 PDF + SVG + MCP（裁剪 PNG）
 cargo build --profile release-lite -p kerndeck-cli --no-default-features
 ```
 
@@ -139,6 +137,13 @@ cargo build --profile release-lite -p kerndeck-cli --no-default-features
 
 # 直接编译标准 Markdown (.md) 或 .kd 到 PPTX + PDF + PNG + SVG 四端
 ./target/release-lite/kerndeck build examples/08_markdown_pitch.md -o out/md_pitch -f pptx,pdf,png,svg
+
+# 逆向导入任意企业 .pptx 为可编辑 .kd 或 .md，一键换肤并零缺陷重编译！
+./target/release-lite/kerndeck import-pptx company_deck.pptx -o restyled.kd --theme keynote-dark
+./target/release-lite/kerndeck import-pptx company_deck.pptx -o restyled.md --format md
+
+# 导出印刷级竖版 A4 演讲者备注讲义 PDF（<stem>_handout.pdf，支持中英文检索）
+./target/release-lite/kerndeck build examples/01_ai_infra_pitch_deck.kd -o out/handout -f pdf --handout
 
 # 直接提取任意企业现有 .pptx 模板的品牌配色/字体/Logo，并一键换肤！
 ./target/release-lite/kerndeck theme import company_template.pptx -o brand.kdtheme
@@ -190,7 +195,7 @@ KernDeck 内置零依赖 **MCP JSON-RPC 2.0 stdio 服务**，仅暴露 5 个高�
 ```bash
 ./scripts/check_release_gates.sh
 ```
-自动验证：工作区 74 项单元/Mermaid 架构图/OOXML 切页动效/`inspect-pptx`/8 语言语法高亮/多栏 Markdown/OOXML/原生图表/Poppler PDF/40·100·200 页压测/对抗混沌/无系统字体可移植性/MCP E2E 测试（`-D warnings`）、`clippy --all-targets -D warnings`、轻量档 `<= 1.2 MB`、全功能档 `<= 2.5 MB`、冷启动 `< 20 ms`、`init`/`fmt --check`、全部 10 份示例（53 页）0 缺陷满分以及 Python / Node.js SDK 端到端测试。
+自动验证：工作区 79 项单元/企业 `.pptx` 逆向导入闭环/竖版 A4 演讲讲义 PDF/Mermaid 架构图/OOXML 切页动效/`inspect-pptx`/8 语言语法高亮/多栏 Markdown/OOXML/原生图表/Poppler PDF/40·100·200 页压测/对抗混沌/无系统字体可移植性/MCP E2E 测试（`-D warnings`）、`clippy --all-targets -D warnings`、轻量档 `<= 1.2 MB`、全功能档 `<= 2.5 MB`、冷启动 `< 20 ms`、`sh -n install.sh`、`init`/`fmt --check`/`import-pptx`/`--handout`、全部 10 份示例（53 页）0 缺陷满分以及 Python / Node.js SDK 端到端测试。
 
 ---
 
@@ -207,5 +212,5 @@ KernDeck 内置零依赖 **MCP JSON-RPC 2.0 stdio 服务**，仅暴露 5 个高�
 | `kerndeck-pdf` | PDF 1.7 矢量编译器（子集化 `CIDFontType2`、`ToUnicode`、可点击 `/Link`、JPEG/PNG `/XObject`、`/Outlines`、`/Info`）与校验器 | 无 |
 | `kerndeck-png` | 纯 Rust `std::thread::scope` 多核并行 SDF + TTF 扫描线光栅化器与自适应 RGB8/RGBA8 PNG 编码器 | 无 |
 | `kerndeck-mcp` | 极简 5 工具 MCP JSON-RPC 2.0 stdio 服务器（支持 `native_charts`、`autofix` 与构图遥测） | 无 |
-| `kerndeck-cli` | 统一命令行入口（`build`/`eval`/`diff`/`inspect`/`init`/`fmt`/`watch`/`serve`/`spec`/`themes`/`theme import`/`mcp`）与 `full`/`lite` 档位 | 无 |
+| `kerndeck-cli` | 统一命令行入口（`build`/`eval`/`diff`/`inspect`/`inspect-pptx`/`import-pptx`/`init`/`fmt`/`watch`/`serve`/`spec`/`themes`/`theme import`/`mcp`）与 `full`/`lite` 档位 | 无 |
 | `kerndeck-wasm` | 零文件系统纯内存 SVG / Autofix / PPTX 编译库（面向浏览器与嵌入式 WASM 运行时） | 无 |

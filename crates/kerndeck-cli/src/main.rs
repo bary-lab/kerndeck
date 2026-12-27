@@ -11,10 +11,10 @@ use kerndeck_dsl::{
 use kerndeck_eval::{autofix_document, evaluate_scene};
 use kerndeck_font::FontRegistry;
 use kerndeck_layout::{ThemeCatalog, layout_document};
-use kerndeck_pdf::{compile_pdf, verify_pdf_structure};
+use kerndeck_pdf::{compile_handout_pdf, compile_pdf, verify_pdf_structure};
 use kerndeck_pptx::{
-    PptxOptions, compile_pptx_with_options, extract_brand_from_pptx, inspect_pptx_archive,
-    verify_pptx_package,
+    ImportFormat, ImportedBlock, PptxOptions, compile_pptx_with_options, extract_brand_from_pptx,
+    import_pptx_to_source, inspect_pptx_archive, verify_pptx_package,
 };
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -48,6 +48,7 @@ fn main() -> ExitCode {
         "build" => cmd_build(&args[1..]),
         "inspect" => cmd_inspect(&args[1..]),
         "inspect-pptx" => cmd_inspect_pptx(&args[1..]),
+        "import-pptx" => cmd_import_pptx(&args[1..]),
         "init" => cmd_init(&args[1..]),
         "fmt" => cmd_fmt(&args[1..]),
         "convert" => cmd_convert(&args[1..]),
@@ -82,6 +83,7 @@ USAGE:\n\
   kerndeck convert <in.md> [-o out.kd]  Convert Markdown deck/report into editable .kd source\n\
   kerndeck inspect <file.pptx|pdf>      Validate OOXML/PDF compliance and print stats\n\
   kerndeck inspect-pptx <file.pptx>     Deep audit any .pptx (theme, fonts, shapes, transitions)\n\
+  kerndeck import-pptx <deck.pptx>      Reverse-import any .pptx into editable .kd or .md\n\
   kerndeck init    <template> [out.kd]  Scaffold starter deck/report/keynote/strategy\n\
   kerndeck fmt     <input.kd> [OPTIONS] Deterministically format .kd source (--write|--check)\n\
   kerndeck diff    <old.kd> <new.kd>    Compare QA defects, whitespace & layout shifts (--json)\n\
@@ -98,6 +100,7 @@ BUILD OPTIONS:\n\
       --brand <FILE>        Apply corporate brand from any .pptx template or .kdtheme file\n\
       --autofix             Run zero-defect --autofix before compiling\n\
       --native-charts       Emit native editable DrawingML <c:chartSpace> charts in .pptx\n\
+      --handout             Export portrait A4 Speaker-Notes Handout PDF (<stem>_handout.pdf)\n\
       --json                Output machine-readable JSON build report\n\n\
 EVAL OPTIONS:\n\
       --autofix             Iteratively repair defects until 0 defects remain\n\
@@ -277,6 +280,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
     let mut scale = 2.0_f32;
     let mut autofix = false;
     let mut native_charts = false;
+    let mut handout = false;
     let mut brand_path: Option<PathBuf> = None;
     let mut as_json = false;
 
@@ -305,6 +309,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
             }
             "--autofix" => autofix = true,
             "--native-charts" => native_charts = true,
+            "--handout" => handout = true,
             "--brand" => {
                 i += 1;
                 if let Some(p) = args.get(i) {
@@ -421,20 +426,32 @@ fn cmd_build(args: &[String]) -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             },
-            "pdf" => match compile_pdf(&scene, &fonts) {
-                Ok(bytes) => {
-                    let out_path = out_dir.join(format!("{stem}.pdf"));
-                    if let Err(e) = std::fs::write(&out_path, &bytes) {
-                        eprintln!("Write failed: {e}");
+            "pdf" => {
+                let res = if handout {
+                    compile_handout_pdf(&scene, &fonts)
+                } else {
+                    compile_pdf(&scene, &fonts)
+                };
+                match res {
+                    Ok(bytes) => {
+                        let fname = if handout {
+                            format!("{stem}_handout.pdf")
+                        } else {
+                            format!("{stem}.pdf")
+                        };
+                        let out_path = out_dir.join(fname);
+                        if let Err(e) = std::fs::write(&out_path, &bytes) {
+                            eprintln!("Write failed: {e}");
+                            return ExitCode::FAILURE;
+                        }
+                        record_output(&mut json_outputs, "pdf", &out_path, bytes.len(), as_json);
+                    }
+                    Err(e) => {
+                        eprintln!("PDF error: {e}");
                         return ExitCode::FAILURE;
                     }
-                    record_output(&mut json_outputs, "pdf", &out_path, bytes.len(), as_json);
                 }
-                Err(e) => {
-                    eprintln!("PDF error: {e}");
-                    return ExitCode::FAILURE;
-                }
-            },
+            }
             "png" => {
                 #[cfg(feature = "png")]
                 {
@@ -711,6 +728,146 @@ fn cmd_inspect_pptx(args: &[String]) -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+fn cmd_import_pptx(args: &[String]) -> ExitCode {
+    let mut input: Option<PathBuf> = None;
+    let mut out_path: Option<PathBuf> = None;
+    let mut fmt_opt: Option<ImportFormat> = None;
+    let mut theme_override: Option<String> = None;
+    let mut as_json = false;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "-o" | "--out" => {
+                i += 1;
+                if let Some(p) = args.get(i) {
+                    out_path = Some(PathBuf::from(p));
+                }
+            }
+            "-f" | "--format" => {
+                i += 1;
+                let Some(raw) = args.get(i) else {
+                    eprintln!("Missing value for --format (expected kd or md)");
+                    return ExitCode::FAILURE;
+                };
+                match ImportFormat::parse(raw) {
+                    Some(f) => fmt_opt = Some(f),
+                    None => {
+                        eprintln!("Unknown import format '{raw}' (expected kd or md)");
+                        return ExitCode::FAILURE;
+                    }
+                }
+            }
+            "--theme" => {
+                i += 1;
+                if let Some(t) = args.get(i) {
+                    theme_override = Some(t.clone());
+                }
+            }
+            "--json" => as_json = true,
+            a if !a.starts_with('-') && input.is_none() => input = Some(PathBuf::from(a)),
+            other => {
+                eprintln!("Unknown import-pptx option: {other}");
+                return ExitCode::FAILURE;
+            }
+        }
+        i += 1;
+    }
+
+    let Some(src_path) = input else {
+        eprintln!(
+            "Usage: kerndeck import-pptx <deck.pptx> [-o <out.kd|out.md>] [--format kd|md] [--theme <name>] [--json]"
+        );
+        return ExitCode::FAILURE;
+    };
+
+    let fmt = fmt_opt.unwrap_or_else(|| {
+        out_path
+            .as_ref()
+            .and_then(|p| p.extension().and_then(|e| e.to_str()))
+            .map(|e| e.to_ascii_lowercase())
+            .filter(|e| e == "md" || e == "markdown")
+            .map(|_| ImportFormat::Markdown)
+            .unwrap_or(ImportFormat::Kd)
+    });
+
+    let bytes = match std::fs::read(&src_path) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("Failed to read {}: {e}", src_path.display());
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let (deck, source) = match import_pptx_to_source(&bytes, fmt, theme_override.as_deref()) {
+        Ok(res) => res,
+        Err(e) => {
+            eprintln!("Failed to import {}: {e}", src_path.display());
+            return ExitCode::FAILURE;
+        }
+    };
+
+    if let Some(op) = &out_path {
+        if let Some(parent) = op.parent()
+            && !parent.as_os_str().is_empty()
+            && let Err(e) = std::fs::create_dir_all(parent)
+        {
+            eprintln!("Failed to create {}: {e}", parent.display());
+            return ExitCode::FAILURE;
+        }
+        if let Err(e) = std::fs::write(op, &source) {
+            eprintln!("Failed to write {}: {e}", op.display());
+            return ExitCode::FAILURE;
+        }
+    }
+
+    let fmt_str = match fmt {
+        ImportFormat::Kd => "kd",
+        ImportFormat::Markdown => "md",
+    };
+    let table_count: usize = deck
+        .slides
+        .iter()
+        .flat_map(|s| s.blocks.iter())
+        .filter(|b| matches!(b, ImportedBlock::Table(_)))
+        .count();
+    let notes_count: usize = deck.slides.iter().filter(|s| s.notes.is_some()).count();
+    let effective_theme = theme_override.as_deref().unwrap_or(&deck.theme_name);
+
+    if as_json {
+        let mut fields = vec![
+            ("input", Json::str(src_path.display().to_string())),
+            ("format", Json::str(fmt_str)),
+            ("theme", Json::str(effective_theme)),
+            ("title", Json::str(&deck.title)),
+            ("slides", Json::Number(deck.slides.len() as f64)),
+            ("tables", Json::Number(table_count as f64)),
+            ("notes_slides", Json::Number(notes_count as f64)),
+            ("bytes", Json::Number(source.len() as f64)),
+        ];
+        if let Some(op) = &out_path {
+            fields.push(("output", Json::str(op.display().to_string())));
+        } else {
+            fields.push(("source", Json::str(&source)));
+        }
+        println!("{}", Json::obj(fields).to_pretty_string());
+    } else if let Some(op) = &out_path {
+        println!(
+            "Imported {} ({} slide(s), {} table(s), {} notes, theme '{}') -> {} ({:.1} KB)",
+            src_path.display(),
+            deck.slides.len(),
+            table_count,
+            notes_count,
+            effective_theme,
+            op.display(),
+            source.len() as f64 / 1024.0
+        );
+    } else {
+        print!("{source}");
+    }
+    ExitCode::SUCCESS
 }
 
 fn record_output(list: &mut Vec<Json>, fmt: &str, path: &Path, bytes: usize, quiet: bool) {
@@ -1383,7 +1540,7 @@ mod tests {
 
     #[test]
     fn cli_version_matches_cargo_package_version() {
-        assert_eq!(VERSION, "6.3.0");
+        assert_eq!(VERSION, "6.4.0");
     }
 
     #[test]
@@ -1407,7 +1564,7 @@ mod tests {
         let deck_path = dir.join("sample.kd");
         std::fs::write(
             &deck_path,
-            "doc { kind: deck theme: executive size: 16:9 title: \"Test\" }\nslide \"S1\" { text \"Hello\" }\n",
+            "doc { kind: deck theme: executive size: 16:9 title: \"Test\" }\nslide \"S1\" {\n  notes: \"Presenter talking point for S1.\"\n  text \"Hello\"\n}\n",
         )
         .expect("write sample kd");
 
@@ -1443,15 +1600,68 @@ mod tests {
         assert!(out_dir.join("sample.pdf").exists());
         assert!(out_dir.join("sample_p01.svg").exists());
 
+        // `--handout` emits portrait A4 Speaker-Notes Handout PDF (`sample_handout.pdf`)
+        let handout_args = vec![
+            deck_path.display().to_string(),
+            "-o".to_string(),
+            out_dir.display().to_string(),
+            "-f".to_string(),
+            "pdf".to_string(),
+            "--handout".to_string(),
+        ];
+        assert_eq!(cmd_build(&handout_args), ExitCode::SUCCESS);
+        let handout_pdf = out_dir.join("sample_handout.pdf");
+        assert!(handout_pdf.exists());
+        let handout_bytes = std::fs::read(&handout_pdf).expect("read handout pdf");
+        assert!(verify_pdf_structure(&handout_bytes).is_ok());
+
         // `inspect-pptx` succeeds on valid deck (text & JSON) and rejects corrupt zip cleanly
         let pptx_str = out_dir.join("sample.pptx").display().to_string();
         assert_eq!(
             cmd_inspect_pptx(&[pptx_str.clone(), "--json".to_string()]),
             ExitCode::SUCCESS
         );
-        assert_eq!(cmd_inspect_pptx(&[pptx_str]), ExitCode::SUCCESS);
+        assert_eq!(cmd_inspect_pptx(std::slice::from_ref(&pptx_str)), ExitCode::SUCCESS);
         assert_eq!(
             cmd_inspect_pptx(&[corrupt_pptx.display().to_string()]),
+            ExitCode::FAILURE
+        );
+
+        // `import-pptx` reverse-imports into .kd and .md (with theme restyle) and rejects corrupt zip
+        let imported_kd = dir.join("imported.kd");
+        let imported_md = dir.join("imported.md");
+        assert_eq!(
+            cmd_import_pptx(&[
+                pptx_str.clone(),
+                "-o".to_string(),
+                imported_kd.display().to_string(),
+                "--theme".to_string(),
+                "keynote-dark".to_string(),
+                "--json".to_string(),
+            ]),
+            ExitCode::SUCCESS
+        );
+        assert!(imported_kd.exists());
+        let kd_text = std::fs::read_to_string(&imported_kd).expect("read imported kd");
+        assert!(kd_text.contains("theme: keynote-dark"));
+        assert!(kd_text.contains("Presenter talking point for S1."));
+        assert_eq!(cmd_eval(&[imported_kd.display().to_string()]), ExitCode::SUCCESS);
+
+        assert_eq!(
+            cmd_import_pptx(&[
+                pptx_str,
+                "-o".to_string(),
+                imported_md.display().to_string(),
+            ]),
+            ExitCode::SUCCESS
+        );
+        assert!(imported_md.exists());
+        let md_text = std::fs::read_to_string(&imported_md).expect("read imported md");
+        assert!(md_text.contains("<!-- notes:"));
+        assert_eq!(cmd_eval(&[imported_md.display().to_string()]), ExitCode::SUCCESS);
+
+        assert_eq!(
+            cmd_import_pptx(&[corrupt_pptx.display().to_string()]),
             ExitCode::FAILURE
         );
 

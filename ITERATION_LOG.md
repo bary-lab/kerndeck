@@ -602,3 +602,19 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - Removed `tags: ["v*"]` from `.github/workflows/ci.yml` so tag pushes only invoke `release.yml` without duplicating macOS CI runs.
   - Added live Mermaid architecture slide to `examples/10_dev_keynote_code.md` (5 slides, 0 defects, 100/100 score) and rendered `assets/showcase_dev_mermaid_p03.png`.
 - **Verification & Metrics:** 74 full / 73 lite workspace tests passing (`RUSTFLAGS="-D warnings"`), `clippy --all-targets -D warnings` clean across default & `--no-default-features`, `release-lite` binary footprint strictly sub-1 MB at **`934,928` bytes (`0.89 MB`)** lite / **`1,018,832` bytes (`0.97 MB`)** full, all 9 release gates passed across all 10 showcases (53 pages).
+
+---
+
+## v6.4.0 — Corporate `.pptx` Reverse-Importer (`import-pptx`), Portrait A4 Presenter Handout PDF (`--handout`) & Verified 1-Line Installers
+- **Corporate `.pptx` Reverse-Importer (`crates/kerndeck-pptx/src/import.rs`, `crates/kerndeck-core/src/xml.rs`, `kerndeck-cli`):**
+  - Added pure-Rust, zero-new-dependency `import_pptx_deck` / `import_pptx_to_source` and CLI subcommand `kerndeck import-pptx <deck.pptx> [-o <out.kd|out.md>] [--format kd|md] [--theme <name>] [--json]`.
+  - Parses OOXML `ppt/presentation.xml` + `presentation.xml.rels` slide ordering & aspect ratio (`16:9` / `4:3`), `docProps/core.xml`, `ppt/theme/theme1.xml`, `ppt/slides/slide*.xml` (titles, kickers, subtitles, wrapped paragraphs, `<a:buChar>`/`<a:buAutoNum>` bullet lists, spatial heading-to-table title matching, native `<a:tbl>` tables, `<p:transition>` animations, footer chrome extraction), and `ppt/notesSlides/notesSlide*.xml` speaker notes.
+  - Emits clean, zero-overflow, immediately recompilable `.kd` DSL or Markdown `.md` (with automatic 2-column side-by-side grid layout for text + tables and `--theme` live restyling).
+- **Presenter Speaker-Notes Handout PDF (`kerndeck build ... -f pdf --handout`):**
+  - Added `compile_handout_pdf` / `render_handout_pdf` in `crates/kerndeck-pdf` exporting print-grade portrait A4 (`595.28 × 841.89` pt) PDF 1.7 pages using lossless PDF **Form XObjects** (`/Subtype /Form`) for the framed 16:9 vector slide on the upper half + structured Speaker Notes panel (accent title bar, optional transition pill, CJK+Latin wrapped speaker notes, subtle ruled annotation lines, header/footer) below.
+  - Embedded shared subsetted TrueType `CIDFontType2` + `ToUnicode` CMaps across both slide Form XObjects and presenter notes; verified via `pdftotext -enc UTF-8` that both slide text and bilingual CJK+Latin speaker notes are 100% searchable.
+- **One-Command SHA-256 Verified Installers (`install.sh` & `install.ps1`):**
+  - Added POSIX `install.sh` (`macos-arm64` & `linux-x86_64`, `sh -n` verified) and Windows `install.ps1` (`windows-x86_64`), both strictly verifying `SHA256SUMS.txt` prior to extraction and installation into `~/.local/bin` (`%USERPROFILE%\.local\bin`).
+- **Visual Showcase & Verification:**
+  - Generated and visually verified `assets/showcase_import_restyle_v64.png` demonstrating live corporate `executive` `.pptx` → `kerndeck import-pptx --theme keynote-dark` (0 defects, 100/100) → `kerndeck build -f pdf --handout` A4 vector handout pipeline.
+  - **Metrics:** 79 full / 78 lite workspace tests passing (`RUSTFLAGS="-D warnings"`), `clippy --all-targets -D warnings` clean across default & `--no-default-features`, `release-lite` binary footprint **`968,320` bytes (`945.6 KB` / `0.92 MB`)** lite (strictly `< 1 MB`) and **`1,052,224` bytes (`1,027.6 KB` / `1.00 MB`)** full (`<= 1.05 MB`), cold start median `2.02 ms`, all 9 release gates passed.

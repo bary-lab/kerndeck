@@ -8,11 +8,17 @@ use kerndeck_core::Scene;
 use kerndeck_font::FontRegistry;
 
 pub use verify::{PdfAudit, verify_pdf_structure};
-pub use writer::render_scene_pdf;
+pub use writer::{render_handout_pdf, render_scene_pdf};
 
 /// Compile a `Scene` into a vector print-grade PDF byte buffer.
 pub fn compile_pdf(scene: &Scene, fonts: &FontRegistry) -> Result<Vec<u8>, String> {
     render_scene_pdf(scene, fonts)
+}
+
+/// Compile a `Scene` into a portrait A4 Presenter Speaker-Notes Handout PDF 1.7 byte buffer
+/// (lossless 16:9 vector slide framed on upper half + structured Speaker Notes & ruled lines below).
+pub fn compile_handout_pdf(scene: &Scene, fonts: &FontRegistry) -> Result<Vec<u8>, String> {
+    render_handout_pdf(scene, fonts)
 }
 
 #[cfg(test)]
@@ -97,6 +103,93 @@ slide "Financial Telemetry & 业绩总览" {
                 assert!(
                     txt.contains("中英混排") || txt.contains("业绩总览"),
                     "missing CJK text in pdftotext (ToUnicode check): {txt}"
+                );
+            }
+        }
+        let _ = std::fs::remove_file(&tmp);
+    }
+
+    #[test]
+    fn generates_searchable_portrait_a4_presenter_handout_pdf_with_notes() {
+        let src = r##"
+doc {
+  kind: deck
+  theme: executive
+  size: 16:9
+  title: "Q4 Presenter Handout Deck"
+  author: "KernDeck Lab"
+  transition: fade
+}
+slide cover {
+  kicker: "BOARD BRIEFING"
+  title: "Executive Keynote Slide"
+  subtitle: "Vector Form XObject Handout"
+  notes: "Opening script: welcome investors and emphasize 380% YoY ARR growth (强调业绩增长)."
+}
+slide "Architecture Highlights" {
+  kicker: "01 · ENGINE"
+  transition: push
+  notes: "Pause on the sub-1MB binary footprint and mention deterministic CJK typesetting."
+  bullets {
+    - "Single static binary with zero runtime dependencies"
+    - "Native editable PPTX, vector PDF, SVG & PNG"
+  }
+}
+"##;
+        let doc = parse_document(src).expect("parse");
+        let fonts = FontRegistry::load_system();
+        let scene = layout_document(&doc, &fonts);
+        let pdf = compile_handout_pdf(&scene, &fonts).expect("compile handout pdf");
+
+        let audit = verify_pdf_structure(&pdf).expect("valid handout PDF structure");
+        assert_eq!(audit.page_count, 2);
+
+        let pdf_ascii = String::from_utf8_lossy(&pdf);
+        assert!(
+            pdf_ascii.contains("/MediaBox [0 0 595.28 841.89]"),
+            "expected portrait A4 MediaBox"
+        );
+        assert!(
+            pdf_ascii.contains("/Subtype /Form"),
+            "expected lossless vector Form XObject for framed slide"
+        );
+
+        let tmp = std::env::temp_dir().join(format!(
+            "kerndeck_v64_handout_test_{}.pdf",
+            std::process::id()
+        ));
+        std::fs::write(&tmp, &pdf).expect("write temp handout pdf");
+
+        if let Ok(out) = Command::new("pdftotext")
+            .args(["-enc", "UTF-8"])
+            .arg(&tmp)
+            .arg("-")
+            .output()
+            && out.status.success()
+        {
+            let txt = String::from_utf8_lossy(&out.stdout);
+            if fonts.has_truetype(kerndeck_font::FontSlot::LatinSansRegular) {
+                assert!(
+                    txt.contains("Executive Keynote Slide"),
+                    "missing slide title text inside Form XObject: {txt}"
+                );
+                assert!(
+                    txt.contains("SPEAKER NOTES"),
+                    "missing SPEAKER NOTES header in handout: {txt}"
+                );
+                assert!(
+                    txt.contains("380% YoY ARR growth"),
+                    "missing Latin speaker notes in handout: {txt}"
+                );
+                assert!(
+                    txt.contains("sub-1MB binary footprint"),
+                    "missing slide 2 speaker notes in handout: {txt}"
+                );
+            }
+            if fonts.has_cjk_truetype() {
+                assert!(
+                    txt.contains("强调业绩增长"),
+                    "missing CJK speaker notes in handout pdftotext: {txt}"
                 );
             }
         }
