@@ -82,7 +82,11 @@ slide "Financial Telemetry & 业绩总览" {
             let info = String::from_utf8_lossy(&out.stdout);
             assert!(info.contains("Pages:") && info.contains("2"), "pdfinfo: {info}");
         }
-        if let Ok(out) = Command::new("pdftotext").arg(&tmp).arg("-").output()
+        if let Ok(out) = Command::new("pdftotext")
+            .args(["-enc", "UTF-8"])
+            .arg(&tmp)
+            .arg("-")
+            .output()
             && out.status.success()
         {
             let txt = String::from_utf8_lossy(&out.stdout);

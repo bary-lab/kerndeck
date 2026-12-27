@@ -1258,7 +1258,7 @@ mod tests {
 
     #[test]
     fn cli_version_matches_cargo_package_version() {
-        assert_eq!(VERSION, "6.1.0");
+        assert_eq!(VERSION, "6.1.1");
     }
 
     #[test]

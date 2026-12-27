@@ -568,3 +568,9 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - Added `.github/workflows/ci.yml` (`ubuntu-latest` with `fonts-dejavu-core fonts-liberation`, `macos-latest`, `windows-latest`) running `clippy`, `test` (both default & `--no-default-features`), and `release-lite` smoke builds.
   - Added `.github/workflows/release.yml` building `macos-arm64`, `linux-x86_64`, and `windows-x86_64` archives + `SHA256SUMS.txt` and publishing via `softprops/action-gh-release@v2` on `v*` tags.
 - **Verification & Metrics:** 66 full / 65 lite workspace tests passing (`RUSTFLAGS="-D warnings"`), `clippy --all-targets -D warnings` clean across both feature sets, `release-lite` binary footprint **`868,400` bytes (`0.83 MB`)** lite / **`935,776` bytes (`0.89 MB`)** full, all 9 release gates passed.
+
+---
+
+## v6.1.1 — Windows Poppler UTF-8 PDF Extraction Fix & Prebuilt Release Trigger
+- **Windows CI Fix (`crates/kerndeck-pdf`):** Passed explicit `"-enc", "UTF-8"` to all Poppler `pdftotext` invocations (`crates/kerndeck-pdf/src/lib.rs` and `crates/kerndeck-pdf/tests/showcase_pdf.rs`) so Windows Poppler extracts embedded CJK + Unicode glyphs as UTF-8 instead of defaulting to Latin1/CP1252; hardened `pdfinfo` stderr and line-ending assertions across all 3 CI OSes.
+- **Release Pipeline Trigger:** Bumped workspace & SDK versions to `6.1.1`, pushed `origin main` first, and pushed annotated tag `v6.1.1` separately so GitHub Actions triggers both 3-OS `CI` and `Release` prebuilt binary workflows.
