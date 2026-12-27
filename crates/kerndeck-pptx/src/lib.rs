@@ -10,7 +10,7 @@ pub mod zip;
 
 pub use import::extract_brand_from_pptx;
 pub use ooxml::{PptxOptions, compile_pptx, compile_pptx_with_options};
-pub use verify::{PptxAudit, verify_pptx_package};
+pub use verify::{PptxAudit, PptxInspection, inspect_pptx_archive, verify_pptx_package};
 pub use zip::{ZipEntry, read_zip_entries};
 
 #[cfg(test)]

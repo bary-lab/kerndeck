@@ -13,7 +13,8 @@ use kerndeck_font::FontRegistry;
 use kerndeck_layout::{ThemeCatalog, layout_document};
 use kerndeck_pdf::{compile_pdf, verify_pdf_structure};
 use kerndeck_pptx::{
-    PptxOptions, compile_pptx_with_options, extract_brand_from_pptx, verify_pptx_package,
+    PptxOptions, compile_pptx_with_options, extract_brand_from_pptx, inspect_pptx_archive,
+    verify_pptx_package,
 };
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -46,6 +47,7 @@ fn main() -> ExitCode {
         "eval" => cmd_eval(&args[1..]),
         "build" => cmd_build(&args[1..]),
         "inspect" => cmd_inspect(&args[1..]),
+        "inspect-pptx" => cmd_inspect_pptx(&args[1..]),
         "init" => cmd_init(&args[1..]),
         "fmt" => cmd_fmt(&args[1..]),
         "convert" => cmd_convert(&args[1..]),
@@ -79,6 +81,7 @@ USAGE:\n\
   kerndeck eval    <in.kd|md> [OPTIONS] Audit layout (overflow/overlap/margin/font/WCAG)\n\
   kerndeck convert <in.md> [-o out.kd]  Convert Markdown deck/report into editable .kd source\n\
   kerndeck inspect <file.pptx|pdf>      Validate OOXML/PDF compliance and print stats\n\
+  kerndeck inspect-pptx <file.pptx>     Deep audit any .pptx (theme, fonts, shapes, transitions)\n\
   kerndeck init    <template> [out.kd]  Scaffold starter deck/report/keynote/strategy\n\
   kerndeck fmt     <input.kd> [OPTIONS] Deterministically format .kd source (--write|--check)\n\
   kerndeck diff    <old.kd> <new.kd>    Compare QA defects, whitespace & layout shifts (--json)\n\
@@ -516,6 +519,7 @@ fn cmd_inspect(args: &[String]) -> ExitCode {
                         ("zip_entries", Json::Number(audit.total_entries as f64)),
                         ("slides", Json::Number(audit.slide_count as f64)),
                         ("shapes", Json::Number(audit.shape_count as f64)),
+                        ("connectors", Json::Number(audit.connector_count as f64)),
                         ("text_boxes", Json::Number(audit.text_box_count as f64)),
                         ("native_tables", Json::Number(audit.native_table_count as f64)),
                         ("native_charts", Json::Number(audit.native_chart_count as f64)),
@@ -523,6 +527,7 @@ fn cmd_inspect(args: &[String]) -> ExitCode {
                         ("groups", Json::Number(audit.group_count as f64)),
                         ("images", Json::Number(audit.image_count as f64)),
                         ("notes_slides", Json::Number(audit.notes_count as f64)),
+                        ("transitions", Json::Number(audit.transition_count as f64)),
                     ]);
                     println!("{}", j.to_pretty_string());
                 } else {
@@ -585,6 +590,126 @@ fn cmd_inspect(args: &[String]) -> ExitCode {
     } else {
         eprintln!("Unsupported file format (expected .pptx or .pdf)");
         ExitCode::FAILURE
+    }
+}
+
+fn cmd_inspect_pptx(args: &[String]) -> ExitCode {
+    let as_json = args.iter().any(|a| a == "--json");
+    let Some(path) = args.iter().find(|a| !a.starts_with('-')) else {
+        eprintln!("Usage: kerndeck inspect-pptx <file.pptx> [--json]");
+        return ExitCode::FAILURE;
+    };
+    let bytes = match std::fs::read(path) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("Failed to read {path}: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    match inspect_pptx_archive(&bytes) {
+        Ok(info) => {
+            let a = &info.audit;
+            if as_json {
+                let theme_json = if let Some(b) = &info.brand {
+                    Json::obj(vec![
+                        ("name", Json::str(&b.name)),
+                        ("is_dark", Json::Bool(b.is_dark)),
+                        ("bg", Json::str(&b.bg)),
+                        ("surface", Json::str(&b.surface)),
+                        ("ink", Json::str(&b.ink)),
+                        ("accent", Json::str(&b.accent)),
+                        ("accent_secondary", Json::str(&b.accent_secondary)),
+                        (
+                            "major_font",
+                            info.major_font
+                                .as_deref()
+                                .map_or(Json::Null, Json::str),
+                        ),
+                        (
+                            "minor_font",
+                            info.minor_font
+                                .as_deref()
+                                .map_or(Json::Null, Json::str),
+                        ),
+                        (
+                            "chart_palette",
+                            Json::Array(b.chart_palette.iter().map(Json::str).collect()),
+                        ),
+                    ])
+                } else {
+                    Json::Null
+                };
+                let payload = Json::obj(vec![
+                    ("file", Json::str(path)),
+                    ("valid_zip", Json::Bool(true)),
+                    ("valid_xml", Json::Bool(true)),
+                    ("valid_opc", Json::Bool(info.valid_opc)),
+                    ("bytes", Json::Number(info.bytes as f64)),
+                    ("zip_entries", Json::Number(a.total_entries as f64)),
+                    ("slides", Json::Number(a.slide_count as f64)),
+                    ("shapes", Json::Number(a.shape_count as f64)),
+                    ("connectors", Json::Number(a.connector_count as f64)),
+                    ("text_boxes", Json::Number(a.text_box_count as f64)),
+                    ("native_tables", Json::Number(a.native_table_count as f64)),
+                    ("native_charts", Json::Number(a.native_chart_count as f64)),
+                    ("embedded_xlsx", Json::Number(a.embedded_xlsx_count as f64)),
+                    ("groups", Json::Number(a.group_count as f64)),
+                    ("images", Json::Number(a.image_count as f64)),
+                    ("notes_slides", Json::Number(a.notes_count as f64)),
+                    ("transitions", Json::Number(a.transition_count as f64)),
+                    ("theme", theme_json),
+                    (
+                        "warnings",
+                        Json::Array(info.warnings.iter().map(Json::str).collect()),
+                    ),
+                ]);
+                println!("{}", payload.to_pretty_string());
+            } else {
+                let status = if info.valid_opc { "VALID OPC" } else { "VALID ZIP/XML (WARNINGS)" };
+                println!(
+                    "PPTX AUDIT [{status}]: {} ({:.1} KB, {} ZIP entries)",
+                    path,
+                    info.bytes as f64 / 1024.0,
+                    a.total_entries
+                );
+                println!(
+                    "  Slides: {} | Shapes: {} ({} connectors) | TextBoxes: {} | Groups: {} | Transitions: {}",
+                    a.slide_count,
+                    a.shape_count,
+                    a.connector_count,
+                    a.text_box_count,
+                    a.group_count,
+                    a.transition_count
+                );
+                println!(
+                    "  Tables: {} | Native Charts: {} ({} embedded .xlsx) | Images: {} | Notes: {}",
+                    a.native_table_count,
+                    a.native_chart_count,
+                    a.embedded_xlsx_count,
+                    a.image_count,
+                    a.notes_count
+                );
+                if let Some(b) = &info.brand {
+                    println!(
+                        "  Theme: '{}' ({}) | bg={} accent={} | Fonts: major='{}' minor='{}'",
+                        b.name,
+                        if b.is_dark { "dark" } else { "light" },
+                        b.bg,
+                        b.accent,
+                        info.major_font.as_deref().unwrap_or("unknown"),
+                        info.minor_font.as_deref().unwrap_or("unknown")
+                    );
+                }
+                for w in &info.warnings {
+                    println!("  Warning: {w}");
+                }
+            }
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("PPTX AUDIT FAILED: {e}");
+            ExitCode::FAILURE
+        }
     }
 }
 
@@ -1258,7 +1383,7 @@ mod tests {
 
     #[test]
     fn cli_version_matches_cargo_package_version() {
-        assert_eq!(VERSION, "6.2.0");
+        assert_eq!(VERSION, "6.3.0");
     }
 
     #[test]
@@ -1317,6 +1442,18 @@ mod tests {
         assert!(out_dir.join("sample.pptx").exists());
         assert!(out_dir.join("sample.pdf").exists());
         assert!(out_dir.join("sample_p01.svg").exists());
+
+        // `inspect-pptx` succeeds on valid deck (text & JSON) and rejects corrupt zip cleanly
+        let pptx_str = out_dir.join("sample.pptx").display().to_string();
+        assert_eq!(
+            cmd_inspect_pptx(&[pptx_str.clone(), "--json".to_string()]),
+            ExitCode::SUCCESS
+        );
+        assert_eq!(cmd_inspect_pptx(&[pptx_str]), ExitCode::SUCCESS);
+        assert_eq!(
+            cmd_inspect_pptx(&[corrupt_pptx.display().to_string()]),
+            ExitCode::FAILURE
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }

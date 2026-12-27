@@ -5,7 +5,7 @@ use crate::ast::*;
 use crate::csv::populate_chart_from_csv;
 use crate::math::{render_inline_math, render_latex_expr};
 use crate::parser::{ParseError, parse_document};
-use kerndeck_core::{DocKind, ImageFit, PageSize};
+use kerndeck_core::{DocKind, ImageFit, PageSize, SlideTransition};
 
 /// Auto-detect `.md`/`.markdown` vs `.kd` DSL and parse into a unified `Document`.
 pub fn parse_auto(src: &str, path_hint: Option<&str>) -> Result<Document, ParseError> {
@@ -130,6 +130,11 @@ fn parse_frontmatter(fm: &str, doc: &mut Document) {
             "font_scale" => {
                 if let Ok(v) = val.parse::<f32>() {
                     doc.font_scale = v.clamp(0.65, 1.5);
+                }
+            }
+            "transition" => {
+                if let Some(tr) = SlideTransition::parse(&val) {
+                    doc.transition = tr;
                 }
             }
             _ => {}
@@ -346,6 +351,8 @@ fn parse_md_blocks(
                 if let Some(node) = parse_md_kpi_fence(&raw_body) {
                     nodes.push(node);
                 }
+            } else if is_mermaid_fence(hdr) {
+                nodes.push(parse_md_mermaid_fence(hdr, raw_body));
             } else {
                 nodes.push(parse_md_code_fence(hdr, raw_body));
             }
@@ -770,9 +777,34 @@ fn parse_slide_comment_directives(inner: &str, slide: &mut SlideNode) {
             "notes" => slide.notes = Some(val),
             "bg" => slide.bg_override = Some(val),
             "bg_image" => slide.bg_image = Some(val),
+            "transition" => {
+                if let Some(tr) = SlideTransition::parse(&val) {
+                    slide.transition = Some(tr);
+                }
+            }
             _ => {}
         }
     }
+}
+
+fn is_mermaid_fence(hdr: &str) -> bool {
+    let first = hdr.split_whitespace().next().unwrap_or("");
+    first.eq_ignore_ascii_case("mermaid") || first.eq_ignore_ascii_case("diagram")
+}
+
+fn parse_md_mermaid_fence(hdr: &str, source: String) -> Node {
+    let rest = hdr
+        .split_once(char::is_whitespace)
+        .map(|(_, r)| r.trim())
+        .unwrap_or("");
+    let title = extract_kv_attr(rest, "title").unwrap_or_default();
+    let height = extract_f32_attr(rest, "height");
+    Node::Diagram(DiagramNode {
+        title,
+        source,
+        height,
+        grow: 1.0,
+    })
 }
 
 fn parse_md_chart_fence(spec: &str, csv_body: &str) -> Node {

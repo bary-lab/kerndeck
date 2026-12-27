@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kerndeck"
-version = "6.2.0"
+version = "6.3.0"
 description = "Sub-1MB pure-Rust AI-native commercial PPTX, PDF, PNG & SVG typesetting engine — Python SDK"
 readme = "../../README.md"
 license = { text = "MIT" }

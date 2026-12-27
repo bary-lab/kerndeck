@@ -143,4 +143,32 @@ SELECT COUNT(*) FROM runs WHERE ok = TRUE;
         assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
         assert!(png.len() > 10_000, "unexpected code slide PNG size: {}", png.len());
     }
+
+    #[test]
+    fn renders_mermaid_diagram_with_diamond_cylinder_and_subgraphs_to_png() {
+        let md = r#"---
+kind: deck
+theme: keynote-dark
+title: "PNG Mermaid Test"
+---
+# Architecture Diagram
+
+```mermaid title="Pipeline"
+flowchart LR
+  subgraph Core["Engine"]
+    A[Input] -->|Parse| B(AST)
+    B --> C{Valid?}
+    C -.->|Fix| B
+  end
+  C -->|Yes| D[(Store)]
+```
+"#;
+        let doc = kerndeck_dsl::parse_markdown(md).expect("parse md");
+        let fonts = FontRegistry::load_system();
+        let scene = layout_document(&doc, &fonts);
+        assert_eq!(scene.pages.len(), 1);
+        let png = render_page_png(&scene.pages[0], &fonts, 1.2);
+        assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+        assert!(png.len() > 10_000, "unexpected mermaid PNG size: {}", png.len());
+    }
 }

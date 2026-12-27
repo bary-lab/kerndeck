@@ -60,9 +60,9 @@
 
 ---
 
-## 商业级实战大样本（10 份源码 · 52 页全覆盖 · 全部 0 缺陷人工审稿）
+## 商业级实战大样本（10 份源码 · 53 页全覆盖 · 全部 0 缺陷人工审稿）
 
-仓库 [`examples/`](examples/) 内置 10 份商业与开发者示范文件，全部通过 `kerndeck eval` **0 缺陷满分**、OOXML 严格结构校验及 Poppler 中英文 PDF 文本抽取验证：
+仓库 [`examples/`](examples/) 内置 10 份商业与开发者示范文件，全部通过 `kerndeck eval` **0 缺陷满分**、OOXML 严格结构校验（`inspect` / `inspect-pptx`）及 Poppler 中英文 PDF 文本抽取验证：
 
 | 示范案例 | 源码文件 | 页数 | 核心特性覆盖 | 主题 |
 | :--- | :--- | :-: | :--- | :--- |
@@ -72,24 +72,24 @@
 | **4. 机构级战略与 EBITDA 价值桥分析报告** | [`examples/06_consulting_strategy_bridge.kd`](examples/06_consulting_strategy_bridge.kd) | 8 | 可点击 `toc`、麦肯锡 `waterfall` 瀑布桥、气泡 `scatter`、`progress`、`quote`、原生 `image`、SQL+Rust `code`、`link` | `financial` |
 | **5. 标准 Markdown 直出路演 Deck（零 DSL 门槛）** | [`examples/08_markdown_pitch.md`](examples/08_markdown_pitch.md) | 4 | 标准 `.md` Frontmatter、GFM 表格、CSV 柱状图、LaTeX 数学公式、GitHub 标注 | `executive` |
 | **6. 通用商业信息图、SVG 矢量与全屏摄影封面** | [`examples/09_infographics_svg_hero.kd`](examples/09_infographics_svg_hero.kd) | 4 | 全屏 `bg_image` 封面、漏斗图 `funnel`、6 轴雷达图 `radar`、甘特图 `gantt`、SVG 嵌入、18 矢量图标 | `executive` |
-| **7. 开发者 Keynote：多栏 Markdown + 8 语言代码高亮** | [`examples/10_dev_keynote_code.md`](examples/10_dev_keynote_code.md) | 4 | `::: columns` 2/3 栏排版、Rust/Python/SQL/TS/Go/Bash/JSON/YAML 高亮、`{3,5-7}` 焦点高亮带 | `keynote-dark` |
+| **7. 开发者 Keynote：原生可编辑 Mermaid、多栏与 8 语言代码** | [`examples/10_dev_keynote_code.md`](examples/10_dev_keynote_code.md) | 5 | 原生可编辑 ` ```mermaid ` 架构图（`<p:sp>`+连接器）、`::: columns`、8 语言代码高亮、OOXML 切页动效 | `keynote-dark` |
 | **8. 主题巡礼：`venture` / `ivory` / `swiss`** | [`04_theme_venture.kd`](examples/04_theme_venture.kd)、[`05_theme_ivory.kd`](examples/05_theme_ivory.kd)、[`07_theme_swiss.kd`](examples/07_theme_swiss.kd) | 2+2+2 | 7 套主题完整 WCAG 对比度与四端一致性覆盖 | `venture`, `ivory`, `swiss` |
 
 <table>
   <tr>
+    <td width="50%"><img src="assets/showcase_dev_mermaid_p03.png" alt="原生可编辑 Mermaid 架构流程图" /><br/><sub><b>样本 7（第 3 页）：</b>零依赖原生可编辑 <code>mermaid</code> 架构图（Sugiyama 分层 + 子图 + 循环边，<code>keynote-dark</code>）</sub></td>
     <td width="50%"><img src="assets/showcase_dev_code_p02.png" alt="开发者发布会多栏语法高亮代码" /><br/><sub><b>样本 7（第 2 页）：</b>多栏 Markdown + Rust/Python 焦点高亮带代码块（<code>keynote-dark</code>）</sub></td>
+  </tr>
+  <tr>
     <td width="50%"><img src="assets/showcase_pitch_p01.png" alt="中英双语融资路演封面" /><br/><sub><b>样本 1（第 1 页）：</b>中英双语 B 轮融资路演封面（<code>executive</code>）</sub></td>
-  </tr>
-  <tr>
     <td width="50%"><img src="assets/showcase_pitch_p04.png" alt="技术架构流与代码高亮" /><br/><sub><b>样本 1（第 4 页）：</b>解耦式推理架构流 + Rust 语法高亮代码块（<code>executive</code>）</sub></td>
+  </tr>
+  <tr>
     <td width="50%"><img src="assets/showcase_strategy_p03.png" alt="EBITDA 瀑布价值桥与估值倍数表" /><br/><sub><b>样本 4（第 3 页）：</b>Adjusted EBITDA 瀑布桥 + 同业估值表 + 来源脚注（<code>financial</code>）</sub></td>
-  </tr>
-  <tr>
     <td width="50%"><img src="assets/showcase_strategy_p04.png" alt="气泡前沿图与 OKR 进度条" /><br/><sub><b>样本 4（第 4 页）：</b>多维气泡前沿图 + OKR 进度条 + 衬线拉引语（<code>financial</code>）</sub></td>
-    <td width="50%"><img src="assets/showcase_infographics_p02.png" alt="商业转化漏斗与六轴雷达图" /><br/><sub><b>样本 6（第 2 页）：</b>GTM 销售转化漏斗 + 6 轴能力对比雷达图（<code>executive</code>）</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="assets/showcase_infographics_p03.png" alt="项目甘特图与纯 Rust SVG 矢量嵌入" /><br/><sub><b>样本 6（第 3 页）：</b>2027 甘特排期图 + 纯 Rust 无损 SVG 拓扑嵌入（<code>executive</code>）</sub></td>
+    <td width="50%"><img src="assets/showcase_infographics_p02.png" alt="商业转化漏斗与六轴雷达图" /><br/><sub><b>样本 6（第 2 页）：</b>GTM 销售转化漏斗 + 6 轴能力对比雷达图（<code>executive</code>）</sub></td>
     <td width="50%"><img src="assets/showcase_keynote_p02.png" alt="深色新品发布会主视觉" /><br/><sub><b>样本 3（第 2 页）：</b>径向光晕极简深色新品发布主视觉（<code>keynote-dark</code>）</sub></td>
   </tr>
 </table>
@@ -125,10 +125,10 @@ Expand-Archive -Path kerndeck.zip -DestinationPath . -Force
 
 或使用 Cargo 从源码编译超轻量生产二进制：
 ```bash
-# 全功能档（0.91 MB / 930 KB）：PPTX + 原生图表 + 语法高亮代码 + 矢量 PDF + 多核并行 PNG + SVG + 实时工作台 + Eval/Diff + MCP
+# 全功能档（0.97 MB / 995 KB）：PPTX + 原生图表 + Mermaid 架构图 + 语法高亮 + 切页动效 + 矢量 PDF + 并行 PNG + SVG + 实时工作台 + MCP
 cargo build --profile release-lite -p kerndeck-cli
 
-# 极简轻量档（0.84 MB / 864 KB）：PPTX + 原生图表 + 语法高亮代码 + 矢量 PDF + SVG + Eval/Diff + MCP（裁剪 PNG 光栅化器）
+# 极简轻量档（0.89 MB / 913 KB）：PPTX + 原生图表 + Mermaid 架构图 + 语法高亮 + 切页动效 + 矢量 PDF + SVG + MCP（裁剪 PNG）
 cargo build --profile release-lite -p kerndeck-cli --no-default-features
 ```
 
@@ -166,8 +166,9 @@ cargo build --profile release-lite -p kerndeck-cli --no-default-features
 ./target/release-lite/kerndeck fmt my_board_deck.kd --write
 ./target/release-lite/kerndeck watch my_board_deck.kd -o out/live -f png
 
-# 直接校验生成的 OOXML .pptx（含 native_charts / media）或 PDF 1.7 规范结构
+# 校验生成的 OOXML .pptx / PDF 1.7 或深度审计任意企业 .pptx（配色/字体/图形/动效）
 ./target/release-lite/kerndeck inspect out/pitch/01_ai_infra_pitch_deck.pptx
+./target/release-lite/kerndeck inspect-pptx out/pitch/01_ai_infra_pitch_deck.pptx --json
 ./target/release-lite/kerndeck inspect out/pitch/01_ai_infra_pitch_deck.pdf
 ```
 
@@ -189,7 +190,7 @@ KernDeck 内置零依赖 **MCP JSON-RPC 2.0 stdio 服务**，仅暴露 5 个高�
 ```bash
 ./scripts/check_release_gates.sh
 ```
-自动验证：工作区 71 项单元/8 语言语法高亮/多栏 Markdown/OOXML/原生图表/Poppler PDF/40·100·200 页压测/对抗混沌/无系统字体可移植性/MCP E2E 测试（`-D warnings`）、`clippy --all-targets -D warnings`、轻量档 `<= 1.2 MB`、全功能档 `<= 2.5 MB`、冷启动 `< 20 ms`、`init`/`fmt --check`、全部 10 份示例（52 页）0 缺陷满分以及 Python / Node.js SDK 端到端测试。
+自动验证：工作区 74 项单元/Mermaid 架构图/OOXML 切页动效/`inspect-pptx`/8 语言语法高亮/多栏 Markdown/OOXML/原生图表/Poppler PDF/40·100·200 页压测/对抗混沌/无系统字体可移植性/MCP E2E 测试（`-D warnings`）、`clippy --all-targets -D warnings`、轻量档 `<= 1.2 MB`、全功能档 `<= 2.5 MB`、冷启动 `< 20 ms`、`init`/`fmt --check`、全部 10 份示例（53 页）0 缺陷满分以及 Python / Node.js SDK 端到端测试。
 
 ---
 

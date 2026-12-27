@@ -1,7 +1,7 @@
 //! Recursive-descent lexer & parser for KernDeck `.kd` DSL with friendly line/column diagnostics.
 
 use crate::ast::*;
-use kerndeck_core::{DocKind, PageSize, TextAlign};
+use kerndeck_core::{DocKind, PageSize, SlideTransition, TextAlign};
 use std::collections::HashMap;
 use std::fmt;
 
@@ -638,6 +638,13 @@ impl Parser {
                 "margin" => {
                     doc.margin_override = val.as_f32();
                 }
+                "transition" => {
+                    if let Some(s) = val.as_str()
+                        && let Some(tr) = SlideTransition::parse(&s)
+                    {
+                        doc.transition = tr;
+                    }
+                }
                 _ => {}
             }
             if matches!(self.peek().kind, TokKind::Comma) {
@@ -679,6 +686,11 @@ impl Parser {
         if let Some(sc) = header_attrs.get("font_scale").and_then(AttrVal::as_f32) {
             slide.font_scale = sc.clamp(0.65, 1.5);
         }
+        if let Some(tr_s) = header_attrs.get("transition").and_then(AttrVal::as_str)
+            && let Some(tr) = SlideTransition::parse(&tr_s)
+        {
+            slide.transition = Some(tr);
+        }
 
         self.expect_lbrace()?;
         while !matches!(self.peek().kind, TokKind::RBrace | TokKind::Eof) {
@@ -706,6 +718,13 @@ impl Parser {
                     "font_scale" => {
                         if let Some(v) = val.as_f32() {
                             slide.font_scale = v.clamp(0.65, 1.5);
+                        }
+                    }
+                    "transition" => {
+                        if let Some(s) = val.as_str()
+                            && let Some(tr) = SlideTransition::parse(&s)
+                        {
+                            slide.transition = Some(tr);
                         }
                     }
                     _ => {}
@@ -906,7 +925,25 @@ impl Parser {
             "chart" => self.parse_chart(),
             "table" | "matrix" => self.parse_table(kw == "matrix"),
             "timeline" | "roadmap" => self.parse_timeline(),
-            "flow" | "diagram" | "arch" => self.parse_flow(),
+            "flow" | "arch" => {
+                let attrs = self.parse_inline_attrs()?;
+                self.parse_flow_body(attrs)
+            }
+            "diagram" | "mermaid" => {
+                let attrs = self.parse_inline_attrs()?;
+                if let TokKind::Str(source) = &self.peek().kind {
+                    let source = source.clone();
+                    self.next();
+                    Ok(Node::Diagram(DiagramNode {
+                        title: attrs.get("title").and_then(AttrVal::as_str).unwrap_or_default(),
+                        source,
+                        height: attrs.get("height").and_then(AttrVal::as_f32),
+                        grow: attrs.get("grow").and_then(AttrVal::as_f32).unwrap_or(1.0),
+                    }))
+                } else {
+                    self.parse_flow_body(attrs)
+                }
+            }
             "code" => {
                 let attrs = self.parse_inline_attrs()?;
                 let code = match &self.peek().kind {
@@ -1387,8 +1424,7 @@ impl Parser {
         Ok(Node::Timeline(tl))
     }
 
-    fn parse_flow(&mut self) -> Result<Node, ParseError> {
-        let attrs = self.parse_inline_attrs()?;
+    fn parse_flow_body(&mut self, attrs: HashMap<String, AttrVal>) -> Result<Node, ParseError> {
         let vertical = attrs
             .get("direction")
             .and_then(AttrVal::as_str)

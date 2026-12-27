@@ -1,7 +1,7 @@
 //! Deterministic `.kd` DSL serializer so `eval --autofix` can output clean, re-parseable source.
 
 use crate::ast::*;
-use kerndeck_core::{DocKind, PageSize, TextAlign};
+use kerndeck_core::{DocKind, PageSize, SlideTransition, TextAlign};
 
 fn quote(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
@@ -92,6 +92,9 @@ pub fn serialize_document(doc: &Document) -> String {
     if let Some(m) = doc.margin_override {
         out.push_str(&format!("  margin: {}\n", fmt_num(m as f64)));
     }
+    if doc.transition != SlideTransition::None {
+        out.push_str(&format!("  transition: {}\n", doc.transition.as_str()));
+    }
     out.push_str("}\n");
 
     let kw = if doc.kind == DocKind::Report { "page" } else { "slide" };
@@ -127,6 +130,9 @@ pub fn serialize_document(doc: &Document) -> String {
         }
         if (slide.font_scale - 1.0).abs() > 1e-4 {
             out.push_str(&format!("  font_scale: {}\n", fmt_num(slide.font_scale as f64)));
+        }
+        if let Some(tr) = slide.transition {
+            out.push_str(&format!("  transition: {}\n", tr.as_str()));
         }
         if (slide.gap - 14.0).abs() > 1e-4 {
             out.push_str(&format!("  gap: {}\n", fmt_num(slide.gap as f64)));
@@ -436,6 +442,24 @@ fn serialize_node(node: &Node, out: &mut String, depth: usize) {
             }
             push_indent(out, depth);
             out.push_str("}\n");
+        }
+        Node::Diagram(d) => {
+            out.push_str("diagram");
+            if !d.title.is_empty() {
+                out.push_str(&format!(" title={}", quote(&d.title)));
+            }
+            if let Some(h) = d.height {
+                out.push_str(&format!(" height={}", fmt_num(h as f64)));
+            }
+            if (d.grow - 1.0).abs() > 1e-4 {
+                out.push_str(&format!(" grow={}", fmt_num(d.grow as f64)));
+            }
+            out.push_str(" \"\"\"\n");
+            out.push_str(&d.source);
+            if !d.source.ends_with('\n') {
+                out.push('\n');
+            }
+            out.push_str("\"\"\"\n");
         }
         Node::Code(c) => {
             out.push_str(&format!("code lang={}", quote(&c.lang)));

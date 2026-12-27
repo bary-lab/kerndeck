@@ -1,6 +1,6 @@
 //! Abstract Syntax Tree for KernDeck's compact declarative `.kd` DSL.
 
-use kerndeck_core::{BrandTheme, DocKind, ImageFit, PageSize, TextAlign};
+use kerndeck_core::{BrandTheme, DocKind, ImageFit, PageSize, SlideTransition, TextAlign};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Document {
@@ -17,6 +17,7 @@ pub struct Document {
     pub accent_override: Option<String>,
     pub font_scale: f32,
     pub margin_override: Option<f32>,
+    pub transition: SlideTransition,
     /// Optional base directory for resolving relative `image "..."` / `.kdtheme` paths (not serialized).
     pub base_dir: Option<String>,
     /// Optional runtime corporate brand override (e.g. CLI `--brand company.pptx`, not serialized).
@@ -42,6 +43,7 @@ impl Default for Document {
             accent_override: None,
             font_scale: 1.0,
             margin_override: None,
+            transition: SlideTransition::None,
             base_dir: None,
             brand_override: None,
             slides: Vec::new(),
@@ -94,6 +96,7 @@ pub struct SlideNode {
     pub font_scale: f32,
     pub gap: f32,
     pub notes: Option<String>,
+    pub transition: Option<SlideTransition>,
     pub body: Vec<Node>,
 }
 
@@ -110,6 +113,7 @@ impl Default for SlideNode {
             font_scale: 1.0,
             gap: 14.0,
             notes: None,
+            transition: None,
             body: Vec::new(),
         }
     }
@@ -371,6 +375,14 @@ pub struct FlowNode {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct DiagramNode {
+    pub title: String,
+    pub source: String,
+    pub height: Option<f32>,
+    pub grow: f32,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct CodeNode {
     pub lang: String,
     pub title: String,
@@ -620,6 +632,7 @@ pub enum Node {
     Table(TableNode),
     Timeline(TimelineNode),
     Flow(FlowNode),
+    Diagram(DiagramNode),
     Code(CodeNode),
     Image(ImageNode),
     Quote(QuoteNode),
@@ -648,6 +661,7 @@ impl Node {
             Node::Table(t) => t.grow,
             Node::Timeline(t) => t.grow,
             Node::Flow(f) => f.grow,
+            Node::Diagram(d) => d.grow,
             Node::Code(c) => c.grow,
             Node::Image(img) => img.grow,
             Node::Quote(q) => q.grow,

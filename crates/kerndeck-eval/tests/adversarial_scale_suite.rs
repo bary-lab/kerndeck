@@ -12,7 +12,7 @@ use kerndeck_layout::layout_document;
 use kerndeck_pdf::{compile_pdf, verify_pdf_structure};
 use kerndeck_pptx::{
     PptxOptions, compile_pptx, compile_pptx_with_options, extract_brand_from_pptx,
-    read_zip_entries, verify_pptx_package, zip::ZipWriter,
+    inspect_pptx_archive, read_zip_entries, verify_pptx_package, zip::ZipWriter,
 };
 use std::path::PathBuf;
 
@@ -557,7 +557,7 @@ fn syntax_highlighted_code_and_multicolumn_markdown_all_four_targets() {
 
     let fonts = FontRegistry::load_system();
     let scene = layout_document(&doc, &fonts);
-    assert_eq!(scene.pages.len(), 4);
+    assert_eq!(scene.pages.len(), 5);
 
     let report = evaluate_scene(&scene);
     assert_eq!(
@@ -567,11 +567,12 @@ fn syntax_highlighted_code_and_multicolumn_markdown_all_four_targets() {
         report.defects
     );
 
-    // 1. PPTX verification: monospace font runs, preserved indentation, multiple syntax token colors, embedded xlsx
+    // 1. PPTX verification: monospace font runs, preserved indentation, multiple syntax token colors, embedded xlsx, transitions
     let pptx = compile_pptx_with_options(&scene, &PptxOptions { native_charts: true })
         .expect("compile dev keynote pptx");
     let pptx_audit = verify_pptx_package(&pptx).expect("verify dev keynote OOXML");
-    assert_eq!(pptx_audit.slide_count, 4);
+    assert_eq!(pptx_audit.slide_count, 5);
+    assert_eq!(pptx_audit.transition_count, 5);
     assert_eq!(pptx_audit.native_chart_count, 1);
     assert_eq!(pptx_audit.embedded_xlsx_count, 1);
 
@@ -606,7 +607,7 @@ fn syntax_highlighted_code_and_multicolumn_markdown_all_four_targets() {
     // 2. PDF verification (+ Poppler `-enc UTF-8` extraction when available)
     let pdf = compile_pdf(&scene, &fonts).expect("compile dev keynote pdf");
     let pdf_audit = verify_pdf_structure(&pdf).expect("verify dev keynote pdf");
-    assert_eq!(pdf_audit.page_count, 4);
+    assert_eq!(pdf_audit.page_count, 5);
 
     let tmp_pdf = std::env::temp_dir().join(format!(
         "kerndeck_dev_keynote_test_{}.pdf",
@@ -629,7 +630,7 @@ fn syntax_highlighted_code_and_multicolumn_markdown_all_four_targets() {
 
     // 3. SVG verification: well-formed XML + `<rect>` + colored `<tspan>` syntax tokens
     let svgs = render_scene_svgs(&scene);
-    assert_eq!(svgs.len(), 4);
+    assert_eq!(svgs.len(), 5);
     for (idx, svg) in svgs.iter().enumerate() {
         validate_xml_well_formed(svg)
             .unwrap_or_else(|e| panic!("invalid SVG on slide {}: {e}", idx + 1));
@@ -670,4 +671,130 @@ fn syntax_highlighted_code_and_multicolumn_markdown_all_four_targets() {
     }
     assert!(saw_shifted_start, "expected autofix code split to shift start_line");
     assert_eq!(total_highlights, 4, "expected all 4 highlighted lines preserved across split");
+}
+
+#[test]
+fn mermaid_diagram_and_ooxml_transitions_across_all_targets() {
+    let kd_src = r##"
+doc {
+  kind: deck
+  theme: keynote-dark
+  size: 16:9
+  title: "Mermaid & Transitions E2E"
+  transition: fade
+}
+slide "Horizontal Mermaid Pipeline" transition=push {
+  kicker: "01 · LR FLOWCHART"
+  diagram title="Compile & QA Loop" height=270 """
+flowchart LR
+  subgraph Core["Rust Core"]
+    A[Markdown / .kd] -->|Parse| B(Unified AST)
+    B --> C{0 Defects?}
+    C -.->|Autofix| B
+  end
+  C -->|Yes| D[(OOXML + PDF)]
+"""
+}
+slide "Top-Down Service Topology" transition=wipe {
+  kicker: "02 · TD FLOWCHART"
+  diagram title="Edge Routing" height=270 """
+flowchart TD
+  U(Client) -->|HTTPS| G[API Gateway]
+  G --> D{Auth OK?}
+  D -->|Yes| DB[(Primary DB)]
+  D -.->|Deny| E[401 Audit]
+"""
+}
+"##;
+    let doc = parse_document(kd_src).expect("parse diagram kd");
+    // Verify lossless DSL serialization roundtrip for `diagram` + `transition`
+    let rt_src = serialize_document(&doc);
+    let doc_rt = parse_document(&rt_src).expect("roundtrip diagram kd");
+    assert_eq!(doc, doc_rt);
+
+    for fonts in [FontRegistry::load_system(), FontRegistry::empty()] {
+        let scene = layout_document(&doc, &fonts);
+        assert_eq!(scene.pages.len(), 2);
+        let report = evaluate_scene(&scene);
+        assert_eq!(
+            report.total_defects(),
+            0,
+            "Mermaid diagram deck had defects: {:#?}",
+            report.defects
+        );
+    }
+
+    let fonts = FontRegistry::load_system();
+    let scene = layout_document(&doc, &fonts);
+
+    // 1. PPTX: native editable `<p:sp>` diamond + cylinder + roundRect + `<p:cxnSp>` connectors + `<p:transition>`
+    let pptx = compile_pptx(&scene).expect("compile mermaid pptx");
+    let audit = verify_pptx_package(&pptx).expect("verify mermaid OOXML");
+    assert_eq!(audit.slide_count, 2);
+    assert_eq!(audit.transition_count, 2);
+    assert!(audit.connector_count >= 2, "expected native <p:cxnSp> connectors");
+    assert!(audit.group_count >= 8, "expected grouped diagram nodes");
+
+    let entries = read_zip_entries(&pptx).expect("unzip mermaid pptx");
+    let slide1 = entries
+        .iter()
+        .find(|e| e.name == "ppt/slides/slide1.xml")
+        .map(|e| std::str::from_utf8(&e.data).unwrap())
+        .unwrap();
+    let slide2 = entries
+        .iter()
+        .find(|e| e.name == "ppt/slides/slide2.xml")
+        .map(|e| std::str::from_utf8(&e.data).unwrap())
+        .unwrap();
+
+    for xml in [slide1, slide2] {
+        assert!(xml.contains(r#"prst="diamond""#), "expected native PowerPoint diamond shape");
+        assert!(xml.contains(r#"prst="can""#), "expected native PowerPoint cylinder database shape");
+        assert!(xml.contains(r#"prst="roundRect""#), "expected native rounded shapes");
+        assert!(xml.contains("<p:cxnSp>"), "expected native PowerPoint arrow connectors");
+    }
+    assert!(slide1.contains(r#"<p:transition spd="med"><p:push dir="l"/></p:transition>"#));
+    assert!(slide2.contains(r#"<p:transition spd="med"><p:wipe dir="l"/></p:transition>"#));
+
+    // Verify `inspect_pptx_archive` deep auditor
+    let insp = inspect_pptx_archive(&pptx).expect("inspect mermaid pptx");
+    assert!(insp.valid_opc);
+    assert_eq!(insp.audit.transition_count, 2);
+    assert!(insp.brand.as_ref().is_some_and(|b| b.is_dark));
+    assert!(insp.major_font.is_some());
+
+    // 2. PDF + Poppler `-enc UTF-8` verification
+    let pdf = compile_pdf(&scene, &fonts).expect("compile mermaid pdf");
+    let pdf_audit = verify_pdf_structure(&pdf).expect("verify mermaid pdf");
+    assert_eq!(pdf_audit.page_count, 2);
+
+    let tmp_pdf = std::env::temp_dir().join(format!(
+        "kerndeck_mermaid_test_{}.pdf",
+        std::process::id()
+    ));
+    std::fs::write(&tmp_pdf, &pdf).expect("write tmp pdf");
+    if let Ok(out) = std::process::Command::new("pdftotext")
+        .args(["-enc", "UTF-8"])
+        .arg(&tmp_pdf)
+        .arg("-")
+        .output()
+        && out.status.success()
+        && fonts.has_truetype(kerndeck_font::FontSlot::LatinSansRegular)
+    {
+        let txt = String::from_utf8_lossy(&out.stdout);
+        assert!(txt.contains("Unified AST"), "missing diagram node text in pdftotext");
+        assert!(txt.contains("OOXML + PDF"), "missing database node text in pdftotext");
+    }
+    let _ = std::fs::remove_file(&tmp_pdf);
+
+    // 3. SVG: semantic `<g id="diagram_node_...` + `<polygon` + `<path` + `<text`
+    let svgs = render_scene_svgs(&scene);
+    assert_eq!(svgs.len(), 2);
+    for svg in &svgs {
+        validate_xml_well_formed(svg).expect("valid mermaid SVG");
+        assert!(svg.contains(r#"<g id="diagram_node_"#), "expected semantic <g> nodes in SVG");
+        assert!(svg.contains("<polygon "), "expected diamond/arrowhead <polygon> in SVG");
+        assert!(svg.contains("<path "), "expected cylinder/curve <path> in SVG");
+        assert!(svg.contains("<text "), "expected node label <text> in SVG");
+    }
 }

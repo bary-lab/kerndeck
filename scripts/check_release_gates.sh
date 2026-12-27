@@ -45,7 +45,7 @@ if med >= 20.0:
     sys.exit(1)
 EOF
 
-echo "=== 6. Zero-Defect Eval Gate Across All 10 Showcases (.kd + .md, 52 Pages) ==="
+echo "=== 6. Zero-Defect Eval Gate Across All 10 Showcases (.kd + .md, 53 Pages) ==="
 for src in examples/*.kd examples/*.md; do
   target/release-lite/kerndeck eval "$src"
 done
@@ -63,6 +63,7 @@ target/release-lite/kerndeck convert examples/08_markdown_pitch.md -o "$TMP_GATE
 target/release-lite/kerndeck eval "$TMP_GATE/converted.kd"
 target/release-lite/kerndeck build examples/01_ai_infra_pitch_deck.kd -o "$TMP_GATE/nc" -f pptx,svg --native-charts >/dev/null
 target/release-lite/kerndeck inspect "$TMP_GATE/nc/01_ai_infra_pitch_deck.pptx"
+target/release-lite/kerndeck inspect-pptx "$TMP_GATE/nc/01_ai_infra_pitch_deck.pptx" --json >/dev/null
 target/release-lite/kerndeck theme import "$TMP_GATE/nc/01_ai_infra_pitch_deck.pptx" -o "$TMP_GATE/corp.kdtheme" >/dev/null
 target/release-lite/kerndeck eval examples/08_markdown_pitch.md --brand "$TMP_GATE/corp.kdtheme"
 

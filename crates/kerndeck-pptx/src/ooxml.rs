@@ -8,8 +8,8 @@ use kerndeck_core::geom::pt_to_emu;
 use kerndeck_core::xml::escape_xml;
 use kerndeck_core::{
     Color, DrawCmd, Fill, FontFamily, Gradient, ImageCmd, ImageFormat, NativeChart, PageScene,
-    PathOp, Point, Scene, SceneTheme, Shadow, Stroke, TableCmd, TextAlign, TextBoxCmd, TextStyle,
-    compute_image_fit,
+    PathOp, Point, Scene, SceneTheme, Shadow, ShapeKind, SlideTransition, Stroke, TableCmd,
+    TextAlign, TextBoxCmd, TextStyle, compute_image_fit,
 };
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -120,6 +120,7 @@ pub fn compile_pptx_with_options(scene: &Scene, opts: &PptxOptions) -> Result<Ve
             annotations: Vec::new(),
             charts: Vec::new(),
             notes: None,
+            transition: SlideTransition::None,
         };
         let (xml, rels) = build_slide_xml(&empty, false, 1, &mut media, &mut charts, opts);
         built_slides.push((xml, rels));
@@ -756,6 +757,28 @@ fn build_slide_xml(
                     xml_shadow(*shadow),
                 );
             }
+            DrawCmd::Shape { rect, kind, fill, stroke, shadow } => {
+                if rect.w <= 0.1 || rect.h <= 0.1 {
+                    continue;
+                }
+                let id = next_id;
+                next_id += 1;
+                let x = pt_to_emu(rect.x);
+                let y = pt_to_emu(rect.y);
+                let cx = pt_to_emu(rect.w).max(1);
+                let cy = pt_to_emu(rect.h).max(1);
+                let (prst, label) = match kind {
+                    ShapeKind::Diamond => ("diamond", "Diamond"),
+                    ShapeKind::Cylinder => ("can", "Database"),
+                };
+                let _ = writeln!(
+                    s,
+                    r#"      <p:sp><p:nvSpPr><p:cNvPr id="{id}" name="{label} {id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="{x}" y="{y}"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm><a:prstGeom prst="{prst}"><a:avLst/></a:prstGeom>{}{}{}</p:spPr></p:sp>"#,
+                    xml_fill(fill.as_ref()),
+                    xml_stroke(stroke.as_ref()),
+                    xml_shadow(*shadow),
+                );
+            }
             DrawCmd::Circle { cx, cy, r, fill, stroke, shadow } => {
                 if *r <= 0.1 {
                     continue;
@@ -855,11 +878,18 @@ fn build_slide_xml(
         s.push_str("      </p:grpSp>\n");
     }
 
-    s.push_str(
+    let transition_xml = match page.transition {
+        SlideTransition::None => "",
+        SlideTransition::Fade => "\n  <p:transition spd=\"med\"><p:fade/></p:transition>",
+        SlideTransition::Push => "\n  <p:transition spd=\"med\"><p:push dir=\"l\"/></p:transition>",
+        SlideTransition::Wipe => "\n  <p:transition spd=\"med\"><p:wipe dir=\"l\"/></p:transition>",
+    };
+    let _ = write!(
+        s,
         r#"    </p:spTree>
   </p:cSld>
-  <p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>
-</p:sld>"#,
+  <p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>{transition_xml}
+</p:sld>"#
     );
     let rels = build_slide_rels(has_notes, slide_num, &media_rels, &chart_rels, &link_rels);
     (s, rels)

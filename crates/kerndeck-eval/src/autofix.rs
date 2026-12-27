@@ -454,6 +454,7 @@ fn estimate_node_weight(node: &Node) -> usize {
         }
         Node::Timeline(tl) => (tl.items.len() * 2).max(2),
         Node::Flow(f) => (f.steps.len() * 2).max(2),
+        Node::Diagram(_) => 8,
         Node::Progress(p) => (p.items.len() * 2).max(2),
         Node::Gantt(g) => (g.tasks.len() * 2).max(3),
         Node::Svg(_) => 4,

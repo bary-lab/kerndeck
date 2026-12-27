@@ -15,7 +15,7 @@ pub use image::{DecodedImage, ImageFit, ImageFormat, ImageInfo, compute_image_fi
 pub use scene::{
     DocKind, DrawCmd, Fill, FontFamily, FontWeight, Gradient, ImageCmd, LinkAction, NativeChart,
     NativeChartKind, NativeChartSeries, PageAnnotation, PageScene, PathOp, PositionedLine,
-    PositionedSpan, Scene, SceneTheme, SemanticBox, SemanticKind, Shadow, Stroke, TableCellRender,
-    TableCmd, TextAlign, TextBoxCmd, TextStyle,
+    PositionedSpan, Scene, SceneTheme, SemanticBox, SemanticKind, Shadow, ShapeKind,
+    SlideTransition, Stroke, TableCellRender, TableCmd, TextAlign, TextBoxCmd, TextStyle,
 };
 pub use svg::{render_page_svg, render_scene_svgs};

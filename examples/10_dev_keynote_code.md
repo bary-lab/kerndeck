@@ -2,13 +2,14 @@
 kind: deck
 theme: keynote-dark
 size: 16:9
-title: "KernDeck v6.2 Developer Keynote"
+title: "KernDeck v6.3 Developer Keynote"
 author: "KernDeck Systems Team · 2026"
-footer: "KERNDECK v6.2 · DEVELOPER KEYNOTE"
+footer: "KERNDECK v6.3 · DEVELOPER KEYNOTE"
+transition: fade
 ---
 
-# KernDeck v6.2 Developer Keynote
-Pure-Markdown multi-column slides, 8-language syntax highlighting with focus bands, and deterministic `.pptx` / `.pdf` / `.svg` / `.png` compilation in a single `< 1 MB` binary.
+# KernDeck v6.3 Developer Keynote
+Pure-Markdown multi-column slides, native editable Mermaid flowcharts, 8-language syntax highlighting, and deterministic `.pptx` / `.pdf` / `.svg` / `.png` compilation in a single `< 1 MB` binary.
 
 ---
 <!-- kicker: 01 · MULTI-COLUMN CODE & PYTHON SDK | notes: Highlight zero-copy Rust layout paired with the 3-line Python drop-in SDK. -->
@@ -52,7 +53,31 @@ print(res["eval"]["score"])  # 100
 :::
 
 ---
-<!-- kicker: 02 · LIVE SQL TELEMETRY & BENCHMARKS -->
+<!-- kicker: 02 · NATIVE EDITABLE MERMAID ARCHITECTURE | transition: push | notes: Every node and connector in this Mermaid diagram is natively editable inside PowerPoint and Keynote! -->
+# Zero-Dep Editable Mermaid Diagrams Across 4 Targets
+
+```mermaid title="KernDeck Zero-Overflow Compilation & Autofix Pipeline" height=260
+flowchart LR
+  subgraph Input["Declarative Authoring"]
+    A[Markdown / .kd] -->|Parse| B(Unified AST)
+  end
+  subgraph Engine["Pure-Rust Layout & QA"]
+    B -->|Sugiyama + Flex| C(Display Scene)
+    C -->|Check| D{0 Defects?}
+    D -.->|Autofix| B
+  end
+  D -->|Pass| E[(OOXML + PDF)]
+  D ==>|Live| F(SVG + PNG)
+```
+
+```kpi
+100% | Editable PPTX Shapes | Native <p:sp> + Connectors | accent
+0 Deps | Pure-Rust Sugiyama | Zero Graphviz / Puppeteer | positive
+4 Targets | PPTX · PDF · SVG · PNG | Deterministic Output | accent
+```
+
+---
+<!-- kicker: 03 · LIVE SQL TELEMETRY & BENCHMARKS | transition: wipe -->
 # Sub-20ms SQL Telemetry & Native Charts
 
 ::: columns weights=[1.08, 0.92] gap=14
@@ -90,7 +115,7 @@ Chrome PDF,568.0
 :::
 
 ---
-<!-- kicker: 03 · POLYGLOT DEVELOPER WORKFLOW (3-COLUMN MARKDOWN) -->
+<!-- kicker: 04 · POLYGLOT DEVELOPER WORKFLOW (3-COLUMN MARKDOWN) | transition: fade -->
 # Polyglot Tooling: TypeScript, Go & CI Automation
 
 ::: columns gap=12

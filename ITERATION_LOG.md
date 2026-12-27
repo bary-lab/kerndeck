@@ -588,3 +588,17 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
   - Authored `examples/10_dev_keynote_code.md` (4 slides, 0 defects across system & headless fonts) and rendered `assets/showcase_dev_code_p02.png`.
   - Updated `benchmarks/build_gallery.py` and regenerated `assets/themes_gallery.png` to `v6.2` (`MARKDOWN / .KD -> FOUR TARGETS`, `Pure-Rust Engine (v6.2)`).
 - **Verification & Metrics:** 71 full / 70 lite workspace tests passing (`RUSTFLAGS="-D warnings"`), `clippy --all-targets -D warnings` clean across default & `--no-default-features`, `release-lite` binary footprint strictly sub-1 MB at **`885,056` bytes (`0.84 MB`)** lite / **`952,432` bytes (`0.91 MB`)** full, all 9 release gates passed across all 10 showcases (52 pages).
+
+---
+
+## v6.3.0 — Zero-Dep Native Editable Mermaid Diagrams, OOXML Slide Transitions & `inspect-pptx` Auditor
+- **Zero-Dep Native Editable Mermaid Flowcharts (`crates/kerndeck-layout/src/diagram.rs`, `kerndeck-core`, `kerndeck-dsl`, `kerndeck-pptx`, `kerndeck-pdf`, `kerndeck-png`):**
+  - Built a pure-Rust, zero-new-dependency `flowchart LR/TD/RL/BT` parser and Sugiyama-style layered layout engine supporting `[rect]`, `(rounded)`, `[(database)]` (native cylinder), `{diamond}`, labeled directed arrows (`-->`, `-->|label|`, `-.->`, `==>`), cycle back-edge Bezier arcs, and dashed titled `subgraph ... end` containers (`diagram` in `.kd` + fenced ```` ```mermaid ```` in Markdown).
+  - Rendered across all 4 targets with **100% natively editable PowerPoint `<p:sp>` preset shapes (`roundRect`, `diamond`, `can`) + `<p:cxnSp>` connectors** in `.pptx`, crisp Bezier vectors in `.pdf`, semantic `<g id="diagram_node_...">` + `<polygon>` + `<path>` + `<text>` in `.svg`, and parallel SDF/TTF rasterization in `.png`.
+- **Native OOXML Slide Transitions & `kerndeck inspect-pptx` Auditor:**
+  - Added deck-level and slide-level `transition=fade|push|wipe|none` across `.kd` DSL and Markdown frontmatter/directives emitting ISO/IEC 29500 `<p:transition>` XML in `.pptx` slides.
+  - Added `kerndeck inspect-pptx <file.pptx> [--json]` (`inspect_pptx_archive`) auditing ZIP/XML/OPC validity, slides, shapes, connectors, text boxes, tables, native charts, embedded `.xlsx`, groups, images, notes, transitions, and extracted theme palette + major/minor font schemes.
+- **CI Hygiene & Flagship Mermaid Showcase:**
+  - Removed `tags: ["v*"]` from `.github/workflows/ci.yml` so tag pushes only invoke `release.yml` without duplicating macOS CI runs.
+  - Added live Mermaid architecture slide to `examples/10_dev_keynote_code.md` (5 slides, 0 defects, 100/100 score) and rendered `assets/showcase_dev_mermaid_p03.png`.
+- **Verification & Metrics:** 74 full / 73 lite workspace tests passing (`RUSTFLAGS="-D warnings"`), `clippy --all-targets -D warnings` clean across default & `--no-default-features`, `release-lite` binary footprint strictly sub-1 MB at **`934,928` bytes (`0.89 MB`)** lite / **`1,018,832` bytes (`0.97 MB`)** full, all 9 release gates passed across all 10 showcases (53 pages).

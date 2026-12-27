@@ -60,9 +60,9 @@ Running `--autofix` iteratively repairs WCAG contrast, enforces font floors, com
 
 ---
 
-## Commercial Showcase Outputs (10 Files · 52 Pages · All 0 Defects)
+## Commercial Showcase Outputs (10 Files · 53 Pages · All 0 Defects)
 
-All commercial documents ship in [`examples/`](examples/) and pass `kerndeck eval` with **0 defects (100/100)**, strict OOXML OPC validation (`kerndeck inspect`), and Poppler CJK+Latin PDF verification:
+All commercial documents ship in [`examples/`](examples/) and pass `kerndeck eval` with **0 defects (100/100)**, strict OOXML OPC validation (`kerndeck inspect` / `kerndeck inspect-pptx`), and Poppler CJK+Latin PDF verification:
 
 | Showcase | Source | Pages | Highlights | Theme |
 | :--- | :--- | :-: | :--- | :--- |
@@ -72,24 +72,24 @@ All commercial documents ship in [`examples/`](examples/) and pass `kerndeck eva
 | **4. Institutional Strategy & EBITDA Value Bridge Packet** | [`examples/06_consulting_strategy_bridge.kd`](examples/06_consulting_strategy_bridge.kd) | 8 | Clickable `toc`, `waterfall`, `scatter` bubble frontier, `progress`, `quote`, `image`, SQL+Rust `code`, `link` | `financial` |
 | **5. Direct Markdown Pitch Deck (Zero DSL)** | [`examples/08_markdown_pitch.md`](examples/08_markdown_pitch.md) | 4 | Pure `.md` frontmatter, GFM table, CSV bar chart, LaTeX math (`$...$` / `$$...$$`), GitHub alerts | `executive` |
 | **6. Mainstream Infographics, SVG & Hero Cover** | [`examples/09_infographics_svg_hero.kd`](examples/09_infographics_svg_hero.kd) | 4 | Full-bleed `bg_image` cover, `funnel`, `radar`, `gantt`, inline `svg` vector diagram, 18-icon pack | `executive` |
-| **7. Developer Keynote: Multi-Column Markdown & 8-Lang Code** | [`examples/10_dev_keynote_code.md`](examples/10_dev_keynote_code.md) | 4 | `::: columns` 2/3-col Markdown, Rust/Python/SQL/TS/Go/Bash/JSON/YAML highlighting, `{3,5-7}` focus bands | `keynote-dark` |
+| **7. Developer Keynote: Mermaid Diagrams, Multi-Column & 8-Lang Code** | [`examples/10_dev_keynote_code.md`](examples/10_dev_keynote_code.md) | 5 | Native editable ` ```mermaid ` flowcharts (`<p:sp>` + connectors), `::: columns`, 8-lang code + focus bands, OOXML `<p:transition>` | `keynote-dark` |
 | **8. Theme Showcases — Venture, Ivory & Swiss Bauhaus** | [`04_theme_venture.kd`](examples/04_theme_venture.kd), [`05_theme_ivory.kd`](examples/05_theme_ivory.kd), [`07_theme_swiss.kd`](examples/07_theme_swiss.kd) | 2+2+2 | Full 7-theme WCAG verification across PPTX + PDF + PNG + SVG | `venture`, `ivory`, `swiss` |
 
 <table>
   <tr>
+    <td width="50%"><img src="assets/showcase_dev_mermaid_p03.png" alt="Native Editable Mermaid Flowchart Architecture" /><br/><sub><b>Showcase 7 (p3):</b> Zero-Dep Native Editable <code>mermaid</code> Flowchart (Sugiyama + Subgraphs + Cycles, <code>keynote-dark</code>)</sub></td>
     <td width="50%"><img src="assets/showcase_dev_code_p02.png" alt="Developer Keynote Multi-Column Syntax-Highlighted Code" /><br/><sub><b>Showcase 7 (p2):</b> Multi-Column Markdown + Rust/Python Focus-Band Syntax Code (<code>keynote-dark</code>)</sub></td>
+  </tr>
+  <tr>
     <td width="50%"><img src="assets/showcase_pitch_p01.png" alt="Bilingual Pitch Deck Cover" /><br/><sub><b>Showcase 1 (p1):</b> Bilingual Series B Cover (<code>executive</code>)</sub></td>
-  </tr>
-  <tr>
     <td width="50%"><img src="assets/showcase_pitch_p04.png" alt="Architecture Flow and Rust Code" /><br/><sub><b>Showcase 1 (p4):</b> Disaggregated Flow + Syntax-Highlighted Rust (<code>executive</code>)</sub></td>
+  </tr>
+  <tr>
     <td width="50%"><img src="assets/showcase_strategy_p03.png" alt="EBITDA Waterfall Bridge and Peer Multiples" /><br/><sub><b>Showcase 4 (p3):</b> Adjusted EBITDA Waterfall Bridge + Multiples Table (<code>financial</code>)</sub></td>
-  </tr>
-  <tr>
     <td width="50%"><img src="assets/showcase_strategy_p04.png" alt="Bubble Efficiency Frontier and OKRs" /><br/><sub><b>Showcase 4 (p4):</b> Bubble Frontier + OKR Progress Bars + Pull-Quote (<code>financial</code>)</sub></td>
-    <td width="50%"><img src="assets/showcase_infographics_p02.png" alt="Conversion Funnel and 6-Axis Capability Radar" /><br/><sub><b>Showcase 6 (p2):</b> GTM Conversion Funnel + 6-Axis Capability Radar (<code>executive</code>)</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="assets/showcase_infographics_p03.png" alt="Execution Gantt Roadmap and SVG Vector Embed" /><br/><sub><b>Showcase 6 (p3):</b> 2027 Gantt Schedule + Lossless SVG Vector Embed (<code>executive</code>)</sub></td>
+    <td width="50%"><img src="assets/showcase_infographics_p02.png" alt="Conversion Funnel and 6-Axis Capability Radar" /><br/><sub><b>Showcase 6 (p2):</b> GTM Conversion Funnel + 6-Axis Capability Radar (<code>executive</code>)</sub></td>
     <td width="50%"><img src="assets/showcase_keynote_p02.png" alt="Dark Launch Keynote Hero" /><br/><sub><b>Showcase 3 (p2):</b> Radial-Glow Dark Keynote Hero (<code>keynote-dark</code>)</sub></td>
   </tr>
 </table>
@@ -125,10 +125,10 @@ Expand-Archive -Path kerndeck.zip -DestinationPath . -Force
 
 Or build from source with Cargo:
 ```bash
-# Full tier (0.91 MB / 930 KB): PPTX + Native Charts + Syntax Code + Vector PDF + Parallel PNG + SVG + Studio + Eval/Diff + MCP
+# Full tier (0.97 MB / 995 KB): PPTX + Native Charts + Mermaid Diagrams + Syntax Code + Transitions + PDF + PNG + SVG + Studio + MCP
 cargo build --profile release-lite -p kerndeck-cli
 
-# Lite tier (0.84 MB / 864 KB): PPTX + Native Charts + Syntax Code + Vector PDF + SVG + Eval/Diff + MCP (no PNG rasterizer)
+# Lite tier (0.89 MB / 913 KB): PPTX + Native Charts + Mermaid Diagrams + Syntax Code + Transitions + PDF + SVG + MCP (no PNG)
 cargo build --profile release-lite -p kerndeck-cli --no-default-features
 ```
 
@@ -166,8 +166,9 @@ cargo build --profile release-lite -p kerndeck-cli --no-default-features
 ./target/release-lite/kerndeck fmt my_board_deck.kd --write
 ./target/release-lite/kerndeck watch my_board_deck.kd -o out/live -f png
 
-# Validate generated OOXML .pptx or PDF 1.7 structure directly from the CLI
+# Validate generated OOXML .pptx / PDF 1.7 or deep-audit any third-party corporate .pptx
 ./target/release-lite/kerndeck inspect out/pitch/01_ai_infra_pitch_deck.pptx
+./target/release-lite/kerndeck inspect-pptx out/pitch/01_ai_infra_pitch_deck.pptx --json
 ./target/release-lite/kerndeck inspect out/pitch/01_ai_infra_pitch_deck.pdf
 ```
 
@@ -189,7 +190,7 @@ KernDeck ships a zero-dependency **MCP stdio JSON-RPC 2.0 server** exposing exac
 ```bash
 ./scripts/check_release_gates.sh
 ```
-Verifies: `RUSTFLAGS="-D warnings" cargo test --workspace` (71 unit, syntax-highlighting, multi-column Markdown, OOXML, native-charts, Poppler PDF, 40/100/200-slide stress, adversarial chaos, headless fontless portability, and MCP E2E tests), `clippy --all-targets -D warnings`, LITE `<= 1.2 MB`, FULL `<= 2.5 MB`, cold start `< 20 ms`, `init` + `fmt --check`, 0-defect `eval` across all 10 showcases (52 pages), plus Python and Node.js SDK E2E suites.
+Verifies: `RUSTFLAGS="-D warnings" cargo test --workspace` (74 unit, Mermaid diagram, OOXML transitions, `inspect-pptx`, 8-lang syntax highlighting, multi-column Markdown, OOXML, native-charts, Poppler PDF, 40/100/200-slide stress, adversarial chaos, headless fontless portability, and MCP E2E tests), `clippy --all-targets -D warnings`, LITE `<= 1.2 MB`, FULL `<= 2.5 MB`, cold start `< 20 ms`, `init` + `fmt --check`, 0-defect `eval` across all 10 showcases (53 pages), plus Python and Node.js SDK E2E suites.
 
 ---
 

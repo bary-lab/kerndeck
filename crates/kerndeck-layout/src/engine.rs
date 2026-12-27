@@ -427,6 +427,7 @@ fn layout_single_page(
         annotations: ctx.annotations,
         charts: ctx.charts,
         notes: slide.notes.clone(),
+        transition: slide.transition.unwrap_or(doc.transition),
     }
 }
 
@@ -1546,6 +1547,7 @@ pub fn measure_node_height(ctx: &LayoutCtx<'_>, node: &Node, avail_w: f32) -> f3
         Node::Table(tbl) => widgets::measure_table_height(ctx, tbl, avail_w),
         Node::Timeline(tl) => widgets::measure_timeline_height(ctx, tl, avail_w),
         Node::Flow(f) => widgets::measure_flow_height(ctx, f, avail_w),
+        Node::Diagram(d) => crate::diagram::measure_diagram_height(ctx, d, avail_w),
         Node::Code(c) => widgets::measure_code_height(ctx, c, avail_w),
         Node::Image(img) => widgets::measure_image_height(ctx, img, avail_w),
         Node::Quote(q) => widgets::measure_quote_height(ctx, q, avail_w),
@@ -1593,6 +1595,7 @@ pub fn layout_vertical_stack(
             Node::Table(t) => t.grow,
             Node::Timeline(t) => t.grow,
             Node::Flow(f) => f.grow,
+            Node::Diagram(d) => d.grow,
             Node::Code(c) => c.grow,
             Node::Image(img) => img.grow,
             Node::Quote(q) => q.grow,
@@ -1737,6 +1740,7 @@ pub fn render_node(
         Node::Table(tbl) => widgets::render_table(ctx, tbl, rect, overlap_group),
         Node::Timeline(tl) => widgets::render_timeline(ctx, tl, rect, parent_bg, overlap_group),
         Node::Flow(f) => widgets::render_flow(ctx, f, rect, parent_bg, overlap_group),
+        Node::Diagram(d) => crate::diagram::render_diagram(ctx, d, rect, overlap_group),
         Node::Code(c) => widgets::render_code(ctx, c, rect, overlap_group),
         Node::Image(img) => widgets::render_image(ctx, img, rect, parent_bg, overlap_group),
         Node::Quote(q) => widgets::render_quote(ctx, q, rect, overlap_group),

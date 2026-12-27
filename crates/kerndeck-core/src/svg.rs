@@ -6,8 +6,8 @@
 use crate::color::Color;
 use crate::image::{ImageFormat, compute_image_fit};
 use crate::scene::{
-    DrawCmd, Fill, FontFamily, Gradient, ImageCmd, PageScene, PathOp, Scene, Stroke, TableCmd,
-    TextBoxCmd,
+    DrawCmd, Fill, FontFamily, Gradient, ImageCmd, PageScene, PathOp, Scene, ShapeKind, Stroke,
+    TableCmd, TextBoxCmd,
 };
 use crate::xml::escape_xml;
 use std::fmt::Write as _;
@@ -25,6 +25,7 @@ pub fn render_page_svg(page: &PageScene) -> String {
     let mut body = String::new();
     let mut def_id = 1u32;
     let mut clip_stack = 0usize;
+    let mut group_stack = 0usize;
 
     let bg_fill = emit_fill(&page.background, &mut defs, &mut def_id);
     let _ = writeln!(
@@ -33,7 +34,11 @@ pub fn render_page_svg(page: &PageScene) -> String {
     );
 
     for cmd in &page.commands {
-        emit_cmd(cmd, &mut defs, &mut body, &mut def_id, &mut clip_stack);
+        emit_cmd(cmd, &mut defs, &mut body, &mut def_id, &mut clip_stack, &mut group_stack);
+    }
+    while group_stack > 0 {
+        group_stack -= 1;
+        body.push_str("  </g>\n");
     }
     while clip_stack > 0 {
         clip_stack -= 1;
@@ -60,6 +65,7 @@ fn emit_cmd(
     out: &mut String,
     def_id: &mut u32,
     clip_stack: &mut usize,
+    group_stack: &mut usize,
 ) {
     match cmd {
         DrawCmd::Rect { rect, radius, fill, stroke, shadow } => {
@@ -97,6 +103,44 @@ fn emit_cmd(
                 r#"  <rect x="{:.2}" y="{:.2}" width="{:.2}" height="{:.2}"{rx} fill="{f}"{st}{filt}/>"#,
                 rect.x, rect.y, rect.w, rect.h
             );
+        }
+        DrawCmd::Shape { rect, kind, fill, stroke, .. } => {
+            if rect.w <= 0.1 || rect.h <= 0.1 {
+                return;
+            }
+            let f = fill
+                .as_ref()
+                .map(|fl| emit_fill(fl, defs, def_id))
+                .unwrap_or_else(|| "none".to_string());
+            let st = stroke_attrs(stroke.as_ref());
+            match kind {
+                ShapeKind::Diamond => {
+                    let cx = rect.x + rect.w * 0.5;
+                    let cy = rect.y + rect.h * 0.5;
+                    let pts = format!(
+                        "{cx:.2},{:.2} {:.2},{cy:.2} {cx:.2},{:.2} {:.2},{cy:.2}",
+                        rect.y,
+                        rect.right(),
+                        rect.bottom(),
+                        rect.x
+                    );
+                    let _ = writeln!(out, r#"  <polygon points="{pts}" fill="{f}"{st}/>"#);
+                }
+                ShapeKind::Cylinder => {
+                    let rx = rect.w * 0.5;
+                    let ry = (rect.h * 0.15).clamp(4.0, 11.0);
+                    let x0 = rect.x;
+                    let x1 = rect.right();
+                    let top_y = rect.y + ry;
+                    let bot_y = rect.bottom() - ry;
+                    let d = format!(
+                        "M{x0:.2} {top_y:.2} A{rx:.2} {ry:.2} 0 0 1 {x1:.2} {top_y:.2} L{x1:.2} {bot_y:.2} A{rx:.2} {ry:.2} 0 0 1 {x0:.2} {bot_y:.2} Z"
+                    );
+                    let _ = writeln!(out, r#"  <path d="{d}" fill="{f}"{st}/>"#);
+                    let rim = format!("M{x0:.2} {top_y:.2} A{rx:.2} {ry:.2} 0 0 0 {x1:.2} {top_y:.2}");
+                    let _ = writeln!(out, r#"  <path d="{rim}" fill="none"{st}/>"#);
+                }
+            }
         }
         DrawCmd::Circle { cx, cy, r, fill, stroke, .. } => {
             if *r <= 0.1 {
@@ -224,7 +268,21 @@ fn emit_cmd(
                 out.push_str("  </g>\n");
             }
         }
-        DrawCmd::GroupStart { .. } | DrawCmd::GroupEnd => {}
+        DrawCmd::GroupStart { id, label } => {
+            let _ = writeln!(
+                out,
+                r#"  <g id="{}" data-label="{}">"#,
+                escape_xml(id),
+                escape_xml(label)
+            );
+            *group_stack += 1;
+        }
+        DrawCmd::GroupEnd => {
+            if *group_stack > 0 {
+                *group_stack -= 1;
+                out.push_str("  </g>\n");
+            }
+        }
     }
 }
 
@@ -505,6 +563,7 @@ mod tests {
             annotations: Vec::new(),
             charts: Vec::new(),
             notes: None,
+            transition: crate::scene::SlideTransition::None,
         };
         let svg = render_page_svg(&page);
         validate_xml_well_formed(&svg).expect("valid SVG XML");

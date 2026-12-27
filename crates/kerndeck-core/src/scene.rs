@@ -239,11 +239,54 @@ pub struct ImageCmd {
     pub alt: String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SlideTransition {
+    #[default]
+    None,
+    Fade,
+    Push,
+    Wipe,
+}
+
+impl SlideTransition {
+    pub fn parse(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "none" | "off" => Some(Self::None),
+            "fade" => Some(Self::Fade),
+            "push" => Some(Self::Push),
+            "wipe" => Some(Self::Wipe),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Fade => "fade",
+            Self::Push => "push",
+            Self::Wipe => "wipe",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShapeKind {
+    Diamond,
+    Cylinder,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum DrawCmd {
     Rect {
         rect: Rect,
         radius: f32,
+        fill: Option<Fill>,
+        stroke: Option<Stroke>,
+        shadow: Option<Shadow>,
+    },
+    Shape {
+        rect: Rect,
+        kind: ShapeKind,
         fill: Option<Fill>,
         stroke: Option<Stroke>,
         shadow: Option<Shadow>,
@@ -413,6 +456,7 @@ pub struct PageScene {
     pub annotations: Vec<PageAnnotation>,
     pub charts: Vec<NativeChart>,
     pub notes: Option<String>,
+    pub transition: SlideTransition,
 }
 
 #[derive(Debug, Clone)]

@@ -1,4 +1,5 @@
 pub mod charts;
+pub mod diagram;
 pub mod engine;
 pub mod icons;
 pub mod svg_embed;

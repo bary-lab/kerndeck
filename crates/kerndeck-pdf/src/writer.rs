@@ -3,7 +3,8 @@
 use kerndeck_core::compress::{crc32, zlib_compress};
 use kerndeck_core::{
     Color, DrawCmd, Fill, Gradient, ImageCmd, ImageFormat, LinkAction, PageScene, PathOp, Point,
-    Rect, Scene, Shadow, Stroke, TableCmd, TextBoxCmd, compute_image_fit, decode_png_rgba,
+    Rect, Scene, Shadow, ShapeKind, Stroke, TableCmd, TextBoxCmd, compute_image_fit,
+    decode_png_rgba,
 };
 use kerndeck_font::{FontRegistry, FontSlot, GlyphId, SubsetResult, subset_truetype};
 use std::collections::{BTreeMap, BTreeSet};
@@ -577,6 +578,138 @@ impl<'a> PageEmitter<'a> {
         }
     }
 
+    fn emit_shape(
+        &mut self,
+        rect: Rect,
+        kind: ShapeKind,
+        fill: Option<&Fill>,
+        stroke: Option<&Stroke>,
+        shadow: Option<Shadow>,
+    ) {
+        if let Some(sh) = shadow {
+            self.emit_shadow(rect, 6.0, sh);
+        }
+        match kind {
+            ShapeKind::Diamond => {
+                let cx = rect.x + rect.w * 0.5;
+                let cy = rect.y + rect.h * 0.5;
+                let pts = [
+                    Point::new(cx, rect.y),
+                    Point::new(rect.right(), cy),
+                    Point::new(cx, rect.bottom()),
+                    Point::new(rect.x, cy),
+                ];
+                self.stream.push_str("q\n");
+                let _ = writeln!(self.stream, "{:.2} {:.2} m", pts[0].x, self.y(pts[0].y));
+                for p in &pts[1..] {
+                    let _ = writeln!(self.stream, "{:.2} {:.2} l", p.x, self.y(p.y));
+                }
+                self.stream.push_str("h\n");
+                match (fill, stroke) {
+                    (Some(f), Some(st)) => {
+                        self.set_fill_color(f.representative_color());
+                        self.apply_stroke_style(st);
+                        self.stream.push_str("B\nQ\n");
+                    }
+                    (Some(f), None) => {
+                        self.set_fill_color(f.representative_color());
+                        self.stream.push_str("f\nQ\n");
+                    }
+                    (None, Some(st)) => {
+                        self.apply_stroke_style(st);
+                        self.stream.push_str("S\nQ\n");
+                    }
+                    (None, None) => self.stream.push_str("n\nQ\n"),
+                }
+            }
+            ShapeKind::Cylinder => {
+                let rx = rect.w * 0.5;
+                let ry = (rect.h * 0.15).clamp(4.0, 11.0);
+                let k = 0.552_284_8_f32;
+                let x0 = rect.x;
+                let x1 = rect.right();
+                let cx = rect.x + rx;
+                let ty_top = self.y(rect.y + ry);
+                let ty_bot = self.y(rect.bottom() - ry);
+
+                self.stream.push_str("q\n");
+                let _ = writeln!(self.stream, "{x0:.2} {ty_top:.2} m");
+                // Top back arc (curved up in PDF Y-up)
+                let _ = writeln!(
+                    self.stream,
+                    "{:.2} {:.2} {:.2} {:.2} {cx:.2} {:.2} c",
+                    x0,
+                    ty_top + ry * k,
+                    cx - rx * k,
+                    ty_top + ry,
+                    ty_top + ry
+                );
+                let _ = writeln!(
+                    self.stream,
+                    "{:.2} {:.2} {x1:.2} {:.2} {x1:.2} {ty_top:.2} c",
+                    cx + rx * k,
+                    ty_top + ry,
+                    ty_top + ry * k
+                );
+                // Right wall down
+                let _ = writeln!(self.stream, "{x1:.2} {ty_bot:.2} l");
+                // Bottom arc (curved down in PDF Y-up)
+                let _ = writeln!(
+                    self.stream,
+                    "{x1:.2} {:.2} {:.2} {:.2} {cx:.2} {:.2} c",
+                    ty_bot - ry * k,
+                    cx + rx * k,
+                    ty_bot - ry,
+                    ty_bot - ry
+                );
+                let _ = writeln!(
+                    self.stream,
+                    "{:.2} {:.2} {x0:.2} {:.2} {x0:.2} {ty_bot:.2} c h",
+                    cx - rx * k,
+                    ty_bot - ry,
+                    ty_bot - ry * k
+                );
+                match (fill, stroke) {
+                    (Some(f), Some(st)) => {
+                        self.set_fill_color(f.representative_color());
+                        self.apply_stroke_style(st);
+                        self.stream.push_str("B\nQ\n");
+                    }
+                    (Some(f), None) => {
+                        self.set_fill_color(f.representative_color());
+                        self.stream.push_str("f\nQ\n");
+                    }
+                    (None, Some(st)) => {
+                        self.apply_stroke_style(st);
+                        self.stream.push_str("S\nQ\n");
+                    }
+                    (None, None) => self.stream.push_str("n\nQ\n"),
+                }
+                // Front rim of top ellipse lid
+                if let Some(st) = stroke {
+                    self.stream.push_str("q\n");
+                    self.apply_stroke_style(st);
+                    let _ = writeln!(self.stream, "{x0:.2} {ty_top:.2} m");
+                    let _ = writeln!(
+                        self.stream,
+                        "{x0:.2} {:.2} {:.2} {:.2} {cx:.2} {:.2} c",
+                        ty_top - ry * k,
+                        cx - rx * k,
+                        ty_top - ry,
+                        ty_top - ry
+                    );
+                    let _ = writeln!(
+                        self.stream,
+                        "{:.2} {:.2} {x1:.2} {:.2} {x1:.2} {ty_top:.2} c S\nQ",
+                        cx + rx * k,
+                        ty_top - ry,
+                        ty_top - ry * k
+                    );
+                }
+            }
+        }
+    }
+
     fn emit_circle(
         &mut self,
         cx: f32,
@@ -855,6 +988,9 @@ impl<'a> PageEmitter<'a> {
             match cmd {
                 DrawCmd::Rect { rect, radius, fill, stroke, shadow } => {
                     self.emit_rect(*rect, *radius, fill.as_ref(), stroke.as_ref(), *shadow);
+                }
+                DrawCmd::Shape { rect, kind, fill, stroke, shadow } => {
+                    self.emit_shape(*rect, *kind, fill.as_ref(), stroke.as_ref(), *shadow);
                 }
                 DrawCmd::Line { x1, y1, x2, y2, stroke } => {
                     self.stream.push_str("q\n");

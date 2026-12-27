@@ -2,7 +2,7 @@
 
 use kerndeck_core::{
     Color, DrawCmd, Fill, Gradient, ImageCmd, ImageFormat, PageScene, PathOp, Point, Rect, Shadow,
-    Stroke, TableCmd, TextBoxCmd, compute_image_fit, decode_png_rgba,
+    ShapeKind, Stroke, TableCmd, TextBoxCmd, compute_image_fit, decode_png_rgba,
 };
 use kerndeck_font::{FontRegistry, FontSlot};
 use std::collections::HashMap;
@@ -1134,6 +1134,69 @@ pub fn render_page_to_rgba(page: &PageScene, fonts: &FontRegistry, scale: f32) -
         match cmd {
             DrawCmd::Rect { rect, radius, fill, stroke, shadow } => {
                 canvas.draw_rect(*rect, *radius, fill.as_ref(), stroke.as_ref(), *shadow);
+            }
+            DrawCmd::Shape { rect, kind, fill, stroke, shadow } => {
+                if let Some(sh) = shadow {
+                    canvas.draw_rounded_rect_shadow(*rect, 6.0, *sh, false);
+                }
+                match kind {
+                    ShapeKind::Diamond => {
+                        let cx = rect.x + rect.w * 0.5;
+                        let cy = rect.y + rect.h * 0.5;
+                        let pts = [
+                            Point::new(cx, rect.y),
+                            Point::new(rect.right(), cy),
+                            Point::new(cx, rect.bottom()),
+                            Point::new(rect.x, cy),
+                        ];
+                        if let Some(f) = fill {
+                            canvas.fill_polygon(&pts, f);
+                        }
+                        if let Some(st) = stroke {
+                            for i in 0..4 {
+                                let a = pts[i];
+                                let b = pts[(i + 1) % 4];
+                                canvas.draw_line(a.x, a.y, b.x, b.y, st);
+                            }
+                        }
+                    }
+                    ShapeKind::Cylinder => {
+                        let rx = rect.w * 0.5;
+                        let ry = (rect.h * 0.15).clamp(4.0, 11.0);
+                        let cx = rect.x + rx;
+                        let top_y = rect.y + ry;
+                        let bot_y = rect.bottom() - ry;
+                        let mut outline = Vec::with_capacity(42);
+                        for i in 0..=16 {
+                            let a = std::f32::consts::PI + std::f32::consts::PI * (i as f32 / 16.0);
+                            outline.push(Point::new(cx + rx * a.cos(), top_y + ry * a.sin()));
+                        }
+                        for i in 0..=16 {
+                            let a = std::f32::consts::PI * (i as f32 / 16.0);
+                            outline.push(Point::new(cx + rx * a.cos(), bot_y + ry * a.sin()));
+                        }
+                        if let Some(f) = fill {
+                            canvas.fill_polygon(&outline, f);
+                        }
+                        if let Some(st) = stroke {
+                            for pair in outline.windows(2) {
+                                canvas.draw_line(pair[0].x, pair[0].y, pair[1].x, pair[1].y, st);
+                            }
+                            if let (Some(last), Some(first)) = (outline.last(), outline.first()) {
+                                canvas.draw_line(last.x, last.y, first.x, first.y, st);
+                            }
+                            // Front rim of top ellipse lid
+                            let mut rim = Vec::with_capacity(17);
+                            for i in 0..=16 {
+                                let a = std::f32::consts::PI * (i as f32 / 16.0);
+                                rim.push(Point::new(cx + rx * a.cos(), top_y + ry * a.sin()));
+                            }
+                            for pair in rim.windows(2) {
+                                canvas.draw_line(pair[0].x, pair[0].y, pair[1].x, pair[1].y, st);
+                            }
+                        }
+                    }
+                }
             }
             DrawCmd::Line { x1, y1, x2, y2, stroke } => {
                 canvas.draw_line(*x1, *y1, *x2, *y2, stroke);
