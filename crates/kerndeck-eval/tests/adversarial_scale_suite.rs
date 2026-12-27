@@ -473,6 +473,7 @@ fn cross_platform_headless_empty_fonts_all_nine_examples_compile_cleanly() {
         "examples/07_theme_swiss.kd",
         "examples/08_markdown_pitch.md",
         "examples/09_infographics_svg_hero.kd",
+        "examples/10_dev_keynote_code.md",
     ];
 
     for rel in examples {
@@ -523,6 +524,7 @@ fn cross_platform_eval_without_system_fonts_zero_defects_across_all_nine_example
         "examples/07_theme_swiss.kd",
         "examples/08_markdown_pitch.md",
         "examples/09_infographics_svg_hero.kd",
+        "examples/10_dev_keynote_code.md",
     ];
 
     // Pure headless synthetic metrics (zero OS fonts) must evaluate all 9 showcases cleanly.
@@ -542,4 +544,130 @@ fn cross_platform_eval_without_system_fonts_zero_defects_across_all_nine_example
             rep.defects
         );
     }
+}
+
+#[test]
+fn syntax_highlighted_code_and_multicolumn_markdown_all_four_targets() {
+    let root = repo_root();
+    let keynote_path = root.join("examples/10_dev_keynote_code.md");
+    let src = std::fs::read_to_string(&keynote_path).expect("read 10_dev_keynote_code.md");
+    let mut doc = parse_auto(&src, keynote_path.to_str()).expect("parse dev keynote md");
+    doc.base_dir = keynote_path.parent().map(|p| p.display().to_string());
+    resolve_document_assets(&mut doc);
+
+    let fonts = FontRegistry::load_system();
+    let scene = layout_document(&doc, &fonts);
+    assert_eq!(scene.pages.len(), 4);
+
+    let report = evaluate_scene(&scene);
+    assert_eq!(
+        report.total_defects(),
+        0,
+        "10_dev_keynote_code.md had QA defects: {:#?}",
+        report.defects
+    );
+
+    // 1. PPTX verification: monospace font runs, preserved indentation, multiple syntax token colors, embedded xlsx
+    let pptx = compile_pptx_with_options(&scene, &PptxOptions { native_charts: true })
+        .expect("compile dev keynote pptx");
+    let pptx_audit = verify_pptx_package(&pptx).expect("verify dev keynote OOXML");
+    assert_eq!(pptx_audit.slide_count, 4);
+    assert_eq!(pptx_audit.native_chart_count, 1);
+    assert_eq!(pptx_audit.embedded_xlsx_count, 1);
+
+    let entries = read_zip_entries(&pptx).expect("unzip dev keynote pptx");
+    let slide2_xml = entries
+        .iter()
+        .find(|e| e.name == "ppt/slides/slide2.xml")
+        .map(|e| std::str::from_utf8(&e.data).unwrap())
+        .expect("slide2.xml present");
+    assert!(slide2_xml.contains(r#"typeface="Menlo""#), "expected monospace code runs in pptx");
+    assert!(
+        slide2_xml.contains(r#"xml:space="preserve""#),
+        "expected preserved whitespace indentation in pptx code runs"
+    );
+    assert!(slide2_xml.contains("compile_deck"), "expected Rust code text in slide2.xml");
+    // Collect unique srgbClr hex codes to prove multi-color syntax runs were emitted
+    let mut colors = std::collections::BTreeSet::new();
+    let mut scan = slide2_xml;
+    while let Some(p) = scan.find(r#"<a:srgbClr val=""#) {
+        scan = &scan[p + 16..];
+        if let Some(end) = scan.find('"') {
+            colors.insert(&scan[..end]);
+            scan = &scan[end + 1..];
+        }
+    }
+    assert!(
+        colors.len() >= 6,
+        "expected >= 6 distinct syntax/theme colors in slide2.xml, found {:?}",
+        colors
+    );
+
+    // 2. PDF verification (+ Poppler `-enc UTF-8` extraction when available)
+    let pdf = compile_pdf(&scene, &fonts).expect("compile dev keynote pdf");
+    let pdf_audit = verify_pdf_structure(&pdf).expect("verify dev keynote pdf");
+    assert_eq!(pdf_audit.page_count, 4);
+
+    let tmp_pdf = std::env::temp_dir().join(format!(
+        "kerndeck_dev_keynote_test_{}.pdf",
+        std::process::id()
+    ));
+    std::fs::write(&tmp_pdf, &pdf).expect("write tmp pdf");
+    if let Ok(out) = std::process::Command::new("pdftotext")
+        .args(["-enc", "UTF-8"])
+        .arg(&tmp_pdf)
+        .arg("-")
+        .output()
+        && out.status.success()
+        && fonts.has_truetype(kerndeck_font::FontSlot::LatinSansRegular)
+    {
+        let txt = String::from_utf8_lossy(&out.stdout);
+        assert!(txt.contains("compile_deck"), "missing Rust code in pdftotext");
+        assert!(txt.contains("SELECT"), "missing SQL code in pdftotext");
+    }
+    let _ = std::fs::remove_file(&tmp_pdf);
+
+    // 3. SVG verification: well-formed XML + `<rect>` + colored `<tspan>` syntax tokens
+    let svgs = render_scene_svgs(&scene);
+    assert_eq!(svgs.len(), 4);
+    for (idx, svg) in svgs.iter().enumerate() {
+        validate_xml_well_formed(svg)
+            .unwrap_or_else(|e| panic!("invalid SVG on slide {}: {e}", idx + 1));
+    }
+    assert!(svgs[1].contains("<rect "), "expected code card & highlight band <rect> in SVG");
+    assert!(svgs[1].contains("<tspan "), "expected syntax-colored <tspan> tokens in SVG");
+    assert!(svgs[1].contains("compile_deck"), "expected Rust token text in SVG");
+
+    // 4. Autofix splitting a 32-line highlighted code block preserves start_line & partitions highlights cleanly
+    let mut big_code = String::new();
+    for i in 1..=32 {
+        big_code.push_str(&format!("    let lane_{i:02}: usize = {i} * 8; // line {i}\n"));
+    }
+    let split_src = format!(
+        "doc {{ kind: deck theme: executive size: 16:9 title: \"Code Split\" }}\n\
+         slide \"Long Highlighted Routine\" {{\n\
+           code lang=\"rust\" title=\"big.rs\" line_numbers=true highlight=[3, 20..22] \"\"\"\n\
+{big_code}\"\"\"\n\
+         }}\n"
+    );
+    let split_doc = parse_document(&split_src).expect("parse long highlighted code");
+    let outcome = autofix_document(&split_doc, &FontRegistry::empty());
+    assert!(outcome.initial_report.total_defects() > 0);
+    assert_eq!(outcome.final_report.total_defects(), 0);
+    assert!(outcome.document.slides.len() >= 2);
+    // Verify the split code blocks preserved shifted start_line (> 1) and retained highlight lines
+    let mut saw_shifted_start = false;
+    let mut total_highlights = 0usize;
+    for sl in &outcome.document.slides {
+        for n in &sl.body {
+            if let kerndeck_dsl::Node::Code(cn) = n {
+                if cn.start_line > 1 {
+                    saw_shifted_start = true;
+                }
+                total_highlights += cn.highlight.len();
+            }
+        }
+    }
+    assert!(saw_shifted_start, "expected autofix code split to shift start_line");
+    assert_eq!(total_highlights, 4, "expected all 4 highlighted lines preserved across split");
 }

@@ -185,7 +185,23 @@ fn parse_md_slide(chunk: &str, slide_idx: usize, doc: &mut Document) -> SlideNod
         break;
     }
 
-    // Parse slide body blocks
+    let body = parse_md_blocks(&lines[i..], Some((&mut slide, slide_idx)));
+    slide.body.extend(body);
+
+    // Populate document title/author fallback from first cover slide
+    if slide_idx == 0 && doc.title.is_empty() && !slide.title.is_empty() {
+        doc.title = slide.title.clone();
+    }
+    slide
+}
+
+fn parse_md_blocks(
+    lines: &[&str],
+    mut slide_ctx: Option<(&mut SlideNode, usize)>,
+) -> Vec<Node> {
+    let mut nodes = Vec::new();
+    let mut i = 0;
+
     while i < lines.len() {
         let line = lines[i];
         let trimmed = line.trim();
@@ -199,20 +215,40 @@ fn parse_md_slide(chunk: &str, slide_idx: usize, doc: &mut Document) -> SlideNod
             .strip_prefix("<!--")
             .and_then(|s| s.strip_suffix("-->"))
         {
-            parse_slide_comment_directives(inner, &mut slide);
+            if let Some((slide, _)) = slide_ctx.as_mut() {
+                parse_slide_comment_directives(inner, slide);
+            }
             i += 1;
             continue;
         }
 
-        // Headings `#`, `##`, `###`
+        // Multi-column fenced div container: `::: columns [weights=[1.1,0.9]] [gap=14]`
+        if is_columns_open(trimmed) {
+            let (node, consumed) = parse_md_columns(&lines[i..]);
+            if let Some(n) = node {
+                nodes.push(n);
+            }
+            i += consumed.max(1);
+            continue;
+        }
+
+        // Stray closing `:::` outside a container
+        if trimmed == ":::" {
+            i += 1;
+            continue;
+        }
+
+        // Headings `#`, `##`, `###`..`######`
         if let Some(h1) = trimmed.strip_prefix("# ") {
-            if slide.title.is_empty() {
+            if let Some((slide, slide_idx)) = slide_ctx.as_mut()
+                && slide.title.is_empty()
+            {
                 slide.title = render_inline_math(h1.trim());
-                if slide_idx == 0 && slide.variant == SlideVariant::Standard {
+                if *slide_idx == 0 && slide.variant == SlideVariant::Standard {
                     slide.variant = SlideVariant::Cover;
                 }
             } else {
-                slide.body.push(Node::Text(TextNode {
+                nodes.push(Node::Text(TextNode {
                     text: render_inline_math(h1.trim()),
                     heading_level: 1,
                     ..TextNode::default()
@@ -222,12 +258,20 @@ fn parse_md_slide(chunk: &str, slide_idx: usize, doc: &mut Document) -> SlideNod
             continue;
         }
         if let Some(h2) = trimmed.strip_prefix("## ") {
-            if slide.title.is_empty() {
-                slide.title = render_inline_math(h2.trim());
-            } else if slide.subtitle.is_empty() && slide.body.is_empty() {
-                slide.subtitle = render_inline_math(h2.trim());
+            if let Some((slide, _)) = slide_ctx.as_mut() {
+                if slide.title.is_empty() {
+                    slide.title = render_inline_math(h2.trim());
+                } else if slide.subtitle.is_empty() && slide.body.is_empty() && nodes.is_empty() {
+                    slide.subtitle = render_inline_math(h2.trim());
+                } else {
+                    nodes.push(Node::Text(TextNode {
+                        text: render_inline_math(h2.trim()),
+                        heading_level: 2,
+                        ..TextNode::default()
+                    }));
+                }
             } else {
-                slide.body.push(Node::Text(TextNode {
+                nodes.push(Node::Text(TextNode {
                     text: render_inline_math(h2.trim()),
                     heading_level: 2,
                     ..TextNode::default()
@@ -242,7 +286,7 @@ fn parse_md_slide(chunk: &str, slide_idx: usize, doc: &mut Document) -> SlideNod
             .or_else(|| trimmed.strip_prefix("#### "))
             .or_else(|| trimmed.strip_prefix("### "))
         {
-            slide.body.push(Node::Text(TextNode {
+            nodes.push(Node::Text(TextNode {
                 text: render_inline_math(h3.trim()),
                 heading_level: 3,
                 ..TextNode::default()
@@ -274,7 +318,7 @@ fn parse_md_slide(chunk: &str, slide_idx: usize, doc: &mut Document) -> SlideNod
                 }
             }
             let rendered = render_latex_expr(&expr);
-            slide.body.push(Node::Callout(CalloutNode {
+            nodes.push(Node::Callout(CalloutNode {
                 title: String::new(),
                 text: format!("**{rendered}**"),
                 tone: Tone::Soft,
@@ -283,7 +327,7 @@ fn parse_md_slide(chunk: &str, slide_idx: usize, doc: &mut Document) -> SlideNod
             continue;
         }
 
-        // Fenced block: ```chart:<kind>, ```kpi, ```toc, or ```<lang> code
+        // Fenced block: ```chart:<kind>, ```kpi, or ```<lang> {3,5-7} title="..." code
         if let Some(fence_hdr) = trimmed.strip_prefix("```") {
             let hdr = fence_hdr.trim();
             i += 1;
@@ -297,22 +341,13 @@ fn parse_md_slide(chunk: &str, slide_idx: usize, doc: &mut Document) -> SlideNod
             }
             let raw_body = body_lines.join("\n");
             if let Some(chart_spec) = hdr.strip_prefix("chart:") {
-                slide.body.push(parse_md_chart_fence(chart_spec, &raw_body));
+                nodes.push(parse_md_chart_fence(chart_spec, &raw_body));
             } else if hdr.eq_ignore_ascii_case("kpi") {
                 if let Some(node) = parse_md_kpi_fence(&raw_body) {
-                    slide.body.push(node);
+                    nodes.push(node);
                 }
             } else {
-                let mut parts = hdr.splitn(2, ' ');
-                let lang = parts.next().unwrap_or("").trim().to_string();
-                let title = parts.next().unwrap_or("").trim().trim_matches('"').to_string();
-                slide.body.push(Node::Code(CodeNode {
-                    lang,
-                    title,
-                    code: raw_body,
-                    size: Some(9.5),
-                    grow: 0.0,
-                }));
+                nodes.push(parse_md_code_fence(hdr, raw_body));
             }
             continue;
         }
@@ -321,7 +356,7 @@ fn parse_md_slide(chunk: &str, slide_idx: usize, doc: &mut Document) -> SlideNod
         if trimmed.starts_with("![")
             && let Some((cap, path)) = parse_md_image(trimmed)
         {
-            slide.body.push(Node::Image(ImageNode {
+            nodes.push(Node::Image(ImageNode {
                 path,
                 caption: render_inline_math(&cap),
                 fit: ImageFit::Contain,
@@ -345,7 +380,7 @@ fn parse_md_slide(chunk: &str, slide_idx: usize, doc: &mut Document) -> SlideNod
                 rows.push(split_md_table_row(lines[i].trim()));
                 i += 1;
             }
-            slide.body.push(Node::Table(TableNode {
+            nodes.push(Node::Table(TableNode {
                 headers,
                 rows,
                 compact: true,
@@ -361,7 +396,7 @@ fn parse_md_slide(chunk: &str, slide_idx: usize, doc: &mut Document) -> SlideNod
                 q_lines.push(lines[i].trim().trim_start_matches('>').trim());
                 i += 1;
             }
-            slide.body.push(parse_md_blockquote(&q_lines));
+            nodes.push(parse_md_blockquote(&q_lines));
             continue;
         }
 
@@ -378,7 +413,7 @@ fn parse_md_slide(chunk: &str, slide_idx: usize, doc: &mut Document) -> SlideNod
                     break;
                 }
             }
-            slide.body.push(Node::Bullets(BulletsNode {
+            nodes.push(Node::Bullets(BulletsNode {
                 items,
                 ordered,
                 ..BulletsNode::default()
@@ -394,6 +429,7 @@ fn parse_md_slide(chunk: &str, slide_idx: usize, doc: &mut Document) -> SlideNod
                 && (lt.is_empty()
                     || lt.starts_with('#')
                     || lt.starts_with("```")
+                    || lt.starts_with(":::")
                     || lt.starts_with("$$")
                     || lt.starts_with('>')
                     || lt.starts_with("![")
@@ -408,25 +444,311 @@ fn parse_md_slide(chunk: &str, slide_idx: usize, doc: &mut Document) -> SlideNod
             i += 1;
         }
         let joined = render_inline_math(&para.join(" "));
-        if slide.variant == SlideVariant::Cover && slide.subtitle.is_empty() && slide.body.is_empty()
-        {
-            slide.subtitle = joined;
-        } else if slide.variant == SlideVariant::Cover && slide.meta.is_empty() && slide.body.is_empty()
-        {
-            slide.meta = joined;
+        if let Some((slide, _)) = slide_ctx.as_mut() {
+            if slide.variant == SlideVariant::Cover
+                && slide.subtitle.is_empty()
+                && slide.body.is_empty()
+                && nodes.is_empty()
+            {
+                slide.subtitle = joined;
+                continue;
+            } else if slide.variant == SlideVariant::Cover
+                && slide.meta.is_empty()
+                && slide.body.is_empty()
+                && nodes.is_empty()
+            {
+                slide.meta = joined;
+                continue;
+            }
+        }
+        nodes.push(Node::Text(TextNode {
+            text: joined,
+            ..TextNode::default()
+        }));
+    }
+
+    nodes
+}
+
+fn is_columns_open(trimmed: &str) -> bool {
+    let Some(rest) = trimmed.strip_prefix(":::") else {
+        return false;
+    };
+    let head = rest.split_whitespace().next().unwrap_or("");
+    head.eq_ignore_ascii_case("columns") || head.eq_ignore_ascii_case("cols")
+}
+
+fn is_col_open(trimmed: &str) -> bool {
+    let Some(rest) = trimmed.strip_prefix(":::") else {
+        return false;
+    };
+    let head = rest.split_whitespace().next().unwrap_or("");
+    head.eq_ignore_ascii_case("col") || head.eq_ignore_ascii_case("column")
+}
+
+/// Parse `::: columns [weights=[1.1,0.9]] [gap=14]` containing `::: col` blocks (nested or flat form).
+fn parse_md_columns(lines: &[&str]) -> (Option<Node>, usize) {
+    let header = lines[0].trim().trim_start_matches(":::").trim();
+    let gap = extract_f32_attr(header, "gap").unwrap_or(14.0).clamp(4.0, 48.0);
+    let mut explicit_weights = extract_num_array_attr(header, "weights");
+
+    let mut cols: Vec<(Option<f32>, Vec<&str>)> = Vec::new();
+    let mut cur_lines: Vec<&str> = Vec::new();
+    let mut cur_weight: Option<f32> = None;
+    let mut in_col = false;
+    let mut in_fence = false;
+    let mut i = 1usize;
+
+    while i < lines.len() {
+        let raw = lines[i];
+        let t = raw.trim();
+        if t.starts_with("```") {
+            in_fence = !in_fence;
+            cur_lines.push(raw);
+            i += 1;
+            continue;
+        }
+        if !in_fence {
+            if is_col_open(t) {
+                if in_col || !cur_lines.is_empty() {
+                    cols.push((cur_weight, std::mem::take(&mut cur_lines)));
+                }
+                let col_hdr = t.trim_start_matches(":::").trim();
+                cur_weight = extract_f32_attr(col_hdr, "grow")
+                    .or_else(|| extract_f32_attr(col_hdr, "weight"));
+                in_col = true;
+                i += 1;
+                continue;
+            }
+            if t == ":::" {
+                if in_col {
+                    cols.push((cur_weight, std::mem::take(&mut cur_lines)));
+                    cur_weight = None;
+                    in_col = false;
+                    // Look ahead to the next non-empty line to distinguish nested vs flat `:::` closing.
+                    let mut k = i + 1;
+                    while k < lines.len() && lines[k].trim().is_empty() {
+                        k += 1;
+                    }
+                    if k < lines.len() && is_col_open(lines[k].trim()) {
+                        i = k;
+                        continue;
+                    }
+                    if k < lines.len() && lines[k].trim() == ":::" {
+                        i = k + 1; // consume outer closing `:::`
+                        break;
+                    }
+                    i += 1;
+                    break;
+                } else {
+                    if !cur_lines.is_empty() {
+                        cols.push((cur_weight, std::mem::take(&mut cur_lines)));
+                    }
+                    i += 1;
+                    break;
+                }
+            }
+        }
+        if !in_col && !t.is_empty() {
+            in_col = true;
+        }
+        if in_col {
+            cur_lines.push(raw);
+        }
+        i += 1;
+    }
+
+    if in_col && !cur_lines.is_empty() {
+        cols.push((cur_weight, cur_lines));
+    }
+
+    let mut children = Vec::new();
+    let mut per_col_weights = Vec::new();
+    let mut any_col_weight = false;
+
+    for (w_opt, col_lines) in cols {
+        let col_nodes = parse_md_blocks(&col_lines, None);
+        if col_nodes.is_empty() {
+            continue;
+        }
+        if w_opt.is_some() {
+            any_col_weight = true;
+        }
+        per_col_weights.push(w_opt.unwrap_or(1.0));
+        if col_nodes.len() == 1 {
+            children.push(col_nodes.into_iter().next().unwrap());
         } else {
-            slide.body.push(Node::Text(TextNode {
-                text: joined,
-                ..TextNode::default()
-            }));
+            children.push(Node::Col {
+                gap: 10.0,
+                align: FlexAlign::Stretch,
+                grow: 1.0,
+                children: col_nodes,
+            });
         }
     }
 
-    // Populate document title/author fallback from first cover slide
-    if slide_idx == 0 && doc.title.is_empty() && !slide.title.is_empty() {
-        doc.title = slide.title.clone();
+    if children.is_empty() {
+        return (None, i);
     }
-    slide
+
+    if explicit_weights.is_empty() && any_col_weight {
+        explicit_weights = per_col_weights;
+    }
+    let col_count = children.len().clamp(1, 4);
+    let node = Node::Grid {
+        cols: col_count,
+        weights: explicit_weights,
+        gap,
+        grow: 1.0,
+        children,
+    };
+    (Some(node), i)
+}
+
+/// Parse Markdown code fence header:
+/// e.g. ````rust {3,5-7} title="engine.rs" line_numbers=true```` or ````sql{2,5-7} query.sql````
+fn parse_md_code_fence(hdr: &str, code: String) -> Node {
+    let mut lang = String::new();
+    let mut title = String::new();
+    let mut highlight = Vec::new();
+    let mut line_numbers = true;
+    let mut size: Option<f32> = Some(9.5);
+    let mut tone = Tone::Default;
+
+    let mut rest = hdr.trim();
+
+    // Extract language token (stops at whitespace or `{`)
+    if !rest.is_empty() {
+        let lang_end = rest
+            .find(|c: char| c.is_whitespace() || c == '{')
+            .unwrap_or(rest.len());
+        lang = rest[..lang_end].trim().to_string();
+        rest = rest[lang_end..].trim();
+    }
+
+    // Extract optional `{3,5-7}` highlight brace spec anywhere in header
+    if let Some(open) = rest.find('{')
+        && let Some(rel_close) = rest[open + 1..].find('}')
+    {
+        let inner = &rest[open + 1..open + 1 + rel_close];
+        highlight = parse_line_spec(inner);
+        let before = rest[..open].trim();
+        let after = rest[open + 1 + rel_close + 1..].trim();
+        let combined = match (before.is_empty(), after.is_empty()) {
+            (true, true) => String::new(),
+            (false, true) => before.to_string(),
+            (true, false) => after.to_string(),
+            (false, false) => format!("{before} {after}"),
+        };
+        if let Some(t) = extract_kv_attr(&combined, "title").or_else(|| extract_kv_attr(&combined, "file")) {
+            title = t;
+        }
+        if let Some(sz) = extract_f32_attr(&combined, "size") {
+            size = Some(sz);
+        }
+        if let Some(tn) = extract_kv_attr(&combined, "tone").or_else(|| extract_bare_kv(&combined, "tone")) {
+            tone = Tone::parse(&tn);
+        }
+        if combined.contains("line_numbers=false")
+            || combined.contains("line-numbers=false")
+            || combined.contains("no-line-numbers")
+        {
+            line_numbers = false;
+        }
+        if title.is_empty() {
+            title = extract_bare_title(&combined);
+        }
+    } else {
+        if let Some(t) = extract_kv_attr(rest, "title").or_else(|| extract_kv_attr(rest, "file")) {
+            title = t;
+        }
+        if let Some(sz) = extract_f32_attr(rest, "size") {
+            size = Some(sz);
+        }
+        if let Some(hl) = extract_kv_attr(rest, "highlight") {
+            highlight = parse_line_spec(&hl);
+        }
+        if let Some(tn) = extract_kv_attr(rest, "tone").or_else(|| extract_bare_kv(rest, "tone")) {
+            tone = Tone::parse(&tn);
+        }
+        if rest.contains("line_numbers=false")
+            || rest.contains("line-numbers=false")
+            || rest.contains("no-line-numbers")
+        {
+            line_numbers = false;
+        }
+        if title.is_empty() {
+            title = extract_bare_title(rest);
+        }
+    }
+
+    if lang.is_empty() {
+        lang = "text".to_string();
+    }
+
+    Node::Code(CodeNode {
+        lang,
+        title,
+        code,
+        size,
+        line_numbers,
+        highlight,
+        start_line: 1,
+        tone,
+        grow: 1.0,
+    })
+}
+
+fn extract_bare_kv(s: &str, key: &str) -> Option<String> {
+    let pat = format!("{key}=");
+    let pos = s.find(&pat)? + pat.len();
+    let rest = &s[pos..];
+    if rest.starts_with('"') {
+        return None;
+    }
+    let val = rest.split_whitespace().next()?.trim_matches(',');
+    if val.is_empty() {
+        None
+    } else {
+        Some(val.to_string())
+    }
+}
+
+fn extract_f32_attr(s: &str, key: &str) -> Option<f32> {
+    extract_bare_kv(s, key)
+        .or_else(|| extract_kv_attr(s, key))?
+        .parse::<f32>()
+        .ok()
+}
+
+fn extract_num_array_attr(s: &str, key: &str) -> Vec<f32> {
+    let pat = format!("{key}=[");
+    let Some(pos) = s.find(&pat) else {
+        return Vec::new();
+    };
+    let rest = &s[pos + pat.len()..];
+    let Some(end) = rest.find(']') else {
+        return Vec::new();
+    };
+    rest[..end]
+        .split([',', ' '])
+        .filter_map(|p| p.trim().parse::<f32>().ok())
+        .filter(|&v| v > 0.0 && v.is_finite())
+        .collect()
+}
+
+fn extract_bare_title(rest: &str) -> String {
+    // Pick the first non-key=val, non-flag token (e.g. `engine.rs` or `"engine.rs"`).
+    for tok in rest.split_whitespace() {
+        if tok.contains('=') || tok == "no-line-numbers" {
+            continue;
+        }
+        let cleaned = tok.trim_matches('"').trim_matches('\'');
+        if !cleaned.is_empty() {
+            return cleaned.to_string();
+        }
+    }
+    String::new()
 }
 
 fn parse_slide_comment_directives(inner: &str, slide: &mut SlideNode) {
@@ -676,5 +998,101 @@ Q4,48.2
         } else {
             panic!("expected callout");
         }
+    }
+
+    #[test]
+    fn parses_multicolumn_markdown_and_code_highlight_fences() {
+        let md = r#"---
+kind: deck
+theme: keynote-dark
+title: "Multi-Col Code Deck"
+---
+
+# Cover Slide
+
+---
+# Two-Column Nested + Three-Column Flat
+
+::: columns weights=[1.15, 0.85] gap=16
+::: col
+```rust {2,4-6} title="kernel.rs"
+use std::io;
+pub fn run() {
+    let x = 1;
+    let y = 2;
+    let z = x + y;
+    println!("{z}");
+}
+```
+:::
+::: col
+### Notes
+- Fast compile
+- Zero overflow
+:::
+:::
+
+---
+# Flat 3-Column Layout
+
+::: columns
+::: col
+```python {1,3} line_numbers=false tone=soft
+import kerndeck
+# build
+kerndeck.build("a.md", "out")
+```
+::: col
+```sql{2} query.sql
+-- audit
+SELECT 1;
+```
+::: col
+```yaml
+theme: keynote-dark
+```
+:::
+"#;
+        let doc = parse_markdown(md).expect("parse multicol md");
+        assert_eq!(doc.slides.len(), 3);
+
+        // Slide 2: 2-column grid with custom weights & highlighted Rust code
+        let Node::Grid { cols, weights, gap, children, .. } = &doc.slides[1].body[0] else {
+            panic!("expected 2-col Grid, got {:?}", doc.slides[1].body);
+        };
+        assert_eq!(*cols, 2);
+        assert_eq!(weights.as_slice(), &[1.15, 0.85]);
+        assert!((*gap - 16.0).abs() < 0.01);
+        assert_eq!(children.len(), 2);
+        let Node::Code(rust_code) = &children[0] else {
+            panic!("expected Code in col 0");
+        };
+        assert_eq!(rust_code.lang, "rust");
+        assert_eq!(rust_code.title, "kernel.rs");
+        assert_eq!(rust_code.highlight, vec![2, 4, 5, 6]);
+        assert!(rust_code.line_numbers);
+
+        // Slide 3: flat 3-column grid
+        let Node::Grid { cols: cols3, children: ch3, .. } = &doc.slides[2].body[0] else {
+            panic!("expected 3-col Grid");
+        };
+        assert_eq!(*cols3, 3);
+        assert_eq!(ch3.len(), 3);
+        let Node::Code(py_code) = &ch3[0] else {
+            panic!("expected python code");
+        };
+        assert!(!py_code.line_numbers);
+        assert_eq!(py_code.tone, Tone::Soft);
+        assert_eq!(py_code.highlight, vec![1, 3]);
+        let Node::Code(sql_code) = &ch3[1] else {
+            panic!("expected sql code");
+        };
+        assert_eq!(sql_code.lang, "sql");
+        assert_eq!(sql_code.title, "query.sql");
+        assert_eq!(sql_code.highlight, vec![2]);
+
+        // Unclosed / broken `::: columns` never hangs or panics
+        let broken = "# Broken\n::: columns\n::: col\norphan text\n:::\n:::\n";
+        let _ = parse_markdown(broken).expect("broken columns parses safely");
     }
 }

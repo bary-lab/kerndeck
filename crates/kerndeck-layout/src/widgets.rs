@@ -1382,6 +1382,14 @@ fn draw_arrow(ctx: &mut LayoutCtx<'_>, from: Point, to: Point, color: Color) {
 // Syntax-Highlighted Code Block
 // ─────────────────────────────────────────────────────────────────────────────
 
+fn code_gutter_width(c: &CodeNode) -> f32 {
+    if !c.line_numbers {
+        return 0.0;
+    }
+    let max_ln = c.start_line.saturating_add(c.code.lines().count());
+    if max_ln >= 100 { 30.0 } else { 24.0 }
+}
+
 pub fn measure_code_height(ctx: &LayoutCtx<'_>, c: &CodeNode, avail_w: f32) -> f32 {
     let pt = ctx.scaled(c.size.unwrap_or(if ctx.doc_kind == DocKind::Report { 8.8 } else { 9.8 }));
     let line_h = pt * 1.42;
@@ -1394,7 +1402,8 @@ pub fn measure_code_height(ctx: &LayoutCtx<'_>, c: &CodeNode, avail_w: f32) -> f
         letter_spacing: 0.0,
         color: ctx.theme.code_ink,
     };
-    let code_w = (avail_w - 48.0).max(60.0);
+    let gutter_w = code_gutter_width(c);
+    let code_w = (avail_w - 24.0 - gutter_w).max(60.0);
     let mut body_h = 0.0_f32;
     for line in c.code.lines() {
         let m = layout_text(ctx.fonts, line, base_st, code_w, TextAlign::Left, Point::default(), false);
@@ -1405,16 +1414,18 @@ pub fn measure_code_height(ctx: &LayoutCtx<'_>, c: &CodeNode, avail_w: f32) -> f
 
 pub fn render_code(ctx: &mut LayoutCtx<'_>, c: &CodeNode, rect: Rect, overlap_group: u32) {
     let t = ctx.theme;
+    let pal = crate::syntax::CodePalette::for_theme(t, c.tone);
+    let lang = crate::syntax::SyntaxLang::parse(&c.lang);
     let pt = ctx.scaled(c.size.unwrap_or(if ctx.doc_kind == DocKind::Report { 8.8 } else { 9.8 }));
     let line_h = pt * 1.42;
     let group = ctx.alloc_group();
 
-    // Dark editor frame
+    // Theme-aware editor frame
     ctx.commands.push(DrawCmd::Rect {
         rect,
         radius: 8.0,
-        fill: Some(Fill::Solid(t.code_bg)),
-        stroke: Some(Stroke::solid(t.code_header_bg.lighten(0.15), 1.0)),
+        fill: Some(Fill::Solid(pal.bg)),
+        stroke: Some(Stroke::solid(pal.border, 1.0)),
         shadow: t.card_shadow,
     });
 
@@ -1423,7 +1434,7 @@ pub fn render_code(ctx: &mut LayoutCtx<'_>, c: &CodeNode, rect: Rect, overlap_gr
     ctx.commands.push(DrawCmd::Rect {
         rect: Rect::new(rect.x, rect.y, rect.w, hdr_h),
         radius: 8.0,
-        fill: Some(Fill::Solid(t.code_header_bg)),
+        fill: Some(Fill::Solid(pal.header_bg)),
         stroke: None,
         shadow: None,
     });
@@ -1431,7 +1442,7 @@ pub fn render_code(ctx: &mut LayoutCtx<'_>, c: &CodeNode, rect: Rect, overlap_gr
     ctx.commands.push(DrawCmd::Rect {
         rect: Rect::new(rect.x, rect.y + hdr_h - 6.0, rect.w, 6.0),
         radius: 0.0,
-        fill: Some(Fill::Solid(t.code_header_bg)),
+        fill: Some(Fill::Solid(pal.header_bg)),
         stroke: None,
         shadow: None,
     });
@@ -1453,10 +1464,11 @@ pub fn render_code(ctx: &mut LayoutCtx<'_>, c: &CodeNode, rect: Rect, overlap_gr
         });
     }
 
+    let lang_label = lang.display_label(&c.lang);
     let hdr_label = if !c.title.is_empty() {
-        format!("{} · {}", c.title, c.lang.to_uppercase())
+        format!("{} · {lang_label}", c.title)
     } else {
-        c.lang.to_uppercase()
+        lang_label.clone()
     };
     let hst = TextStyle {
         family: FontFamily::Mono,
@@ -1465,14 +1477,14 @@ pub fn render_code(ctx: &mut LayoutCtx<'_>, c: &CodeNode, rect: Rect, overlap_gr
         size_pt: 8.5,
         line_height: 1.2,
         letter_spacing: 0.3,
-        color: Color::rgb(180, 194, 214),
+        color: pal.header_ink,
     };
     ctx.emit_text(
         &hdr_label,
         hst,
         Rect::new(rect.x + 52.0, rect.y + 6.5, rect.w - 64.0, 13.0),
         TextAlign::Right,
-        t.code_header_bg,
+        pal.header_bg,
         false,
         SemanticKind::Chrome,
         "code_header",
@@ -1481,7 +1493,7 @@ pub fn render_code(ctx: &mut LayoutCtx<'_>, c: &CodeNode, rect: Rect, overlap_gr
         true,
     );
 
-    // Render syntax-highlighted code lines
+    // Render syntax-highlighted code lines with optional line numbers and highlight bands
     let base_st = TextStyle {
         family: FontFamily::Mono,
         weight: FontWeight::Regular,
@@ -1489,9 +1501,9 @@ pub fn render_code(ctx: &mut LayoutCtx<'_>, c: &CodeNode, rect: Rect, overlap_gr
         size_pt: pt,
         line_height: 1.42,
         letter_spacing: 0.0,
-        color: t.code_ink,
+        color: pal.ink,
     };
-    let gutter_w = 24.0;
+    let gutter_w = code_gutter_width(c);
     let code_x = rect.x + 12.0 + gutter_w;
     let code_w = (rect.w - 24.0 - gutter_w).max(60.0);
     let line_count = c.code.lines().count();
@@ -1500,27 +1512,17 @@ pub fn render_code(ctx: &mut LayoutCtx<'_>, c: &CodeNode, rect: Rect, overlap_gr
     // Gentle optical vertical centering inside stretched code cards (avoids hollow bottom void)
     let top_cushion = ((avail_body_h - est_body_h) * 0.28).clamp(0.0, 22.0);
     let mut y = rect.y + hdr_h + 9.0 + top_cushion;
+    let mut max_right = rect.right();
+
+    let start_ln = c.start_line.max(1);
+    let max_ln = start_ln.saturating_add(line_count);
+    let ln_width = if max_ln >= 100 { 3 } else { 2 };
 
     for (idx, line) in c.code.lines().enumerate() {
-        let ln_st = TextStyle {
-            color: Color::ensure_wcag_contrast(Color::rgb(138, 156, 182), t.code_bg, 4.8),
-            ..base_st
-        };
-        ctx.emit_text(
-            &format!("{:>2}", idx + 1),
-            ln_st,
-            Rect::new(rect.x + 8.0, y, gutter_w - 4.0, line_h),
-            TextAlign::Right,
-            t.code_bg,
-            false,
-            SemanticKind::CodeBlock,
-            "code_ln",
-            group,
-            false,
-            true,
-        );
+        let display_ln = start_ln + idx;
+        let is_highlighted = c.highlight.contains(&display_ln);
 
-        let segs = highlight_code_line(line, base_st, t);
+        let segs = crate::syntax::highlight_line(&c.lang, line, base_st, &pal);
         let measured = kerndeck_font::layout_rich_text(
             ctx.fonts,
             &segs,
@@ -1529,16 +1531,68 @@ pub fn render_code(ctx: &mut LayoutCtx<'_>, c: &CodeNode, rect: Rect, overlap_gr
             TextAlign::Left,
             Point::new(code_x, y),
         );
+        let row_h = measured.height.max(line_h);
+        let row_bg = if is_highlighted {
+            // Highlight callout band + luminous left accent bar
+            ctx.commands.push(DrawCmd::Rect {
+                rect: Rect::new(rect.x + 1.0, y - 1.2, (rect.w - 2.0).max(1.0), row_h + 0.8),
+                radius: 0.0,
+                fill: Some(Fill::Solid(pal.highlight_bg)),
+                stroke: None,
+                shadow: None,
+            });
+            ctx.commands.push(DrawCmd::Rect {
+                rect: Rect::new(rect.x + 1.0, y - 1.2, 3.2, row_h + 0.8),
+                radius: 0.0,
+                fill: Some(Fill::Solid(pal.highlight_bar)),
+                stroke: None,
+                shadow: None,
+            });
+            pal.highlight_bg
+        } else {
+            pal.bg
+        };
+
+        if c.line_numbers {
+            let ln_st = TextStyle {
+                color: if is_highlighted {
+                    pal.highlight_bar
+                } else {
+                    pal.gutter_ink
+                },
+                weight: if is_highlighted {
+                    FontWeight::Bold
+                } else {
+                    FontWeight::Regular
+                },
+                ..base_st
+            };
+            ctx.emit_text(
+                &format!("{display_ln:>ln_width$}"),
+                ln_st,
+                Rect::new(rect.x + 7.0, y, (gutter_w - 4.0).max(12.0), line_h),
+                TextAlign::Right,
+                row_bg,
+                false,
+                SemanticKind::CodeBlock,
+                "code_ln",
+                group,
+                false,
+                true,
+            );
+        }
+
+        max_right = max_right.max(code_x + measured.width);
         ctx.commands.push(DrawCmd::TextBox(TextBoxCmd {
-            rect: Rect::new(code_x, y, code_w, measured.height),
+            rect: Rect::new(code_x, y, code_w, row_h),
             align: TextAlign::Left,
             lines: measured.lines,
             paragraphs: vec![line.to_string()],
             style: base_st,
-            bg_color: t.code_bg,
+            bg_color: row_bg,
             link_uri: None,
         }));
-        y += measured.height.max(line_h);
+        y += row_h;
     }
 
     // Subtle terminal/editor footer bar when card has extra breathing room
@@ -1549,7 +1603,7 @@ pub fn render_code(ctx: &mut LayoutCtx<'_>, c: &CodeNode, rect: Rect, overlap_gr
             y1: status_y - 4.0,
             x2: rect.right() - 12.0,
             y2: status_y - 4.0,
-            stroke: Stroke::solid(t.code_header_bg, 0.8),
+            stroke: Stroke::solid(pal.header_bg, 0.8),
         });
         let st_meta = TextStyle {
             family: FontFamily::Mono,
@@ -1558,15 +1612,19 @@ pub fn render_code(ctx: &mut LayoutCtx<'_>, c: &CodeNode, rect: Rect, overlap_gr
             size_pt: 7.8,
             line_height: 1.15,
             letter_spacing: 0.2,
-            color: Color::ensure_wcag_contrast(Color::rgb(138, 156, 182), t.code_bg, 4.6),
+            color: pal.gutter_ink,
         };
-        let lang_tag = if c.lang.is_empty() { "TEXT" } else { c.lang.as_str() };
+        let hl_tag = if c.highlight.is_empty() {
+            String::new()
+        } else {
+            format!(" · {} highlighted", c.highlight.len())
+        };
         ctx.emit_text(
-            &format!("{} lines · {} · UTF-8", line_count, lang_tag.to_ascii_uppercase()),
+            &format!("{line_count} lines · {lang_label}{hl_tag} · UTF-8"),
             st_meta,
             Rect::new(rect.x + 14.0, status_y, rect.w - 28.0, 11.0),
             TextAlign::Right,
-            t.code_bg,
+            pal.bg,
             false,
             SemanticKind::Chrome,
             "code_footer",
@@ -1577,215 +1635,16 @@ pub fn render_code(ctx: &mut LayoutCtx<'_>, c: &CodeNode, rect: Rect, overlap_gr
     }
 
     let used_h = (y - rect.y) + 9.0;
+    let used_w = (max_right - rect.x).max(rect.w);
     ctx.push_box(
         SemanticKind::CodeBlock,
         rect,
-        Rect::new(rect.x, rect.y, rect.w, used_h),
+        Rect::new(rect.x, rect.y, used_w, used_h),
         format!("code:{}", c.title),
         overlap_group,
         true,
         true,
     );
-}
-
-fn highlight_code_line(
-    line: &str,
-    base: TextStyle,
-    t: &crate::theme::Theme,
-) -> Vec<kerndeck_font::RichSegment> {
-    let mut out = Vec::new();
-    let trimmed = line.trim_start();
-    if trimmed.starts_with("//") || trimmed.starts_with('#') || trimmed.starts_with("--") {
-        out.push(kerndeck_font::RichSegment {
-            text: line.to_string(),
-            style: TextStyle {
-                color: t.code_comment,
-                italic: true,
-                ..base
-            },
-        });
-        return out;
-    }
-
-    let chars: Vec<char> = line.chars().collect();
-    let mut i = 0;
-    let mut plain = String::new();
-    let flush = |plain: &mut String, out: &mut Vec<kerndeck_font::RichSegment>| {
-        if !plain.is_empty() {
-            out.push(kerndeck_font::RichSegment {
-                text: std::mem::take(plain),
-                style: base,
-            });
-        }
-    };
-
-    while i < chars.len() {
-        // Inline comment `//` or `--` (SQL)
-        if (chars[i] == '/' && i + 1 < chars.len() && chars[i + 1] == '/')
-            || (chars[i] == '-' && i + 1 < chars.len() && chars[i + 1] == '-')
-        {
-            flush(&mut plain, &mut out);
-            let rest: String = chars[i..].iter().collect();
-            out.push(kerndeck_font::RichSegment {
-                text: rest,
-                style: TextStyle {
-                    color: t.code_comment,
-                    italic: true,
-                    ..base
-                },
-            });
-            return out;
-        }
-        // Quoted string (`"..."` or `'...'` when not a Rust lifetime like `'a`)
-        if chars[i] == '"'
-            || (chars[i] == '\''
-                && chars[i + 1..].iter().position(|&c| c == '\'').is_some_and(|d| d >= 1))
-        {
-            let delim = chars[i];
-            flush(&mut plain, &mut out);
-            let start = i;
-            i += 1;
-            while i < chars.len() {
-                if chars[i] == '\\' && i + 1 < chars.len() {
-                    i += 2;
-                    continue;
-                }
-                if chars[i] == delim {
-                    i += 1;
-                    break;
-                }
-                i += 1;
-            }
-            out.push(kerndeck_font::RichSegment {
-                text: chars[start..i].iter().collect(),
-                style: TextStyle {
-                    color: t.code_str,
-                    ..base
-                },
-            });
-            continue;
-        }
-        // Identifier / keyword / type
-        if chars[i].is_ascii_alphabetic() || chars[i] == '_' {
-            let start = i;
-            while i < chars.len() && (chars[i].is_ascii_alphanumeric() || chars[i] == '_') {
-                i += 1;
-            }
-            let word: String = chars[start..i].iter().collect();
-            let is_kw = matches!(
-                word.as_str(),
-                "fn" | "pub"
-                    | "let"
-                    | "mut"
-                    | "struct"
-                    | "enum"
-                    | "impl"
-                    | "trait"
-                    | "where"
-                    | "return"
-                    | "for"
-                    | "in"
-                    | "if"
-                    | "else"
-                    | "match"
-                    | "async"
-                    | "await"
-                    | "use"
-                    | "mod"
-                    | "def"
-                    | "class"
-                    | "import"
-                    | "from"
-                    | "const"
-                    | "function"
-                    | "export"
-                    | "type"
-                    | "interface"
-                    | "func"
-                    | "package"
-                    | "defer"
-                    | "SELECT"
-                    | "FROM"
-                    | "WHERE"
-                    | "JOIN"
-                    | "GROUP"
-                    | "ORDER"
-                    | "BY"
-                    | "LIMIT"
-                    | "AS"
-                    | "AND"
-                    | "OR"
-                    | "true"
-                    | "false"
-                    | "None"
-                    | "Some"
-                    | "Ok"
-                    | "Err"
-                    | "slide"
-                    | "doc"
-                    | "grid"
-                    | "row"
-                    | "col"
-                    | "chart"
-                    | "kpi"
-                    | "card"
-            );
-            let is_type = word.chars().next().is_some_and(|c| c.is_ascii_uppercase())
-                || matches!(
-                    word.as_str(),
-                    "u8" | "u16" | "u32" | "u64" | "usize" | "i32" | "i64" | "f32" | "f64" | "bool" | "str"
-                );
-            if is_kw {
-                flush(&mut plain, &mut out);
-                out.push(kerndeck_font::RichSegment {
-                    text: word,
-                    style: TextStyle {
-                        color: t.code_kw,
-                        weight: FontWeight::Bold,
-                        ..base
-                    },
-                });
-            } else if is_type {
-                flush(&mut plain, &mut out);
-                out.push(kerndeck_font::RichSegment {
-                    text: word,
-                    style: TextStyle {
-                        color: t.code_type,
-                        ..base
-                    },
-                });
-            } else {
-                plain.push_str(&word);
-            }
-            continue;
-        }
-        // Numeric literal
-        if chars[i].is_ascii_digit() {
-            flush(&mut plain, &mut out);
-            let start = i;
-            while i < chars.len() && (chars[i].is_ascii_digit() || chars[i] == '.' || chars[i] == '_') {
-                i += 1;
-            }
-            out.push(kerndeck_font::RichSegment {
-                text: chars[start..i].iter().collect(),
-                style: TextStyle {
-                    color: t.code_num,
-                    ..base
-                },
-            });
-            continue;
-        }
-        plain.push(chars[i]);
-        i += 1;
-    }
-    flush(&mut plain, &mut out);
-    if out.is_empty() {
-        out.push(kerndeck_font::RichSegment {
-            text: String::new(),
-            style: base,
-        });
-    }
-    out
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

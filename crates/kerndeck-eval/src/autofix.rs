@@ -669,10 +669,16 @@ fn split_single_node(node: &Node) -> Option<(Node, Node)> {
                 return None;
             }
             let mid = lines.len().div_ceil(2);
+            let start1 = c.start_line.max(1);
+            let start2 = start1 + mid;
             let mut c1 = c.clone();
             let mut c2 = c.clone();
             c1.code = lines[..mid].join("\n");
             c2.code = lines[mid..].join("\n");
+            c1.start_line = start1;
+            c2.start_line = start2;
+            c1.highlight = c.highlight.iter().copied().filter(|&ln| ln < start2).collect();
+            c2.highlight = c.highlight.iter().copied().filter(|&ln| ln >= start2).collect();
             Some((Node::Code(c1), Node::Code(c2)))
         }
         Node::Text(t) if t.text.chars().count() > 80 => {

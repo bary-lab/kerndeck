@@ -45,7 +45,7 @@ if med >= 20.0:
     sys.exit(1)
 EOF
 
-echo "=== 6. Zero-Defect Eval Gate Across All 9 Showcases (.kd + .md, 48 Pages) ==="
+echo "=== 6. Zero-Defect Eval Gate Across All 10 Showcases (.kd + .md, 52 Pages) ==="
 for src in examples/*.kd examples/*.md; do
   target/release-lite/kerndeck eval "$src"
 done

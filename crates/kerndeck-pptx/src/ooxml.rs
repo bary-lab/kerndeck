@@ -1032,9 +1032,17 @@ fn emit_text_box(s: &mut String, id: u32, tb: &TextBoxCmd, link_rid: Option<&str
             let _ = write!(body, r#"<a:endParaRPr lang="en-US"/>"#);
         } else {
             for span in &line.spans {
+                let preserve = span.text.starts_with(' ')
+                    || span.text.ends_with(' ')
+                    || span.text.contains("  ");
+                let space_attr = if preserve {
+                    r#" xml:space="preserve""#
+                } else {
+                    ""
+                };
                 let _ = write!(
                     body,
-                    "<a:r>{}<a:t>{}</a:t></a:r>",
+                    "<a:r>{}<a:t{space_attr}>{}</a:t></a:r>",
                     xml_run_props(&span.style),
                     escape_xml(&span.text)
                 );

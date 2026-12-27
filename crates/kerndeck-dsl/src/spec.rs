@@ -114,9 +114,10 @@ slide "Traction" {
       row: ["Native PPTX", "✓", "✕"]
     }
   }
-  code lang="rust" title="main.rs" """
+  code lang="rust" title="main.rs" line_numbers=false highlight=[1, 3..4] start_line=10 tone=soft """
 fn main() {
-    println!("hello");
+    let x = 42;
+    println!("hello {x}");
 }
 """
 }

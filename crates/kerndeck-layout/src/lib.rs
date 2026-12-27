@@ -2,6 +2,7 @@ pub mod charts;
 pub mod engine;
 pub mod icons;
 pub mod svg_embed;
+pub mod syntax;
 pub mod theme;
 pub mod widgets;
 

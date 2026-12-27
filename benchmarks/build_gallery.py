@@ -83,7 +83,7 @@ def main() -> None:
     )
     d.text(
         (52, 64),
-        "Every theme is WCAG 2.1 AA contrast-verified across OOXML .pptx (with synced theme1.xml), Vector .pdf (Subset TTF), and Multi-Core Parallel .png",
+        "Every theme is WCAG 2.1 AA verified across OOXML .pptx (Excel charts), Vector .pdf, Parallel .png & Lossless .svg — from Markdown or .kd",
         font=load_font(18, False),
         fill=(148, 163, 184, 255),
     )
@@ -152,7 +152,7 @@ def main() -> None:
             )
             sx -= 20
 
-    # 8th slot: Architecture & v5 Engine Spec Card
+    # 8th slot: Architecture & v6.2 Engine Spec Card
     cx = pad_x + 3 * (card_w + gap_x)
     cy = top_y + (card_h + gap_y)
     d.rounded_rectangle(
@@ -162,15 +162,15 @@ def main() -> None:
         outline=(56, 189, 248, 255),
         width=2,
     )
-    d.text((cx + 26, cy + 28), "ONE .kd SOURCE -> THREE TARGETS", font=load_font(16, True), fill=(56, 189, 248, 255))
-    d.text((cx + 26, cy + 58), "Pure-Rust Engine (v5)", font=load_font(28, True), fill=(255, 255, 255, 255))
+    d.text((cx + 26, cy + 28), "MARKDOWN / .KD -> FOUR TARGETS", font=load_font(16, True), fill=(56, 189, 248, 255))
+    d.text((cx + 26, cy + 58), "Pure-Rust Engine (v6.2)", font=load_font(28, True), fill=(255, 255, 255, 255))
     bullets = [
-        "1. OOXML .pptx (Tables, --native-charts, Media)",
-        "2. Vector .pdf (Subset CJK TTF, Clickable TOC)",
-        "3. Parallel .png (5.1x Multi-Core SDF Raster)",
-        "4. 9 Viz Types (Waterfall, Bubble, Donut, Bar)",
-        "5. AI Loop: <1K DSL + 5-Tool MCP + eval --autofix",
-        "6. ~0.8 MB Binary · 2 Crates · < 5 ms Cold Start",
+        "1. .pptx (Excel Charts, --brand, Syntax Code)",
+        "2. Vector .pdf + Parallel .png + Lossless .svg",
+        "3. Multi-Column Markdown + 8-Lang Highlighting",
+        "4. 11 Charts, Gantt, SVG Embed & Live Studio",
+        "5. Python, Node/TS SDKs, WASM & 5-Tool MCP",
+        "6. < 1 MB Binary · 2 Crates · < 2 ms Cold Start",
     ]
     for i, b in enumerate(bullets):
         d.text((cx + 26, cy + 120 + i * 44), b, font=load_font(16, False), fill=(226, 232, 240, 255))

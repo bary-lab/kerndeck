@@ -445,6 +445,18 @@ fn serialize_node(node: &Node, out: &mut String, depth: usize) {
             if let Some(s) = c.size {
                 out.push_str(&format!(" size={}", fmt_num(s as f64)));
             }
+            if !c.line_numbers {
+                out.push_str(" line_numbers=false");
+            }
+            if !c.highlight.is_empty() {
+                out.push_str(&format!(" highlight=[{}]", format_line_ranges(&c.highlight)));
+            }
+            if c.start_line > 1 {
+                out.push_str(&format!(" start_line={}", c.start_line));
+            }
+            if c.tone != Tone::Default {
+                out.push_str(&format!(" tone={}", c.tone.as_str()));
+            }
             if (c.grow - 1.0).abs() > 1e-4 {
                 out.push_str(&format!(" grow={}", fmt_num(c.grow as f64)));
             }
@@ -582,4 +594,35 @@ fn serialize_node(node: &Node, out: &mut String, depth: usize) {
         Node::Divider => out.push_str("divider\n"),
         Node::Spacer(sz) => out.push_str(&format!("spacer size={}\n", fmt_num(*sz as f64))),
     }
+}
+
+fn format_line_ranges(lines: &[usize]) -> String {
+    if lines.is_empty() {
+        return String::new();
+    }
+    let mut sorted = lines.to_vec();
+    sorted.sort_unstable();
+    sorted.dedup();
+    let mut parts = Vec::new();
+    let mut start = sorted[0];
+    let mut prev = sorted[0];
+    for &ln in &sorted[1..] {
+        if ln == prev + 1 {
+            prev = ln;
+        } else {
+            if start == prev {
+                parts.push(start.to_string());
+            } else {
+                parts.push(format!("{start}..{prev}"));
+            }
+            start = ln;
+            prev = ln;
+        }
+    }
+    if start == prev {
+        parts.push(start.to_string());
+    } else {
+        parts.push(format!("{start}..{prev}"));
+    }
+    parts.join(", ")
 }

@@ -237,10 +237,17 @@ fn emit_textbox(tb: &TextBoxCmd, out: &mut String) {
         );
     }
     for line in &tb.lines {
-        for span in &line.spans {
-            if span.text.is_empty() {
-                continue;
-            }
+        let non_empty: Vec<_> = line.spans.iter().filter(|s| !s.text.is_empty()).collect();
+        if non_empty.is_empty() {
+            continue;
+        }
+        let first = non_empty[0];
+        let _ = write!(
+            out,
+            r#"  <text x="{:.2}" y="{:.2}" xml:space="preserve">"#,
+            first.x, first.y_baseline
+        );
+        for span in non_empty {
             let ff = match span.style.family {
                 FontFamily::Sans => "'Helvetica Neue', 'PingFang SC', 'Noto Sans CJK SC', sans-serif",
                 FontFamily::Serif => "Georgia, 'Songti SC', 'Noto Serif CJK SC', serif",
@@ -249,15 +256,15 @@ fn emit_textbox(tb: &TextBoxCmd, out: &mut String) {
             let fw = span.style.weight as u16;
             let fs = if span.style.italic { "italic" } else { "normal" };
             let col = svg_color(span.style.color);
-            let _ = writeln!(
+            let _ = write!(
                 out,
-                r#"  <text x="{:.2}" y="{:.2}" font-family="{ff}" font-size="{:.2}" font-weight="{fw}" font-style="{fs}" fill="{col}">{}</text>"#,
+                r#"<tspan x="{:.2}" font-family="{ff}" font-size="{:.2}" font-weight="{fw}" font-style="{fs}" fill="{col}">{}</tspan>"#,
                 span.x,
-                span.y_baseline,
                 span.style.size_pt,
                 escape_xml(&span.text)
             );
         }
+        out.push_str("</text>\n");
     }
     if tb.link_uri.is_some() {
         out.push_str("  </a>\n");

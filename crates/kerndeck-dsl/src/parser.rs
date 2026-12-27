@@ -33,6 +33,7 @@ enum TokKind {
     Comma,
     Eq,
     Dash,
+    DotDot,
     Eof,
 }
 
@@ -216,12 +217,19 @@ fn tokenize(src: &str) -> Result<Vec<Token>, ParseError> {
                 out.push(Token { kind: TokKind::Eq, line, col });
                 i += 1; col += 1; continue;
             }
+            '.' if i + 1 < chars.len() && chars[i + 1] == '.' => {
+                out.push(Token { kind: TokKind::DotDot, line, col });
+                i += 2; col += 2; continue;
+            }
             '-' => {
                 // Negative number if immediately followed by digit, else Dash (for bullet items `- "..."`).
                 if i + 1 < chars.len() && chars[i + 1].is_ascii_digit() {
                     let start = i;
                     i += 1; col += 1;
-                    while i < chars.len() && (chars[i].is_ascii_digit() || chars[i] == '.') {
+                    while i < chars.len()
+                        && (chars[i].is_ascii_digit()
+                            || (chars[i] == '.' && i + 1 < chars.len() && chars[i + 1].is_ascii_digit()))
+                    {
                         i += 1; col += 1;
                     }
                     let slice: String = chars[start..i].iter().collect();
@@ -242,7 +250,10 @@ fn tokenize(src: &str) -> Result<Vec<Token>, ParseError> {
         // Numbers (note: `16:9` or `4:3` as bare identifier when `:` follows immediately!)
         if ch.is_ascii_digit() {
             let start = i;
-            while i < chars.len() && (chars[i].is_ascii_digit() || chars[i] == '.') {
+            while i < chars.len()
+                && (chars[i].is_ascii_digit()
+                    || (chars[i] == '.' && i + 1 < chars.len() && chars[i + 1].is_ascii_digit()))
+            {
                 i += 1; col += 1;
             }
             if i < chars.len() && chars[i] == ':' && i + 1 < chars.len() && chars[i + 1].is_ascii_digit() {
@@ -341,6 +352,25 @@ impl AttrVal {
             _ => Vec::new(),
         }
     }
+
+    fn as_line_spec(&self) -> Vec<usize> {
+        match self {
+            AttrVal::NumArray(v) => {
+                let mut out: Vec<usize> = v
+                    .iter()
+                    .filter(|&&n| n >= 1.0 && n.is_finite())
+                    .map(|&n| n.round() as usize)
+                    .collect();
+                out.sort_unstable();
+                out.dedup();
+                out
+            }
+            AttrVal::Num(n) if *n >= 1.0 && n.is_finite() => vec![n.round() as usize],
+            AttrVal::Str(s) => parse_line_spec(s),
+            AttrVal::StrArray(v) => parse_line_spec(&v.join(",")),
+            _ => Vec::new(),
+        }
+    }
 }
 
 struct Parser {
@@ -427,9 +457,24 @@ impl Parser {
         while !matches!(self.peek().kind, TokKind::RBracket | TokKind::Eof) {
             match &self.peek().kind {
                 TokKind::Num(n) => {
-                    nums.push(*n);
-                    strs.push(format!("{n}"));
+                    let first = *n;
                     self.next();
+                    // Support inclusive integer ranges inside arrays, e.g. `highlight=[3, 5..7]`
+                    if matches!(self.peek().kind, TokKind::DotDot | TokKind::Dash)
+                        && let TokKind::Num(end_n) = self.peek_at(1).kind
+                    {
+                        self.next(); // '..' or '-'
+                        self.next(); // end
+                        let s = first.round().max(1.0) as usize;
+                        let e = (end_n.round().max(1.0) as usize).min(s.saturating_add(500));
+                        for k in s..=e {
+                            nums.push(k as f64);
+                            strs.push(format!("{k}"));
+                        }
+                    } else {
+                        nums.push(first);
+                        strs.push(format!("{first}"));
+                    }
                 }
                 TokKind::Str(s) => {
                     has_str = true;
@@ -880,6 +925,22 @@ impl Parser {
                     title: attrs.get("title").and_then(AttrVal::as_str).unwrap_or_default(),
                     code,
                     size: attrs.get("size").and_then(AttrVal::as_f32),
+                    line_numbers: attrs
+                        .get("line_numbers")
+                        .and_then(AttrVal::as_bool)
+                        .unwrap_or(true),
+                    highlight: attrs
+                        .get("highlight")
+                        .map_or_else(Vec::new, AttrVal::as_line_spec),
+                    start_line: attrs
+                        .get("start_line")
+                        .and_then(AttrVal::as_usize)
+                        .unwrap_or(1)
+                        .max(1),
+                    tone: attrs
+                        .get("tone")
+                        .and_then(AttrVal::as_str)
+                        .map_or(Tone::Default, |s| Tone::parse(&s)),
                     grow: attrs.get("grow").and_then(AttrVal::as_f32).unwrap_or(1.0),
                 }))
             }

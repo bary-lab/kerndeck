@@ -574,3 +574,17 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
 ## v6.1.1 — Windows Poppler UTF-8 PDF Extraction Fix & Prebuilt Release Trigger
 - **Windows CI Fix (`crates/kerndeck-pdf`):** Passed explicit `"-enc", "UTF-8"` to all Poppler `pdftotext` invocations (`crates/kerndeck-pdf/src/lib.rs` and `crates/kerndeck-pdf/tests/showcase_pdf.rs`) so Windows Poppler extracts embedded CJK + Unicode glyphs as UTF-8 instead of defaulting to Latin1/CP1252; hardened `pdfinfo` stderr and line-ending assertions across all 3 CI OSes.
 - **Release Pipeline Trigger:** Bumped workspace & SDK versions to `6.1.1`, pushed `origin main` first, and pushed annotated tag `v6.1.1` separately so GitHub Actions triggers both 3-OS `CI` and `Release` prebuilt binary workflows.
+
+---
+
+## v6.2.0 — 8-Language Zero-Dep Syntax Highlighting, Multi-Column Markdown & Refreshed Flagship Gallery
+- **Zero-Dep Syntax-Highlighted Code Blocks (`crates/kerndeck-layout/src/syntax.rs`, `widgets.rs`, `kerndeck-dsl`, `kerndeck-pptx`, `kerndeck-core/svg.rs`, `kerndeck-eval`):**
+  - Added pure-Rust language-aware tokenizer for **Rust, Python, TypeScript/JavaScript, Go, SQL, Bash, JSON, and YAML** (plus `.kd`) classifying keywords, strings, comments, numbers, types/attributes/vars, and punctuation with WCAG AA contrast-verified dark and light palettes (`CodePalette::for_theme`).
+  - Added optional line numbers (`line_numbers=true|false`), filename/lang header chrome, highlighted focus-band lines (`highlight=[3, 5..7]` in `.kd` and `{3,5-7}` in Markdown fences), and autofix line-split preservation (`start_line` shifting + highlight partitioning).
+  - Upgraded `.pptx` `<a:t>` with `xml:space="preserve"` for lossless code indentation and `.svg` text emission to semantic `<text xml:space="preserve"><tspan fill="...">` colored runs across all 4 targets (`.pptx`, `.pdf`, `.svg`, `.png`).
+- **Multi-Column Markdown (`crates/kerndeck-dsl/src/markdown.rs`):**
+  - Added Marp/Slidev-compatible `::: columns [weights=[...]] [gap=...]` / `::: col` / `:::` containers (supporting both nested and flat forms for 2–4 column layouts combining text, KPIs, tables, charts, callouts, and syntax-highlighted code side-by-side).
+- **Flagship Developer Keynote & Refreshed Visual Assets:**
+  - Authored `examples/10_dev_keynote_code.md` (4 slides, 0 defects across system & headless fonts) and rendered `assets/showcase_dev_code_p02.png`.
+  - Updated `benchmarks/build_gallery.py` and regenerated `assets/themes_gallery.png` to `v6.2` (`MARKDOWN / .KD -> FOUR TARGETS`, `Pure-Rust Engine (v6.2)`).
+- **Verification & Metrics:** 71 full / 70 lite workspace tests passing (`RUSTFLAGS="-D warnings"`), `clippy --all-targets -D warnings` clean across default & `--no-default-features`, `release-lite` binary footprint strictly sub-1 MB at **`885,056` bytes (`0.84 MB`)** lite / **`952,432` bytes (`0.91 MB`)** full, all 9 release gates passed across all 10 showcases (52 pages).

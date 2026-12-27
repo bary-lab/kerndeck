@@ -376,7 +376,56 @@ pub struct CodeNode {
     pub title: String,
     pub code: String,
     pub size: Option<f32>,
+    pub line_numbers: bool,
+    pub highlight: Vec<usize>,
+    pub start_line: usize,
+    pub tone: Tone,
     pub grow: f32,
+}
+
+impl Default for CodeNode {
+    fn default() -> Self {
+        Self {
+            lang: "text".to_string(),
+            title: String::new(),
+            code: String::new(),
+            size: None,
+            line_numbers: true,
+            highlight: Vec::new(),
+            start_line: 1,
+            tone: Tone::Default,
+            grow: 1.0,
+        }
+    }
+}
+
+/// Parse a compact 1-indexed line specification such as `"3, 5-7, 10..12"` into sorted unique line numbers.
+pub fn parse_line_spec(spec: &str) -> Vec<usize> {
+    let mut lines = Vec::new();
+    for raw_part in spec.split([',', ';', ' ']) {
+        let part = raw_part.trim();
+        if part.is_empty() {
+            continue;
+        }
+        if let Some((a, b)) = part.split_once("..").or_else(|| part.split_once('-')) {
+            if let (Ok(s), Ok(e)) = (a.trim().parse::<usize>(), b.trim().parse::<usize>())
+                && s >= 1
+                && e >= s
+            {
+                let end = e.min(s.saturating_add(500));
+                for ln in s..=end {
+                    lines.push(ln);
+                }
+            }
+        } else if let Ok(n) = part.parse::<usize>()
+            && n >= 1
+        {
+            lines.push(n);
+        }
+    }
+    lines.sort_unstable();
+    lines.dedup();
+    lines
 }
 
 #[derive(Debug, Clone, PartialEq)]

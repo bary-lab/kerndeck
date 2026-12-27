@@ -106,4 +106,41 @@ slide "Q4 Revenue & 架构进展" {
         assert!(headless_png.starts_with(b"\x89PNG\r\n\x1a\n"));
         assert!(headless_png.len() > 5_000);
     }
+
+    #[test]
+    fn renders_syntax_highlighted_code_and_multicolumn_markdown_to_png() {
+        let md = r#"---
+kind: deck
+theme: keynote-dark
+title: "PNG Code Test"
+---
+# Multi-Column Code
+
+::: columns weights=[1.1, 0.9]
+::: col
+```rust {2,4-5} title="kernel.rs"
+pub fn schedule(n: usize) -> usize {
+    let lanes = n * 4;
+    // deterministic latency
+    let result = lanes + 1;
+    result
+}
+```
+:::
+::: col
+```sql {2} title="audit.sql"
+-- query
+SELECT COUNT(*) FROM runs WHERE ok = TRUE;
+```
+:::
+:::
+"#;
+        let doc = kerndeck_dsl::parse_markdown(md).expect("parse md");
+        let fonts = FontRegistry::load_system();
+        let scene = layout_document(&doc, &fonts);
+        assert_eq!(scene.pages.len(), 1);
+        let png = render_page_png(&scene.pages[0], &fonts, 1.2);
+        assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+        assert!(png.len() > 10_000, "unexpected code slide PNG size: {}", png.len());
+    }
 }
