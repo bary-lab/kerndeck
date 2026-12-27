@@ -18,6 +18,7 @@ members = [
 version = "6.0.0"
 edition = "2024"
 license = "MIT"
+repository = "https://github.com/bary-lab/kerndeck"
 
 [workspace.dependencies]
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
