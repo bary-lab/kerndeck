@@ -625,6 +625,9 @@ impl Parser {
         if let Some(bg) = header_attrs.get("bg").and_then(AttrVal::as_str) {
             slide.bg_override = Some(bg);
         }
+        if let Some(bgi) = header_attrs.get("bg_image").and_then(AttrVal::as_str) {
+            slide.bg_image = Some(bgi);
+        }
         if let Some(g) = header_attrs.get("gap").and_then(AttrVal::as_f32) {
             slide.gap = g;
         }
@@ -649,6 +652,7 @@ impl Parser {
                     "meta" => slide.meta = val.as_str().unwrap_or_default(),
                     "notes" => slide.notes = val.as_str(),
                     "bg" => slide.bg_override = val.as_str(),
+                    "bg_image" => slide.bg_image = val.as_str(),
                     "gap" => {
                         if let Some(v) = val.as_f32() {
                             slide.gap = v;
@@ -731,6 +735,7 @@ impl Parser {
                     .unwrap_or(positional_title);
                 let subtitle = attrs.get("subtitle").and_then(AttrVal::as_str).unwrap_or_default();
                 let tag = attrs.get("tag").and_then(AttrVal::as_str).unwrap_or_default();
+                let icon = attrs.get("icon").and_then(AttrVal::as_str);
                 let tone = attrs
                     .get("tone")
                     .and_then(AttrVal::as_str)
@@ -743,6 +748,7 @@ impl Parser {
                     title,
                     subtitle,
                     tag,
+                    icon,
                     tone,
                     padding,
                     gap,

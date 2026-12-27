@@ -122,6 +122,9 @@ pub fn serialize_document(doc: &Document) -> String {
         if let Some(bg) = &slide.bg_override {
             out.push_str(&format!("  bg: {}\n", quote(bg)));
         }
+        if let Some(bgi) = &slide.bg_image {
+            out.push_str(&format!("  bg_image: {}\n", quote(bgi)));
+        }
         if (slide.font_scale - 1.0).abs() > 1e-4 {
             out.push_str(&format!("  font_scale: {}\n", fmt_num(slide.font_scale as f64)));
         }
@@ -205,6 +208,9 @@ fn serialize_node(node: &Node, out: &mut String, depth: usize) {
             }
             if !c.tag.is_empty() {
                 out.push_str(&format!(" tag={}", quote(&c.tag)));
+            }
+            if let Some(ic) = &c.icon {
+                out.push_str(&format!(" icon={}", quote(ic)));
             }
             if c.tone != Tone::Default {
                 out.push_str(&format!(" tone={}", c.tone.as_str()));

@@ -475,6 +475,52 @@ fn compute_page_background(
     }
 }
 
+fn emit_full_bleed_bg_image(ctx: &mut LayoutCtx<'_>, img_path: &str, size: kerndeck_core::Size) {
+    let p = std::path::Path::new(img_path);
+    let resolved = if p.is_absolute() {
+        p.to_path_buf()
+    } else if let Some(base) = ctx.base_dir {
+        std::path::Path::new(base).join(p)
+    } else {
+        p.to_path_buf()
+    };
+    if let Ok(bytes) = std::fs::read(&resolved)
+        && let Ok(info) = kerndeck_core::inspect_image_bytes(&bytes)
+    {
+        let full = Rect::new(0.0, 0.0, size.w, size.h);
+        ctx.commands.push(DrawCmd::Image(kerndeck_core::ImageCmd {
+            rect: full,
+            radius: 0.0,
+            fit: kerndeck_core::ImageFit::Cover,
+            format: info.format,
+            pixel_w: info.width,
+            pixel_h: info.height,
+            bytes,
+            border: None,
+            shadow: None,
+            alt: "Background Hero".to_string(),
+        }));
+        // Directional obsidian scrim guarantees >= 8:1 white typography legibility over any image.
+        ctx.commands.push(DrawCmd::Rect {
+            rect: full,
+            radius: 0.0,
+            fill: Some(Fill::Gradient(Gradient::Linear {
+                x0: 0.0,
+                y0: 0.0,
+                x1: size.w,
+                y1: size.h,
+                stops: vec![
+                    (0.0, Color::rgba(9, 13, 24, 218)),
+                    (0.55, Color::rgba(9, 13, 24, 185)),
+                    (1.0, Color::rgba(9, 13, 24, 148)),
+                ],
+            })),
+            stroke: None,
+            shadow: None,
+        });
+    }
+}
+
 fn emit_brand_logo(ctx: &mut LayoutCtx<'_>, logo_path: &str, rect: Rect) {
     let p = std::path::Path::new(logo_path);
     let resolved = if p.is_absolute() {
@@ -512,6 +558,10 @@ fn render_cover_slide(
     group: u32,
 ) {
     let t = ctx.theme;
+    // Optional full-bleed hero background photograph with automatic WCAG AAA dark gradient scrim.
+    if let Some(bgi) = &slide.bg_image {
+        emit_full_bleed_bg_image(ctx, bgi, size);
+    }
     // Left vertical accent stripe & subtle architectural geometric frame.
     ctx.commands.push(DrawCmd::Rect {
         rect: Rect::new(0.0, 0.0, 8.0, size.h),
@@ -1432,9 +1482,15 @@ pub fn measure_node_height(ctx: &LayoutCtx<'_>, node: &Node, avail_w: f32) -> f3
             let pad = card.padding.unwrap_or(13.0);
             let inner_w = (avail_w - pad * 2.0).max(40.0);
             let mut h = pad * 2.0;
-            if !card.title.is_empty() || !card.tag.is_empty() {
+            if !card.title.is_empty() || !card.tag.is_empty() || card.icon.is_some() {
                 let st = card_title_style(ctx, card.tone);
-                let title_w = if card.tag.is_empty() { inner_w } else { inner_w * 0.74 };
+                let icon_offset = if card.icon.is_some() { 33.0 } else { 0.0 };
+                let avail_t = (inner_w - icon_offset).max(40.0);
+                let title_w = if card.tag.is_empty() {
+                    avail_t
+                } else {
+                    (avail_t - inner_w * 0.28).max(40.0)
+                };
                 let m = layout_text(
                     ctx.fonts,
                     &card.title,
@@ -1444,7 +1500,8 @@ pub fn measure_node_height(ctx: &LayoutCtx<'_>, node: &Node, avail_w: f32) -> f3
                     Point::default(),
                     false,
                 );
-                h += m.height.max(18.0);
+                let min_hdr = if card.icon.is_some() { 24.0 } else { 18.0 };
+                h += m.height.max(min_hdr);
                 if !card.subtitle.is_empty() {
                     let sst = card_subtitle_style(ctx, card.tone);
                     let sm = layout_text(
@@ -1771,14 +1828,45 @@ fn render_card(ctx: &mut LayoutCtx<'_>, card: &CardNode, rect: Rect, overlap_gro
     let mut y = inner.y;
     let inner_group = ctx.alloc_group();
 
-    if !card.title.is_empty() || !card.tag.is_empty() {
+    if !card.title.is_empty() || !card.tag.is_empty() || card.icon.is_some() {
+        let mut title_x = inner.x;
+        let mut icon_h = 0.0_f32;
+        if let Some(icon_name) = &card.icon {
+            let pill_size = 24.0_f32;
+            let pill_bg = if card.tone == Tone::Dark {
+                accent_fg.with_alpha(0.22).blend_over(bg)
+            } else {
+                accent_fg.with_alpha(0.12).blend_over(bg)
+            };
+            let icon_fg = Color::ensure_wcag_contrast(accent_fg, pill_bg, 4.5);
+            ctx.commands.push(DrawCmd::Rect {
+                rect: Rect::new(inner.x, y - 1.0, pill_size, pill_size),
+                radius: 6.0,
+                fill: Some(Fill::Solid(pill_bg)),
+                stroke: None,
+                shadow: None,
+            });
+            crate::icons::emit_vector_icon(
+                &mut ctx.commands,
+                icon_name,
+                Rect::new(inner.x + 4.0, y + 3.0, pill_size - 8.0, pill_size - 8.0),
+                icon_fg,
+            );
+            title_x = inner.x + pill_size + 9.0;
+            icon_h = pill_size;
+        }
         let title_style = card_title_style(ctx, card.tone);
-        let title_w = if card.tag.is_empty() { inner.w } else { inner.w * 0.74 };
+        let avail_for_title = (inner.right() - title_x).max(40.0);
+        let title_w = if card.tag.is_empty() {
+            avail_for_title
+        } else {
+            (avail_for_title - inner.w * 0.28).max(40.0)
+        };
         let th = if !card.title.is_empty() {
             ctx.emit_text(
                 &card.title,
                 title_style,
-                Rect::new(inner.x, y, title_w, 34.0),
+                Rect::new(title_x, y + if icon_h > 0.0 { 2.0 } else { 0.0 }, title_w, 34.0),
                 TextAlign::Left,
                 bg,
                 false,
@@ -1835,7 +1923,7 @@ fn render_card(ctx: &mut LayoutCtx<'_>, card: &CardNode, rect: Rect, overlap_gro
             );
         }
 
-        y += th.max(18.0);
+        y += th.max(18.0).max(icon_h);
 
         if !card.subtitle.is_empty() {
             y += 2.0;

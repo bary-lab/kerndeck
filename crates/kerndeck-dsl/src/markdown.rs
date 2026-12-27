@@ -438,6 +438,7 @@ fn parse_slide_comment_directives(inner: &str, slide: &mut SlideNode) {
             "meta" => slide.meta = val,
             "notes" => slide.notes = Some(val),
             "bg" => slide.bg_override = Some(val),
+            "bg_image" => slide.bg_image = Some(val),
             _ => {}
         }
     }
