@@ -2562,3 +2562,311 @@ pub fn render_footnote(
         true,
     );
 }
+
+pub fn measure_gantt_height(ctx: &LayoutCtx<'_>, g: &GanttNode, _avail_w: f32) -> f32 {
+    let hdr = if g.title.is_empty() { 38.0 } else { 62.0 };
+    let row_h = ctx.scaled(26.0);
+    hdr + g.tasks.len().max(1) as f32 * row_h + 14.0
+}
+
+pub fn render_gantt(
+    ctx: &mut LayoutCtx<'_>,
+    g: &GanttNode,
+    rect: Rect,
+    overlap_group: u32,
+) {
+    let t = ctx.theme;
+    let bg = t.surface;
+    let group = ctx.alloc_group();
+    let grp_id = ctx.alloc_id("gantt");
+    ctx.commands.push(DrawCmd::GroupStart {
+        id: grp_id,
+        label: format!("Gantt: {}", g.title),
+    });
+    ctx.commands.push(DrawCmd::Rect {
+        rect,
+        radius: t.card_radius,
+        fill: Some(Fill::Solid(bg)),
+        stroke: Some(Stroke::solid(t.border, 1.0)),
+        shadow: t.card_shadow,
+    });
+
+    let pad = 14.0;
+    let mut y = rect.y + 12.0;
+    if !g.title.is_empty() {
+        let ts = TextStyle {
+            family: t.heading_family,
+            weight: FontWeight::Bold,
+            italic: false,
+            size_pt: ctx.scaled(12.0),
+            line_height: 1.2,
+            letter_spacing: -0.1,
+            color: t.ink,
+        };
+        let th = ctx.emit_text(
+            &g.title,
+            ts,
+            Rect::new(rect.x + pad, y, rect.w - pad * 2.0, 20.0),
+            TextAlign::Left,
+            bg,
+            false,
+            SemanticKind::Heading,
+            "gantt_title",
+            group,
+            false,
+            true,
+        );
+        y += th + 6.0;
+    }
+
+    let cols = g.columns.len().max(1);
+    let name_w = ((rect.w - pad * 2.0) * 0.30).clamp(110.0, 200.0);
+    let track_x = rect.x + pad + name_w + 8.0;
+    let track_w = (rect.right() - pad - track_x).max(100.0);
+    let col_w = track_w / cols as f32;
+
+    // Header bar
+    let col_hdr_h = 20.0;
+    ctx.commands.push(DrawCmd::Rect {
+        rect: Rect::new(rect.x + pad, y, rect.w - pad * 2.0, col_hdr_h),
+        radius: 4.0,
+        fill: Some(Fill::Solid(t.surface_soft)),
+        stroke: None,
+        shadow: None,
+    });
+    let ch_st = TextStyle {
+        family: t.body_family,
+        weight: FontWeight::Bold,
+        italic: false,
+        size_pt: ctx.scaled(8.8),
+        line_height: 1.15,
+        letter_spacing: 0.3,
+        color: t.ink_secondary,
+    };
+    ctx.emit_text(
+        "Workstream",
+        ch_st,
+        Rect::new(rect.x + pad + 6.0, y + 4.0, name_w - 8.0, 13.0),
+        TextAlign::Left,
+        t.surface_soft,
+        false,
+        SemanticKind::Timeline,
+        "gantt_hdr_name",
+        group,
+        false,
+        true,
+    );
+    for (ci, col_lbl) in g.columns.iter().enumerate() {
+        let cx = track_x + ci as f32 * col_w;
+        ctx.emit_text(
+            col_lbl,
+            ch_st,
+            Rect::new(cx, y + 4.0, col_w, 13.0),
+            TextAlign::Center,
+            t.surface_soft,
+            false,
+            SemanticKind::Timeline,
+            "gantt_hdr_col",
+            group,
+            false,
+            true,
+        );
+    }
+    y += col_hdr_h + 4.0;
+
+    let n = g.tasks.len().max(1);
+    let avail_rows_h = (rect.bottom() - 10.0 - y).max(24.0);
+    let row_h = (avail_rows_h / n as f32).clamp(20.0, 34.0);
+    let max_span = (cols as f32).max(1.0);
+
+    // Vertical column guide lines
+    for ci in 0..=cols {
+        let gx = track_x + ci as f32 * col_w;
+        ctx.commands.push(DrawCmd::Line {
+            x1: gx,
+            y1: y,
+            x2: gx,
+            y2: y + row_h * n as f32,
+            stroke: Stroke::dashed(t.border, 0.7, vec![2.5, 2.5]),
+        });
+    }
+
+    let name_st = TextStyle {
+        family: t.body_family,
+        weight: FontWeight::Medium,
+        italic: false,
+        size_pt: ctx.scaled(9.4),
+        line_height: 1.15,
+        letter_spacing: 0.0,
+        color: t.ink,
+    };
+    let bar_lbl_st = TextStyle {
+        family: t.body_family,
+        weight: FontWeight::Bold,
+        italic: false,
+        size_pt: ctx.scaled(8.2),
+        line_height: 1.15,
+        letter_spacing: 0.0,
+        color: Color::WHITE,
+    };
+
+    for (ti, task) in g.tasks.iter().enumerate() {
+        let ry = y + ti as f32 * row_h;
+        if ti % 2 == 1 {
+            ctx.commands.push(DrawCmd::Rect {
+                rect: Rect::new(rect.x + pad, ry, rect.w - pad * 2.0, row_h),
+                radius: 3.0,
+                fill: Some(Fill::Solid(t.surface_soft.with_alpha(0.55))),
+                stroke: None,
+                shadow: None,
+            });
+        }
+        ctx.emit_text(
+            &task.name,
+            name_st,
+            Rect::new(rect.x + pad + 6.0, ry + (row_h - 12.0) * 0.5, name_w - 8.0, 14.0),
+            TextAlign::Left,
+            bg,
+            false,
+            SemanticKind::Timeline,
+            "gantt_task",
+            group,
+            false,
+            true,
+        );
+
+        let s_frac = (task.start / max_span).clamp(0.0, 0.98);
+        let e_frac = (task.end / max_span).clamp(s_frac + 0.04, 1.0);
+        let bx = track_x + s_frac * track_w + 2.0;
+        let bw = ((e_frac - s_frac) * track_w - 4.0).max(16.0);
+        let bh = (row_h * 0.58).clamp(12.0, 20.0);
+        let by = ry + (row_h - bh) * 0.5;
+        let (_, bar_col, _) = t.tone_colors(task.tone);
+
+        ctx.commands.push(DrawCmd::Rect {
+            rect: Rect::new(bx, by, bw, bh),
+            radius: (bh * 0.35).min(5.0),
+            fill: Some(Fill::Solid(bar_col)),
+            stroke: None,
+            shadow: None,
+        });
+
+        if !task.label.is_empty() && bw >= 32.0 {
+            let fg = Color::ensure_wcag_contrast(Color::WHITE, bar_col, 4.5);
+            ctx.emit_text(
+                &task.label,
+                TextStyle { color: fg, ..bar_lbl_st },
+                Rect::new(bx + 4.0, by + (bh - 10.5) * 0.5, bw - 8.0, 12.0),
+                TextAlign::Center,
+                bar_col,
+                false,
+                SemanticKind::Timeline,
+                "gantt_bar_lbl",
+                group,
+                false,
+                true,
+            );
+        }
+    }
+
+    ctx.commands.push(DrawCmd::GroupEnd);
+    ctx.push_box(
+        SemanticKind::Timeline,
+        rect,
+        rect,
+        format!("gantt:{}", g.title),
+        overlap_group,
+        true,
+        true,
+    );
+}
+
+pub fn measure_svg_height(_ctx: &LayoutCtx<'_>, sv: &SvgNode, _avail_w: f32) -> f32 {
+    sv.height.unwrap_or(185.0)
+}
+
+pub fn render_svg(
+    ctx: &mut LayoutCtx<'_>,
+    sv: &SvgNode,
+    rect: Rect,
+    overlap_group: u32,
+) {
+    let t = ctx.theme;
+    let bg = t.surface;
+    let group = ctx.alloc_group();
+    let grp_id = ctx.alloc_id("svg");
+    ctx.commands.push(DrawCmd::GroupStart {
+        id: grp_id,
+        label: "SVG Vector".to_string(),
+    });
+    ctx.commands.push(DrawCmd::Rect {
+        rect,
+        radius: t.card_radius,
+        fill: Some(Fill::Solid(bg)),
+        stroke: Some(Stroke::solid(t.border, 1.0)),
+        shadow: t.card_shadow,
+    });
+
+    let cap_h = if sv.caption.is_empty() { 0.0 } else { 20.0 };
+    let pad = 12.0;
+    let canvas_rect = Rect::new(
+        rect.x + pad,
+        rect.y + pad,
+        (rect.w - pad * 2.0).max(20.0),
+        (rect.h - pad * 2.0 - cap_h).max(20.0),
+    );
+
+    let xml_opt = if sv.source.trim_start().starts_with("<svg") {
+        Some(sv.source.clone())
+    } else {
+        let p = std::path::Path::new(&sv.source);
+        let full = if p.is_absolute() {
+            p.to_path_buf()
+        } else if let Some(b) = ctx.base_dir {
+            std::path::Path::new(b).join(p)
+        } else {
+            p.to_path_buf()
+        };
+        std::fs::read_to_string(full).ok()
+    };
+
+    if let Some(xml) = xml_opt {
+        crate::svg_embed::emit_svg_vector(&mut ctx.commands, &xml, canvas_rect);
+    }
+
+    if !sv.caption.is_empty() {
+        let cs = TextStyle {
+            family: t.body_family,
+            weight: FontWeight::Medium,
+            italic: false,
+            size_pt: ctx.scaled(9.2),
+            line_height: 1.2,
+            letter_spacing: 0.0,
+            color: t.ink_muted,
+        };
+        ctx.emit_text(
+            &sv.caption,
+            cs,
+            Rect::new(rect.x + pad, rect.bottom() - cap_h - 4.0, rect.w - pad * 2.0, 16.0),
+            TextAlign::Center,
+            bg,
+            false,
+            SemanticKind::Image,
+            "svg_caption",
+            group,
+            false,
+            true,
+        );
+    }
+
+    ctx.commands.push(DrawCmd::GroupEnd);
+    ctx.push_box(
+        SemanticKind::Image,
+        rect,
+        rect,
+        "svg_vector",
+        overlap_group,
+        true,
+        true,
+    );
+}

@@ -114,7 +114,7 @@ pub fn render_chart(ctx: &mut LayoutCtx<'_>, c: &ChartNode, rect: Rect, overlap_
         ChartKind::Area => Some(NativeChartKind::Area),
         ChartKind::Pie => Some(NativeChartKind::Pie),
         ChartKind::Donut => Some(NativeChartKind::Donut),
-        ChartKind::Waterfall | ChartKind::Scatter => None,
+        ChartKind::Waterfall | ChartKind::Scatter | ChartKind::Funnel | ChartKind::Radar => None,
     };
     let native_plot_rect = Rect::new(
         rect.x + pad_x,
@@ -165,7 +165,11 @@ pub fn render_chart(ctx: &mut LayoutCtx<'_>, c: &ChartNode, rect: Rect, overlap_
     let show_top_legend = c.legend
         && !matches!(
             c.kind,
-            ChartKind::Pie | ChartKind::Donut | ChartKind::Waterfall | ChartKind::Scatter
+            ChartKind::Pie
+                | ChartKind::Donut
+                | ChartKind::Waterfall
+                | ChartKind::Scatter
+                | ChartKind::Funnel
         )
         && c.series.len() > 1;
     if show_top_legend {
@@ -226,6 +230,8 @@ pub fn render_chart(ctx: &mut LayoutCtx<'_>, c: &ChartNode, rect: Rect, overlap_
         ChartKind::Donut => render_pie_chart(ctx, c, plot_area, bg, group, true),
         ChartKind::Waterfall => render_waterfall_chart(ctx, c, plot_area, bg, group),
         ChartKind::Scatter => render_scatter_chart(ctx, c, plot_area, &series_colors, bg, group),
+        ChartKind::Funnel => render_funnel_chart(ctx, c, plot_area, bg, group),
+        ChartKind::Radar => render_radar_chart(ctx, c, plot_area, &series_colors, bg, group),
     }
 
     if plot_grp_id.is_some() {
@@ -1482,6 +1488,282 @@ fn render_scatter_chart(
                 false,
                 true,
             );
+        }
+    }
+}
+
+/// Consulting Conversion / Sales Pipeline Funnel (`chart funnel`).
+fn render_funnel_chart(
+    ctx: &mut LayoutCtx<'_>,
+    c: &ChartNode,
+    area: Rect,
+    bg: Color,
+    group: u32,
+) {
+    let Some(ser) = c.series.first() else {
+        return;
+    };
+    let n = ser.values.len().min(c.labels.len());
+    if n == 0 {
+        return;
+    }
+    let t = ctx.theme;
+    let max_val = ser
+        .values
+        .iter()
+        .take(n)
+        .copied()
+        .fold(0.0_f64, f64::max)
+        .max(1e-6);
+    let first_val = ser.values[0].max(1e-6);
+
+    let gap = 5.0_f32;
+    let stage_h = ((area.h - gap * (n.saturating_sub(1) as f32)) / n as f32).clamp(18.0, 44.0);
+    let total_h = stage_h * n as f32 + gap * (n.saturating_sub(1) as f32);
+    let start_y = area.y + ((area.h - total_h) * 0.5).max(0.0);
+
+    let label_col_w = (area.w * 0.28).clamp(84.0, 150.0);
+    let pct_col_w = 54.0_f32;
+    let funnel_w = (area.w - label_col_w - pct_col_w - 16.0).max(80.0);
+    let funnel_cx = area.x + label_col_w + 8.0 + funnel_w * 0.5;
+
+    let lbl_st = TextStyle {
+        family: t.body_family,
+        weight: FontWeight::Medium,
+        italic: false,
+        size_pt: ctx.scaled(9.4),
+        line_height: 1.2,
+        letter_spacing: 0.0,
+        color: t.ink,
+    };
+    let val_st = TextStyle {
+        family: t.body_family,
+        weight: FontWeight::Bold,
+        italic: false,
+        size_pt: ctx.scaled(9.5),
+        line_height: 1.15,
+        letter_spacing: 0.0,
+        color: Color::WHITE,
+    };
+    let pct_st = TextStyle {
+        family: t.body_family,
+        weight: FontWeight::Bold,
+        italic: false,
+        size_pt: ctx.scaled(9.0),
+        line_height: 1.15,
+        letter_spacing: 0.0,
+        color: t.ink_muted,
+    };
+
+    for i in 0..n {
+        let v = ser.values[i].max(0.0);
+        let next_v = if i + 1 < n { ser.values[i + 1].max(0.0) } else { v * 0.86 };
+        let top_w = (0.38 + 0.62 * ((v / max_val) as f32).clamp(0.0, 1.0)) * funnel_w;
+        let bot_w = (0.34 + 0.66 * ((next_v / max_val) as f32).clamp(0.0, 1.0)) * funnel_w;
+        let sy = start_y + i as f32 * (stage_h + gap);
+
+        let raw_col = t.chart_palette[i % t.chart_palette.len()];
+        let col = Color::ensure_wcag_contrast(raw_col, Color::WHITE, 4.7);
+        let pts = vec![
+            Point::new(funnel_cx - top_w * 0.5, sy),
+            Point::new(funnel_cx + top_w * 0.5, sy),
+            Point::new(funnel_cx + bot_w * 0.5, sy + stage_h),
+            Point::new(funnel_cx - bot_w * 0.5, sy + stage_h),
+        ];
+        ctx.commands.push(DrawCmd::Polyline {
+            points: pts,
+            stroke: Some(Stroke::solid(bg, 1.0)),
+            fill: Some(Fill::Solid(col)),
+            closed: true,
+        });
+
+        // Left stage label
+        ctx.emit_text(
+            &c.labels[i],
+            lbl_st,
+            Rect::new(area.x, sy + (stage_h - 13.0) * 0.5, label_col_w - 4.0, 14.0),
+            TextAlign::Right,
+            bg,
+            false,
+            SemanticKind::Chart,
+            "funnel_lbl",
+            group,
+            false,
+            true,
+        );
+
+        // Centered stage value inside trapezoid
+        let v_txt = format_chart_num(v, &c.unit);
+        let fg = Color::WHITE;
+        ctx.emit_text(
+            &v_txt,
+            TextStyle { color: fg, ..val_st },
+            Rect::new(
+                funnel_cx - top_w * 0.45,
+                sy + (stage_h - 13.0) * 0.5,
+                top_w * 0.9,
+                14.0,
+            ),
+            TextAlign::Center,
+            col,
+            false,
+            SemanticKind::Chart,
+            "funnel_val",
+            group,
+            false,
+            true,
+        );
+
+        // Right conversion % relative to Stage 1
+        let pct = (v / first_val * 100.0).round() as i64;
+        ctx.emit_text(
+            &format!("{pct}%"),
+            pct_st,
+            Rect::new(
+                area.right() - pct_col_w,
+                sy + (stage_h - 13.0) * 0.5,
+                pct_col_w,
+                14.0,
+            ),
+            TextAlign::Right,
+            bg,
+            false,
+            SemanticKind::Chart,
+            "funnel_pct",
+            group,
+            false,
+            true,
+        );
+    }
+}
+
+/// Multi-Axis Capability / Competitive Benchmark Spider Chart (`chart radar`).
+fn render_radar_chart(
+    ctx: &mut LayoutCtx<'_>,
+    c: &ChartNode,
+    area: Rect,
+    colors: &[Color],
+    bg: Color,
+    group: u32,
+) {
+    let n = c.labels.len();
+    if n < 3 || c.series.is_empty() {
+        return;
+    }
+    let t = ctx.theme;
+    let cx = area.x + area.w * 0.5;
+    let cy = area.y + area.h * 0.52;
+    let r = (area.w.min(area.h) * 0.37).clamp(32.0, 118.0);
+
+    let max_val = c
+        .series
+        .iter()
+        .flat_map(|s| s.values.iter().copied())
+        .fold(0.0_f64, f64::max)
+        .max(1.0);
+    let nice_max = nice_max_value(max_val);
+
+    let angle_for = |idx: usize| -> f32 { -PI * 0.5 + (idx as f32 / n as f32) * 2.0 * PI };
+
+    // Concentric polygon grid rings (25%, 50%, 75%, 100%)
+    for ring in 1..=4 {
+        let rr = r * (ring as f32 / 4.0);
+        let pts: Vec<Point> = (0..n)
+            .map(|i| {
+                let a = angle_for(i);
+                Point::new(cx + rr * a.cos(), cy + rr * a.sin())
+            })
+            .collect();
+        ctx.commands.push(DrawCmd::Polyline {
+            points: pts,
+            stroke: Some(Stroke::solid(
+                if ring == 4 { t.divider } else { t.border },
+                if ring == 4 { 1.0 } else { 0.7 },
+            )),
+            fill: None,
+            closed: true,
+        });
+    }
+
+    // Radial spokes + perimeter axis labels
+    let lbl_st = TextStyle {
+        family: t.body_family,
+        weight: FontWeight::Medium,
+        italic: false,
+        size_pt: ctx.scaled(8.8),
+        line_height: 1.15,
+        letter_spacing: 0.0,
+        color: t.ink_secondary,
+    };
+    for (i, label) in c.labels.iter().enumerate().take(n) {
+        let a = angle_for(i);
+        let px = cx + r * a.cos();
+        let py = cy + r * a.sin();
+        ctx.commands.push(DrawCmd::Line {
+            x1: cx,
+            y1: cy,
+            x2: px,
+            y2: py,
+            stroke: Stroke::solid(t.border, 0.7),
+        });
+
+        let lr = r + 14.0;
+        let lx = cx + lr * a.cos();
+        let ly = cy + lr * a.sin();
+        let (rx, align) = if a.cos() > 0.25 {
+            (lx, TextAlign::Left)
+        } else if a.cos() < -0.25 {
+            (lx - 76.0, TextAlign::Right)
+        } else {
+            (lx - 42.0, TextAlign::Center)
+        };
+        let box_w = if align == TextAlign::Center { 84.0 } else { 76.0 };
+        ctx.emit_text(
+            label,
+            lbl_st,
+            Rect::new(
+                rx.clamp(area.x, (area.right() - box_w).max(area.x)),
+                (ly - 6.5).clamp(area.y, (area.bottom() - 14.0).max(area.y)),
+                box_w,
+                14.0,
+            ),
+            align,
+            bg,
+            false,
+            SemanticKind::Chart,
+            "radar_axis",
+            group,
+            false,
+            true,
+        );
+    }
+
+    // Multi-series translucent polygons + bold outlines + vertex dots
+    for (si, ser) in c.series.iter().enumerate() {
+        let col = colors[si % colors.len()];
+        let pts: Vec<Point> = (0..n)
+            .map(|i| {
+                let v = ser.values.get(i).copied().unwrap_or(0.0).max(0.0);
+                let frac = (v / nice_max).clamp(0.0, 1.0) as f32;
+                let a = angle_for(i);
+                Point::new(cx + r * frac * a.cos(), cy + r * frac * a.sin())
+            })
+            .collect();
+        ctx.commands.push(DrawCmd::Polyline {
+            points: pts.clone(),
+            stroke: Some(Stroke::solid(col, 2.0)),
+            fill: Some(Fill::Solid(col.with_alpha(0.18))),
+            closed: true,
+        });
+        for p in pts {
+            ctx.commands.push(DrawCmd::Circle {
+                cx: p.x,
+                cy: p.y,
+                r: 3.0,
+                fill: Some(Fill::Solid(col)),
+                stroke: Some(Stroke::solid(bg, 1.0)),
+                shadow: None,
+            });
         }
     }
 }

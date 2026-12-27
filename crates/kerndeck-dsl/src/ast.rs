@@ -197,6 +197,8 @@ pub enum ChartKind {
     Donut,
     Waterfall,
     Scatter,
+    Funnel,
+    Radar,
 }
 
 impl ChartKind {
@@ -211,6 +213,8 @@ impl ChartKind {
             "donut" | "doughnut" => Some(ChartKind::Donut),
             "waterfall" | "bridge" => Some(ChartKind::Waterfall),
             "scatter" | "bubble" => Some(ChartKind::Scatter),
+            "funnel" | "pipeline" => Some(ChartKind::Funnel),
+            "radar" | "spider" => Some(ChartKind::Radar),
             _ => None,
         }
     }
@@ -226,6 +230,8 @@ impl ChartKind {
             ChartKind::Donut => "donut",
             ChartKind::Waterfall => "waterfall",
             ChartKind::Scatter => "scatter",
+            ChartKind::Funnel => "funnel",
+            ChartKind::Radar => "radar",
         }
     }
 }
@@ -506,6 +512,31 @@ pub struct FootnoteNode {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct GanttTask {
+    pub name: String,
+    pub start: f32,
+    pub end: f32,
+    pub label: String,
+    pub tone: Tone,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct GanttNode {
+    pub title: String,
+    pub columns: Vec<String>,
+    pub tasks: Vec<GanttTask>,
+    pub grow: f32,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct SvgNode {
+    pub source: String,
+    pub caption: String,
+    pub height: Option<f32>,
+    pub grow: f32,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct BadgeNode {
     pub text: String,
     pub tone: Tone,
@@ -544,6 +575,8 @@ pub enum Node {
     Image(ImageNode),
     Quote(QuoteNode),
     Progress(ProgressNode),
+    Gantt(GanttNode),
+    Svg(SvgNode),
     Toc(TocNode),
     Footnote(FootnoteNode),
     Callout(CalloutNode),
@@ -570,6 +603,8 @@ impl Node {
             Node::Image(img) => img.grow,
             Node::Quote(q) => q.grow,
             Node::Progress(p) => p.grow,
+            Node::Gantt(g) => g.grow,
+            Node::Svg(sv) => sv.grow,
             Node::Toc(t) => t.grow,
             Node::Footnote(_) => 0.0,
             Node::Callout(c) => c.grow,

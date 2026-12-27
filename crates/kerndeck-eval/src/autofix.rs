@@ -455,6 +455,8 @@ fn estimate_node_weight(node: &Node) -> usize {
         Node::Timeline(tl) => (tl.items.len() * 2).max(2),
         Node::Flow(f) => (f.steps.len() * 2).max(2),
         Node::Progress(p) => (p.items.len() * 2).max(2),
+        Node::Gantt(g) => (g.tasks.len() * 2).max(3),
+        Node::Svg(_) => 4,
         Node::Code(c) => (c.code.lines().count() / 2).max(2),
         Node::Text(t) => (t.text.chars().count() / 120).max(1),
         Node::Chart(_) => 6,
@@ -652,6 +654,14 @@ fn split_single_node(node: &Node) -> Option<(Node, Node)> {
             a.items = p.items[..mid].to_vec();
             b.items = p.items[mid..].to_vec();
             Some((Node::Progress(a), Node::Progress(b)))
+        }
+        Node::Gantt(g) if g.tasks.len() >= 2 => {
+            let mid = g.tasks.len().div_ceil(2);
+            let mut a = g.clone();
+            let mut b = g.clone();
+            a.tasks = g.tasks[..mid].to_vec();
+            b.tasks = g.tasks[mid..].to_vec();
+            Some((Node::Gantt(a), Node::Gantt(b)))
         }
         Node::Code(c) => {
             let lines: Vec<&str> = c.code.lines().collect();

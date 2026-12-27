@@ -929,6 +929,28 @@ impl Parser {
                 }))
             }
             "progress" | "bars" => self.parse_progress(),
+            "gantt" | "schedule" => self.parse_gantt(),
+            "svg" => {
+                let mut source = String::new();
+                if let TokKind::Str(s) = &self.peek().kind {
+                    source = s.clone();
+                    self.next();
+                }
+                let attrs = self.parse_inline_attrs()?;
+                if source.is_empty() {
+                    source = attrs
+                        .get("src")
+                        .or_else(|| attrs.get("path"))
+                        .and_then(AttrVal::as_str)
+                        .unwrap_or_default();
+                }
+                Ok(Node::Svg(SvgNode {
+                    source,
+                    caption: attrs.get("caption").and_then(AttrVal::as_str).unwrap_or_default(),
+                    height: attrs.get("height").and_then(AttrVal::as_f32),
+                    grow: attrs.get("grow").and_then(AttrVal::as_f32).unwrap_or(1.0),
+                }))
+            }
             "toc" => {
                 let attrs = self.parse_inline_attrs()?;
                 Ok(Node::Toc(TocNode {
@@ -1141,6 +1163,61 @@ impl Parser {
         }
         self.expect_rbrace()?;
         Ok(Node::Table(table))
+    }
+
+    fn parse_gantt(&mut self) -> Result<Node, ParseError> {
+        let attrs = self.parse_inline_attrs()?;
+        let columns = match attrs.get("columns").or_else(|| attrs.get("cols")) {
+            Some(AttrVal::StrArray(v)) => v.clone(),
+            _ => vec!["Q1".into(), "Q2".into(), "Q3".into(), "Q4".into()],
+        };
+        self.expect_lbrace()?;
+        let mut tasks = Vec::new();
+        while !matches!(self.peek().kind, TokKind::RBrace | TokKind::Eof) {
+            if let TokKind::Ident(kw) = &self.peek().kind
+                && matches!(kw.as_str(), "task" | "bar" | "item")
+            {
+                self.next();
+                let mut name = String::new();
+                if let TokKind::Str(s) = &self.peek().kind {
+                    name = s.clone();
+                    self.next();
+                }
+                let tattrs = self.parse_inline_attrs()?;
+                if name.is_empty() {
+                    name = tattrs.get("name").and_then(AttrVal::as_str).unwrap_or_default();
+                }
+                let start = tattrs.get("start").and_then(AttrVal::as_f32).unwrap_or(0.0);
+                let end = tattrs
+                    .get("end")
+                    .and_then(AttrVal::as_f32)
+                    .unwrap_or(start + 1.0);
+                let label = tattrs.get("label").and_then(AttrVal::as_str).unwrap_or_default();
+                let tone = tattrs
+                    .get("tone")
+                    .and_then(AttrVal::as_str)
+                    .map_or(Tone::Accent, |s| Tone::parse(&s));
+                tasks.push(GanttTask {
+                    name,
+                    start,
+                    end,
+                    label,
+                    tone,
+                });
+                if matches!(self.peek().kind, TokKind::Comma) {
+                    self.next();
+                }
+            } else {
+                return Err(self.err("expected `task` inside `gantt`"));
+            }
+        }
+        self.expect_rbrace()?;
+        Ok(Node::Gantt(GanttNode {
+            title: attrs.get("title").and_then(AttrVal::as_str).unwrap_or_default(),
+            columns,
+            tasks,
+            grow: attrs.get("grow").and_then(AttrVal::as_f32).unwrap_or(1.0),
+        }))
     }
 
     fn parse_progress(&mut self) -> Result<Node, ParseError> {

@@ -513,6 +513,48 @@ fn serialize_node(node: &Node, out: &mut String, depth: usize) {
             push_indent(out, depth);
             out.push_str("}\n");
         }
+        Node::Gantt(g) => {
+            out.push_str("gantt");
+            if !g.title.is_empty() {
+                out.push_str(&format!(" title={}", quote(&g.title)));
+            }
+            if !g.columns.is_empty() {
+                let cols: Vec<String> = g.columns.iter().map(|c| quote(c)).collect();
+                out.push_str(&format!(" columns=[{}]", cols.join(", ")));
+            }
+            if (g.grow - 1.0).abs() > 1e-4 {
+                out.push_str(&format!(" grow={}", fmt_num(g.grow as f64)));
+            }
+            out.push_str(" {\n");
+            for task in &g.tasks {
+                push_indent(out, depth + 1);
+                out.push_str(&format!(
+                    "task {} start={} end={}",
+                    quote(&task.name),
+                    fmt_num(task.start as f64),
+                    fmt_num(task.end as f64)
+                ));
+                if !task.label.is_empty() {
+                    out.push_str(&format!(" label={}", quote(&task.label)));
+                }
+                out.push_str(&format!(" tone={}\n", task.tone.as_str()));
+            }
+            push_indent(out, depth);
+            out.push_str("}\n");
+        }
+        Node::Svg(sv) => {
+            out.push_str(&format!("svg {}", quote(&sv.source)));
+            if !sv.caption.is_empty() {
+                out.push_str(&format!(" caption={}", quote(&sv.caption)));
+            }
+            if let Some(h) = sv.height {
+                out.push_str(&format!(" height={}", fmt_num(h as f64)));
+            }
+            if (sv.grow - 1.0).abs() > 1e-4 {
+                out.push_str(&format!(" grow={}", fmt_num(sv.grow as f64)));
+            }
+            out.push('\n');
+        }
         Node::Toc(toc) => {
             out.push_str(&format!("toc title={}", quote(&toc.title)));
             if toc.grow > 0.0 {
