@@ -697,7 +697,10 @@ slide "Traction & Unit Economics" {
         .get(1)
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(default_name));
-    if let Err(e) = std::fs::write(&out_path, template) {
+    let canonical = parse_document(template)
+        .map(|d| serialize_document(&d))
+        .unwrap_or_else(|_| template.to_string());
+    if let Err(e) = std::fs::write(&out_path, canonical) {
         eprintln!("Failed to write {}: {e}", out_path.display());
         return ExitCode::FAILURE;
     }

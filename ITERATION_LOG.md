@@ -404,3 +404,103 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
 
 
 
+
+
+---
+
+## v3.6.0 — Two New Consulting Themes (`swiss` Bauhaus & `financial` FT Institutional) + Accent Color Guard
+- **Focus:** Expanded built-in WCAG-verified design systems from 5 to **7 themes** (`executive`, `keynote-dark`, `editorial`, `venture`, `ivory`, `swiss`, `financial`).
+- **Key Additions:**
+  - **`swiss` (Swiss Bauhaus):** Pure white canvas, jet ink (`#0A0A0A`), vermilion accent (`#DC2626`), sharp `3pt` radii, zero drop shadows.
+  - **`financial` (FT Institutional):** Warm salmon-parchment (`#FFF6EE`), deep burgundy (`#881337`), Oxford navy secondary (`#0F2A4A`), serif display typography.
+  - **WCAG-Safe `accent` Override & Waterfall Color Guard:** Custom `accent:` header overrides automatically enforce WCAG AA luminance safety and cover tinting; waterfall `Total/Base` bars automatically switch to `accent_secondary` on reddish themes (`swiss`/`financial`) so they never visually clash with Crimson Decrease (`-`).
+- **Verification:** Visual audit via `read_file` on both new themes; workspace tests + `clippy -D warnings` green.
+
+---
+
+## v3.7.0 — Visual Craft Deep Polish: Architectural HBar Geometry, Pie/Donut Inline Percentages & Multi-Language Code Highlighting
+- **Focus:** Elevated fine-grained chart and code visual polish across all three backends.
+- **Key Refinements:**
+  - Architectural `<= 4.5pt` rounded corners on horizontal bar tracks/fills (`charts.rs`).
+  - Automatic WCAG-verified inline percentage labels on Pie/Donut slices `>= 12%` (`charts.rs`).
+  - Optically centered syntax-highlighted code blocks with subtle `N lines · LANG · UTF-8` editor status bar, plus expanded tokenizer covering **Rust, Python, TypeScript/JS, Go, and SQL** (`--` comments & single-quoted strings).
+- **Verification:** Visually audited Pitch Deck Pages 4, 5, and 10 via `read_file`; workspace tests & `clippy -D warnings` green.
+
+---
+
+## v3.8.0 — Authoring DX Suite: `kerndeck init`, Canonical `kerndeck fmt`, and Live-Reload `kerndeck watch`
+- **Focus:** Added full zero-dependency authoring workflow commands inside the sub-1 MB CLI binary:
+  - `kerndeck init <deck|report|keynote|strategy> [out.kd]`: scaffolds 4 clean, 0-defect commercial templates.
+  - `kerndeck fmt <file.kd> [--write|--check]`: deterministic canonical `.kd` formatter & CI verification check.
+  - `kerndeck watch <file.kd>`: zero-dependency file-mtime watcher with sub-40ms incremental rebuilds.
+- **Verification:** All 4 `init` templates pass `eval` (`0` defects, `100/100`) and `fmt --check`; workspace tests & `clippy -D warnings` green.
+
+---
+
+## v3.9.0 — Aesthetic Composition & Whitespace Occupancy Telemetry (`PageComposition`)
+- **Focus:** Extended `kerndeck-eval` with quantitative aesthetic layout analytics serialized in `eval --json` and MCP `eval_layout`:
+  - Computes per-page `whitespace_pct` via a 48×27 spatial occupancy grid, bilingual CJK+Latin `word_count`, `element_count`, `has_visual_anchor`, and actionable `advice` (flagging overly dense slides, sparse empty slides, or wall-of-text pages lacking visual anchors).
+- **Verification:** Added composition telemetry assertions; workspace tests + `clippy -D warnings` green.
+
+---
+
+## v4.0.0 — Dynamic OOXML Master Theme Synchronization (`ppt/theme/theme1.xml`)
+- **Focus:** Replaced static `theme1.xml` template with `SceneTheme`-driven dynamic serialization in `kerndeck-pptx/src/ooxml.rs`:
+  - `dk1/lt1/dk2/lt2/accent1..6/hlink/folHlink` and major/minor Latin + East Asian fonts (`Georgia`/`Songti SC` vs `Helvetica Neue`/`PingFang SC`) synchronize automatically with the active KernDeck theme so subsequent manual edits inside PowerPoint/Keynote/WPS natively inherit brand colors and typography.
+- **Verification:** Locked by `dynamic_ooxml_theme_syncs_brand_colors_and_fonts_into_theme1_xml` integration test.
+
+---
+
+## v4.1.0 — Flagship Showcase #4 (`06_consulting_strategy_bridge.kd`, 8p Financial) & `07_theme_swiss.kd` + Full 10-Page Visual Audit
+- **Focus:** Authored an 8-page institutional M&A/Board Strategy Bridge showcase in `financial` theme exercising every Phase 2 primitive (`toc`, `waterfall`, `scatter`, `progress`, `quote`, native `image`, `donut`, SQL+Rust `code`, `link`, `footnote`, `subject`/`keywords`), plus a 2-page `swiss` Bauhaus showcase.
+- **Visual Audit Polish (`read_file` across all 10 Full-HD pages):**
+  - Standardized TOC rows (`01   Title`) with dynamic vertical rhythm expansion, eliminating double-numbered kickers.
+  - Tuned Page 7 SQL & Rust code block sizing (`9.2pt`) so every statement fits cleanly on one line without orphan wrapping.
+- **Verification:** All 10 pages passed visual eye audit and `eval` at **0 defects (100/100)**.
+
+---
+
+## v4.2.0 — Expanded Multi-Showcase OOXML, Poppler PDF & 200-Slide Stress Verification Suite
+- **Focus:** Locked all **7 showcase files (40 total pages)** in `showcase_ooxml.rs` and `showcase_pdf.rs`, plus added 16-bar `progress` overflow autofix, composition telemetry, and 200-slide bilingual stress tests in `chaos_suite.rs` (**44 workspace tests green, 0 warnings**).
+
+---
+
+## v4.3.0 — Institutional Metadata & Source Footnotes Across Flagship Showcases + Typographic Polish
+- **Focus:** Enriched Showcases #1, #2, and #3 with `subject` & `keywords` metadata (verified via Poppler `pdfinfo`), added editorial `footnote` citations on Research Report Pages 2–5, and aligned KPI baseline (`CAC Payback`) and `Table 2.1` single-line cells after visual `read_file` audit of all 4 updated A4 pages.
+
+---
+
+## v4.4.0 — Native Editable OOXML DrawingML Charts (`--native-charts` / `<c:chartSpace>`)
+- **Focus:** Added pure-Rust ISO/IEC 29500-1 DrawingML `<c:chartSpace>` chart compiler (`crates/kerndeck-pptx/src/charts_xml.rs`) supporting **Bar, HBar, StackedBar, Line, Area, Pie, and Donut** charts using self-contained `<c:strLit>` + `<c:numLit>` inline data literals (zero external `.xlsx` dependencies, custom Excel number formats, exact theme series/slice colors, transparent card overlay).
+- **Integration:** Exposed via `kerndeck build --native-charts`, MCP `render_document` (`native_charts: true`), and audited by `verify_pptx_package()` (`native_chart_count`) & `kerndeck inspect` (verified 7 native charts in Pitch Deck + all 7 chart variants test — 45 workspace tests green).
+
+---
+
+## v4.5.0 — Pure-Rust `kerndeck diff` Layout Regression Inspector & Cross-Platform Font Hardening
+- **Focus:** Added `kerndeck diff <old.kd> <new.kd> [--json] [--strict]` reporting page deltas, QA defect deltas, score deltas, whitespace/word-count shifts, and occurrence-matched semantic bounding-box geometry shifts (`max_shift_pt`), plus expanded Linux (Fedora/Arch/Ubuntu Noto/DejaVu/Liberation/WenQuanYi) & headless font fallback coverage with unit test verification (46 workspace tests green).
+
+---
+
+## v4.6.0 — 7-Theme Visual Gallery (`assets/themes_gallery.png`) & Curated Showcase Refresh
+- **Focus:** Rebuilt `assets/themes_gallery.png` into a 4×2 2480×1060 montage showcasing all **7 built-in themes** (`executive`, `keynote-dark`, `editorial`, `venture`, `ivory`, `swiss`, `financial`) + Architecture Summary Card, and curated fresh 2× showcase PNGs including Showcase #4 (`showcase_strategy_p03.png`, `showcase_strategy_p04.png`) and refreshed `showcase_pitch_p04.png` + `showcase_report_p05.png`. Visually audited all assets via `read_file`.
+
+---
+
+## v4.7.0 — Fresh Same-Machine A/B Benchmark (160.7 ms All-3 Parallel + 12-Case AI Chaos Suite)
+- **Focus:** Expanded `benchmarks/run_ab_benchmark.py` to **12 adversarial AI chaos cases** (115 total initial defects) and re-ran the complete same-machine Apple M5 benchmark capturing the `v3.1.0` multi-core parallel PNG breakthrough:
+  - **Footprint:** **0.80 MB** FULL (`835,504 B`, 1,888× smaller than Chrome) / **0.75 MB** LITE (`785,248 B`).
+  - **Cold Start:** **1.72 ms** median (298× faster than Chrome Headless, 37× faster than `python-pptx`).
+  - **12-Page Pitch Deck:** `28.9 ms` `.pptx` · `31.3 ms` `.pdf` · `38.4 ms` `.pptx+.pdf` · **`160.7 ms` ALL-3 (`.pptx` + `.pdf` + 12× 1080p PNG)** — **3.54× faster across all 3 targets simultaneously than Chrome producing `.pdf` alone (`568.0 ms`)**!
+  - **6-Page A4 Research Report:** `32.3 ms` `.pdf` (**5.83× faster than ReportLab**, **18.4× faster than Chrome**).
+  - **12-Case Chaos Zero-Defect Suite:** **12 / 12 (100.0%)** in `3.3–16.8 ms` vs `0 / 12 (0.0%)` for `python-pptx` and Chrome HTML-to-PDF.
+- **Verification:** Visually audited refreshed `assets/benchmark_comparison.png` and `assets/autofix_before_after.png` via `read_file` and updated `BENCHMARK_REPORT.md`.
+
+---
+
+## v4.8.0 — Comprehensive Bilingual Documentation Upgrade
+- **Focus:** Updated `README.md`, `README_ZH.md`, and `DSL_REFERENCE.md` to reflect all `v3.1`–`v4.7` engineering capabilities, 7 themes, 9 chart types, native OOXML charts, native PNG/JPEG images, clickable TOC/links, `init`/`fmt`/`diff`/`watch`, aesthetic telemetry, Showcase #4 visual embeds, and refreshed Apple M5 benchmark data.
+
+---
+
+## v5.0.0 — Final Production Release Gate, 4 Flagship Commercial Deliverables & Clean Local Handoff
+- **Focus:** Upgraded `scripts/check_release_gates.sh` to a 7-stage automated gate (46 workspace tests `-D warnings`, `clippy --all-targets -D warnings`, LITE `<= 1.2 MB`, FULL `<= 2.5 MB`, cold start `< 20 ms`, 0-defect `eval` across all 7 showcases / 40 pages, plus `init` + `fmt --check` + `diff --strict` + `--native-charts` + `inspect`), compiled all 4 flagship commercial deliverables into `out/deliverables/`, verified every `.pptx` and `.pdf` via `kerndeck inspect`, cleaned all temporary environments (`.bench-venv`), and confirmed clean strictly-local Git repository (45 local tags `v0.1.0` → `v5.0.0`, 0 remotes).

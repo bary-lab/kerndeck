@@ -20,7 +20,7 @@ if [ "$LITE_BYTES" -gt 1258291 ]; then
   exit 1
 fi
 
-echo "=== 4. Build release-lite (FULL tier: pptx+pdf+png+eval+inspect+mcp) ==="
+echo "=== 4. Build release-lite (FULL tier: pptx+pdf+png+eval+diff+inspect+mcp) ==="
 cargo build --profile release-lite -p kerndeck-cli
 FULL_BYTES=$(stat -f%z target/release-lite/kerndeck 2>/dev/null || stat -c%s target/release-lite/kerndeck)
 FULL_MB=$(awk -v b="$FULL_BYTES" 'BEGIN { printf "%.2f MB", b/1048576 }')
@@ -45,9 +45,21 @@ if med >= 20.0:
     sys.exit(1)
 EOF
 
-echo "=== 6. Zero-Defect Eval Gate Across All Examples ==="
+echo "=== 6. Zero-Defect Eval Gate Across All 7 Showcases (40 Pages) ==="
 for kd in examples/*.kd; do
   target/release-lite/kerndeck eval "$kd"
 done
 
-echo "=== ALL RELEASE GATES PASSED ==="
+echo "=== 7. DX Gate: init + fmt --check + diff + --native-charts + inspect ==="
+TMP_GATE="$(mktemp -d)"
+trap 'rm -rf "$TMP_GATE"' EXIT
+for tpl in deck report keynote strategy; do
+  target/release-lite/kerndeck init "$tpl" "$TMP_GATE/${tpl}.kd" >/dev/null
+  target/release-lite/kerndeck eval "$TMP_GATE/${tpl}.kd"
+  target/release-lite/kerndeck fmt "$TMP_GATE/${tpl}.kd" --check >/dev/null
+done
+target/release-lite/kerndeck diff examples/01_ai_infra_pitch_deck.kd examples/01_ai_infra_pitch_deck.kd --strict
+target/release-lite/kerndeck build examples/01_ai_infra_pitch_deck.kd -o "$TMP_GATE/nc" -f pptx --native-charts >/dev/null
+target/release-lite/kerndeck inspect "$TMP_GATE/nc/01_ai_infra_pitch_deck.pptx"
+
+echo "=== ALL 7 RELEASE GATES PASSED ==="
