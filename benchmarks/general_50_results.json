@@ -1,0 +1,97 @@
+{
+  "total_prompts": 50,
+  "zero_defect_pass": 50,
+  "zero_defect_rate_pct": 100.0,
+  "pptx_valid_count": 50,
+  "pdf_valid_count": 50,
+  "embedded_xlsx_charts": 20,
+  "median_build_ms": 12.7,
+  "p95_build_ms": 35.5,
+  "total_suite_sec": 1.64,
+  "avg_tokens_kerndeck": 226,
+  "est_avg_tokens_python_pptx": 888,
+  "est_avg_tokens_html_css": 690,
+  "token_reduction_vs_pptx_x": 3.92,
+  "categories": [
+    {
+      "category": "Fundraising Pitch Decks",
+      "count": 5,
+      "zero_defect_pass": 5,
+      "median_ms": 12.5,
+      "avg_tokens": 197,
+      "xlsx_charts": 5
+    },
+    {
+      "category": "Board & EBITDA Bridges",
+      "count": 5,
+      "zero_defect_pass": 5,
+      "median_ms": 13.2,
+      "avg_tokens": 216,
+      "xlsx_charts": 0
+    },
+    {
+      "category": "A4 Research Reports",
+      "count": 5,
+      "zero_defect_pass": 5,
+      "median_ms": 13.3,
+      "avg_tokens": 245,
+      "xlsx_charts": 5
+    },
+    {
+      "category": "Product Launch Keynotes",
+      "count": 5,
+      "zero_defect_pass": 5,
+      "median_ms": 11.8,
+      "avg_tokens": 215,
+      "xlsx_charts": 0
+    },
+    {
+      "category": "Funnels & Radar Infographics",
+      "count": 5,
+      "zero_defect_pass": 5,
+      "median_ms": 11.4,
+      "avg_tokens": 165,
+      "xlsx_charts": 0
+    },
+    {
+      "category": "Gantt & SVG Architecture",
+      "count": 5,
+      "zero_defect_pass": 5,
+      "median_ms": 11.1,
+      "avg_tokens": 248,
+      "xlsx_charts": 0
+    },
+    {
+      "category": "Direct Markdown + CSV + Math",
+      "count": 5,
+      "zero_defect_pass": 5,
+      "median_ms": 11.7,
+      "avg_tokens": 149,
+      "xlsx_charts": 5
+    },
+    {
+      "category": "Corporate PPTX Brand Reskin",
+      "count": 5,
+      "zero_defect_pass": 5,
+      "median_ms": 19.2,
+      "avg_tokens": 183,
+      "xlsx_charts": 5
+    },
+    {
+      "category": "Bilingual EN/ZH Briefings",
+      "count": 5,
+      "zero_defect_pass": 5,
+      "median_ms": 35.5,
+      "avg_tokens": 245,
+      "xlsx_charts": 0
+    },
+    {
+      "category": "Adversarial LLM Drafts",
+      "count": 5,
+      "zero_defect_pass": 5,
+      "median_ms": 11.7,
+      "avg_tokens": 400,
+      "xlsx_charts": 0
+    }
+  ]
+}
