@@ -12,6 +12,7 @@ pub struct PptxAudit {
     pub text_box_count: usize,
     pub native_table_count: usize,
     pub native_chart_count: usize,
+    pub embedded_xlsx_count: usize,
     pub group_count: usize,
     pub image_count: usize,
     pub notes_count: usize,
@@ -45,6 +46,7 @@ pub fn verify_pptx_package(bytes: &[u8]) -> Result<PptxAudit, String> {
     let mut text_box_count = 0usize;
     let mut native_table_count = 0usize;
     let mut native_chart_count = 0usize;
+    let mut embedded_xlsx_count = 0usize;
     let mut group_count = 0usize;
     let mut image_count = 0usize;
     let mut notes_count = 0usize;
@@ -79,6 +81,19 @@ pub fn verify_pptx_package(bytes: &[u8]) -> Result<PptxAudit, String> {
             if name.ends_with(".rels") {
                 verify_rels_targets(name, xml, &map)?;
             }
+        } else if name.starts_with("ppt/embeddings/") && name.ends_with(".xlsx") {
+            // Recursively audit embedded SpreadsheetML `.xlsx` ZIP & XML integrity!
+            let xlsx_entries = read_zip_entries(data)
+                .map_err(|e| format!("invalid embedded xlsx zip {name}: {e}"))?;
+            for xe in &xlsx_entries {
+                if xe.name.ends_with(".xml") || xe.name.ends_with(".rels") {
+                    let xxml = std::str::from_utf8(&xe.data)
+                        .map_err(|e| format!("non-UTF8 XML in {name}!{}: {e}", xe.name))?;
+                    validate_xml_well_formed(xxml)
+                        .map_err(|e| format!("malformed XML in {name}!{}: {e}", xe.name))?;
+                }
+            }
+            embedded_xlsx_count += 1;
         }
     }
 
@@ -107,6 +122,7 @@ pub fn verify_pptx_package(bytes: &[u8]) -> Result<PptxAudit, String> {
         text_box_count,
         native_table_count,
         native_chart_count,
+        embedded_xlsx_count,
         group_count,
         image_count,
         notes_count,

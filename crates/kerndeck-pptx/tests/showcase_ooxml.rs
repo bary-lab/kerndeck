@@ -152,11 +152,12 @@ slide "Area, Pie & Donut" {
         .expect("compile all 7 native charts");
     let audit2 = verify_pptx_package(&pptx2).expect("verify all 7 native charts OOXML");
     assert_eq!(audit2.native_chart_count, 7);
+    assert_eq!(audit2.embedded_xlsx_count, 7, "each native chart must embed a valid .xlsx workbook");
 
     let entries = kerndeck_pptx::zip::read_zip_entries(&pptx2).expect("zip");
     let combined_charts: String = entries
         .iter()
-        .filter(|e| e.name.starts_with("ppt/charts/chart"))
+        .filter(|e| e.name.starts_with("ppt/charts/chart") && e.name.ends_with(".xml"))
         .map(|e| std::str::from_utf8(&e.data).unwrap())
         .collect::<Vec<_>>()
         .join("\n");
@@ -166,8 +167,9 @@ slide "Area, Pie & Donut" {
         "<c:areaChart>",
         "<c:pieChart>",
         "<c:doughnutChart>",
-        "<c:strLit>",
-        "<c:numLit>",
+        "<c:strRef>",
+        "<c:numRef>",
+        "<c:externalData r:id=\"rId1\">",
     ] {
         assert!(
             combined_charts.contains(tag),

@@ -5,6 +5,7 @@ pub mod charts_xml;
 pub mod import;
 pub mod ooxml;
 pub mod verify;
+pub mod xlsx;
 pub mod zip;
 
 pub use import::extract_brand_from_pptx;

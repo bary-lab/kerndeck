@@ -1,6 +1,7 @@
 //! ECMA-376 / ISO 29500 PresentationML & DrawingML serializer for editable `.pptx` decks.
 
-use crate::charts_xml::build_chart_xml;
+use crate::charts_xml::{build_chart_rels_xml, build_chart_xml};
+use crate::xlsx::build_chart_xlsx;
 use crate::zip::ZipWriter;
 use kerndeck_core::compress::crc32;
 use kerndeck_core::geom::pt_to_emu;
@@ -23,9 +24,9 @@ pub struct PptxOptions {
     pub native_charts: bool,
 }
 
-/// Registry of native DrawingML chart parts (`ppt/charts/chartN.xml`).
+/// Registry of native DrawingML chart parts (`ppt/charts/chartN.xml`) + embedded Excel `.xlsx` workbooks.
 struct ChartRegistry {
-    files: Vec<(String, String)>,
+    files: Vec<(String, String, String, String, Vec<u8>)>, // (chart_fname, chart_xml, rels_xml, xlsx_fname, xlsx_bytes)
 }
 
 impl ChartRegistry {
@@ -36,8 +37,12 @@ impl ChartRegistry {
     fn register(&mut self, chart: &NativeChart) -> String {
         let idx = self.files.len() + 1;
         let filename = format!("chart{idx}.xml");
+        let xlsx_fname = format!("Microsoft_Excel_Worksheet{idx}.xlsx");
         let xml = build_chart_xml(chart);
-        self.files.push((filename.clone(), xml));
+        let rels_xml = build_chart_rels_xml(&xlsx_fname);
+        let xlsx_bytes = build_chart_xlsx(chart);
+        self.files
+            .push((filename.clone(), xml, rels_xml, xlsx_fname, xlsx_bytes));
         filename
     }
 }
@@ -176,8 +181,10 @@ pub fn compile_pptx_with_options(scene: &Scene, opts: &PptxOptions) -> Result<Ve
     for (fname, data) in &media.files {
         zip.add_file(&format!("ppt/media/{fname}"), data);
     }
-    for (fname, xml) in &charts.files {
+    for (fname, xml, rels_xml, xlsx_fname, xlsx_bytes) in &charts.files {
         zip.add_file(&format!("ppt/charts/{fname}"), xml.as_bytes());
+        zip.add_file(&format!("ppt/charts/_rels/{fname}.rels"), rels_xml.as_bytes());
+        zip.add_file(&format!("ppt/embeddings/{xlsx_fname}"), xlsx_bytes);
     }
 
     for (idx, (slide_xml, slide_rels)) in built_slides.into_iter().enumerate() {
@@ -225,6 +232,10 @@ fn build_content_types(
     }
     if has_jpg {
         s.push_str(r#"  <Default Extension="jpg" ContentType="image/jpeg"/>"#);
+        s.push('\n');
+    }
+    if chart_count > 0 {
+        s.push_str(r#"  <Default Extension="xlsx" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>"#);
         s.push('\n');
     }
     s.push_str(

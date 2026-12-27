@@ -1,14 +1,15 @@
 //! ECMA-376 / ISO 29500-1 DrawingML Chart (`<c:chartSpace>`) serializer for native
 //! PowerPoint, Keynote, and WPS editable charts.
 
+use crate::xlsx::excel_col_letter;
 use kerndeck_core::xml::escape_xml;
 use kerndeck_core::{Color, NativeChart, NativeChartKind, NativeChartSeries};
 use std::fmt::Write as _;
 
 const XML_DECL: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#;
 
-/// Build a self-contained, schema-valid `ppt/charts/chartN.xml` part using inline
-/// `<c:strLit>` and `<c:numLit>` data literals (zero external `.xlsx` dependency).
+/// Build a schema-valid `ppt/charts/chartN.xml` part backed by embedded `Sheet1` Excel data
+/// (`<c:externalData r:id="rId1"/>` + cached `<c:strRef>`/`<c:numRef>`).
 pub fn build_chart_xml(chart: &NativeChart) -> String {
     let mut s = format!(
         r#"{XML_DECL}
@@ -69,9 +70,20 @@ pub fn build_chart_xml(chart: &NativeChart) -> String {
     <c:dispBlanksAs val="gap"/>
   </c:chart>
   <c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>
+  <c:externalData r:id="rId1"><c:autoUpdate val="0"/></c:externalData>
 </c:chartSpace>"#,
     );
     s
+}
+
+/// Build `ppt/charts/_rels/chartN.xml.rels` linking chart `N` to its embedded `.xlsx` workbook.
+pub fn build_chart_rels_xml(xlsx_filename: &str) -> String {
+    format!(
+        r#"{XML_DECL}
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/package" Target="../embeddings/{xlsx_filename}"/>
+</Relationships>"#
+    )
 }
 
 fn emit_bar_chart(s: &mut String, chart: &NativeChart) {
@@ -94,17 +106,18 @@ fn emit_bar_chart(s: &mut String, chart: &NativeChart) {
     );
     for (idx, ser) in chart.series.iter().enumerate() {
         let hex = ser.color.to_hex_rgb();
+        let col = excel_col_letter(idx + 1);
         let _ = writeln!(
             s,
             r#"        <c:ser>
           <c:idx val="{idx}"/>
           <c:order val="{idx}"/>
-          <c:tx><c:v>{}</c:v></c:tx>
+          <c:tx><c:strRef><c:f>Sheet1!${col}$1</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>{}</c:v></c:pt></c:strCache></c:strRef></c:tx>
           <c:spPr><a:solidFill><a:srgbClr val="{hex}"/></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr>"#,
             escape_xml(&ser.name)
         );
-        emit_cat_str_lit(s, &chart.labels);
-        emit_val_num_lit(s, ser, &chart.unit);
+        emit_cat_str_ref(s, &chart.labels);
+        emit_val_num_ref(s, ser, &col, &chart.unit);
         s.push_str("        </c:ser>\n");
     }
     emit_dlbls(s, chart.show_values && chart.kind != NativeChartKind::StackedBar, false, chart.ink_color);
@@ -131,19 +144,20 @@ fn emit_line_chart(s: &mut String, chart: &NativeChart) {
     );
     for (idx, ser) in chart.series.iter().enumerate() {
         let hex = ser.color.to_hex_rgb();
+        let col = excel_col_letter(idx + 1);
         let _ = writeln!(
             s,
             r#"        <c:ser>
           <c:idx val="{idx}"/>
           <c:order val="{idx}"/>
-          <c:tx><c:v>{}</c:v></c:tx>
+          <c:tx><c:strRef><c:f>Sheet1!${col}$1</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>{}</c:v></c:pt></c:strCache></c:strRef></c:tx>
           <c:spPr><a:ln w="28575" cap="rnd"><a:solidFill><a:srgbClr val="{hex}"/></a:solidFill></a:ln></c:spPr>
           <c:marker><c:symbol val="circle"/><c:size val="6"/><c:spPr><a:solidFill><a:srgbClr val="{hex}"/></a:solidFill><a:ln w="12700"><a:solidFill><a:srgbClr val="{}"/></a:solidFill></a:ln></c:spPr></c:marker>"#,
             escape_xml(&ser.name),
             chart.bg_color.to_hex_rgb()
         );
-        emit_cat_str_lit(s, &chart.labels);
-        emit_val_num_lit(s, ser, &chart.unit);
+        emit_cat_str_ref(s, &chart.labels);
+        emit_val_num_ref(s, ser, &col, &chart.unit);
         s.push_str(
             r#"          <c:smooth val="0"/>
         </c:ser>
@@ -169,17 +183,18 @@ fn emit_area_chart(s: &mut String, chart: &NativeChart) {
     );
     for (idx, ser) in chart.series.iter().enumerate() {
         let hex = ser.color.to_hex_rgb();
+        let col = excel_col_letter(idx + 1);
         let _ = writeln!(
             s,
             r#"        <c:ser>
           <c:idx val="{idx}"/>
           <c:order val="{idx}"/>
-          <c:tx><c:v>{}</c:v></c:tx>
+          <c:tx><c:strRef><c:f>Sheet1!${col}$1</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>{}</c:v></c:pt></c:strCache></c:strRef></c:tx>
           <c:spPr><a:solidFill><a:srgbClr val="{hex}"><a:alpha val="45000"/></a:srgbClr></a:solidFill><a:ln w="25400"><a:solidFill><a:srgbClr val="{hex}"/></a:solidFill></a:ln></c:spPr>"#,
             escape_xml(&ser.name)
         );
-        emit_cat_str_lit(s, &chart.labels);
-        emit_val_num_lit(s, ser, &chart.unit);
+        emit_cat_str_ref(s, &chart.labels);
+        emit_val_num_ref(s, ser, &col, &chart.unit);
         s.push_str("        </c:ser>\n");
     }
     emit_dlbls(s, false, false, chart.ink_color);
@@ -202,7 +217,7 @@ fn emit_pie_or_donut(s: &mut String, chart: &NativeChart, is_donut: bool) {
             r#"        <c:ser>
           <c:idx val="0"/>
           <c:order val="0"/>
-          <c:tx><c:v>{}</c:v></c:tx>"#,
+          <c:tx><c:strRef><c:f>Sheet1!$B$1</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>{}</c:v></c:pt></c:strCache></c:strRef></c:tx>"#,
             escape_xml(&ser.name)
         );
         let bg_hex = chart.bg_color.to_hex_rgb();
@@ -218,8 +233,8 @@ fn emit_pie_or_donut(s: &mut String, chart: &NativeChart, is_donut: bool) {
                 col.to_hex_rgb()
             );
         }
-        emit_cat_str_lit(s, &chart.labels);
-        emit_val_num_lit(s, ser, &chart.unit);
+        emit_cat_str_ref(s, &chart.labels);
+        emit_val_num_ref(s, ser, "B", &chart.unit);
         s.push_str("        </c:ser>\n");
     }
     emit_dlbls(s, false, true, chart.ink_color);
@@ -273,10 +288,11 @@ fn emit_cartesian_axes(s: &mut String, chart: &NativeChart, horizontal: bool) {
     );
 }
 
-fn emit_cat_str_lit(s: &mut String, labels: &[String]) {
+fn emit_cat_str_ref(s: &mut String, labels: &[String]) {
+    let last_row = labels.len() + 1;
     let _ = writeln!(
         s,
-        r#"          <c:cat><c:strLit><c:ptCount val="{}"/>"#,
+        r#"          <c:cat><c:strRef><c:f>Sheet1!$A$2:$A${last_row}</c:f><c:strCache><c:ptCount val="{}"/>"#,
         labels.len()
     );
     for (i, lbl) in labels.iter().enumerate() {
@@ -286,10 +302,10 @@ fn emit_cat_str_lit(s: &mut String, labels: &[String]) {
             escape_xml(lbl)
         );
     }
-    s.push_str("          </c:strLit></c:cat>\n");
+    s.push_str("          </c:strCache></c:strRef></c:cat>\n");
 }
 
-fn emit_val_num_lit(s: &mut String, ser: &NativeChartSeries, unit: &str) {
+fn emit_val_num_ref(s: &mut String, ser: &NativeChartSeries, col: &str, unit: &str) {
     let trimmed = unit.trim();
     let fmt_code: String = if trimmed == "%" {
         "0\"%\"".to_string()
@@ -300,16 +316,17 @@ fn emit_val_num_lit(s: &mut String, ser: &NativeChartSeries, unit: &str) {
     } else {
         "General".to_string()
     };
+    let last_row = ser.values.len() + 1;
     let _ = writeln!(
         s,
-        r#"          <c:val><c:numLit><c:formatCode>{}</c:formatCode><c:ptCount val="{}"/>"#,
+        r#"          <c:val><c:numRef><c:f>Sheet1!${col}$2:${col}${last_row}</c:f><c:numCache><c:formatCode>{}</c:formatCode><c:ptCount val="{}"/>"#,
         escape_xml(&fmt_code),
         ser.values.len()
     );
     for (i, v) in ser.values.iter().enumerate() {
         let _ = writeln!(s, r#"            <c:pt idx="{i}"><c:v>{v}</c:v></c:pt>"#);
     }
-    s.push_str("          </c:numLit></c:val>\n");
+    s.push_str("          </c:numCache></c:numRef></c:val>\n");
 }
 
 fn emit_dlbls(s: &mut String, show_val: bool, show_percent: bool, color: Color) {

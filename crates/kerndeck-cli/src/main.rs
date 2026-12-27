@@ -503,6 +503,7 @@ fn cmd_inspect(args: &[String]) -> ExitCode {
                         ("text_boxes", Json::Number(audit.text_box_count as f64)),
                         ("native_tables", Json::Number(audit.native_table_count as f64)),
                         ("native_charts", Json::Number(audit.native_chart_count as f64)),
+                        ("embedded_xlsx", Json::Number(audit.embedded_xlsx_count as f64)),
                         ("groups", Json::Number(audit.group_count as f64)),
                         ("images", Json::Number(audit.image_count as f64)),
                         ("notes_slides", Json::Number(audit.notes_count as f64)),
@@ -510,7 +511,7 @@ fn cmd_inspect(args: &[String]) -> ExitCode {
                     println!("{}", j.to_pretty_string());
                 } else {
                     println!(
-                        "OOXML PPTX VALID: {} ({:.1} KB) | {} slide(s), {} shape(s), {} editable text box(es), {} native table(s), {} native chart(s), {} group(s), {} image(s), {} notes",
+                        "OOXML PPTX VALID: {} ({:.1} KB) | {} slide(s), {} shape(s), {} editable text box(es), {} native table(s), {} native chart(s) ({} embedded xlsx), {} group(s), {} image(s), {} notes",
                         path,
                         bytes.len() as f64 / 1024.0,
                         audit.slide_count,
@@ -518,6 +519,7 @@ fn cmd_inspect(args: &[String]) -> ExitCode {
                         audit.text_box_count,
                         audit.native_table_count,
                         audit.native_chart_count,
+                        audit.embedded_xlsx_count,
                         audit.group_count,
                         audit.image_count,
                         audit.notes_count
