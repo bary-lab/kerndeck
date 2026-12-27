@@ -618,3 +618,19 @@ Tracking every local milestone, architectural decision, quantitative metric, tes
 - **Visual Showcase & Verification:**
   - Generated and visually verified `assets/showcase_import_restyle_v64.png` demonstrating live corporate `executive` `.pptx` → `kerndeck import-pptx --theme keynote-dark` (0 defects, 100/100) → `kerndeck build -f pdf --handout` A4 vector handout pipeline.
   - **Metrics:** 79 full / 78 lite workspace tests passing (`RUSTFLAGS="-D warnings"`), `clippy --all-targets -D warnings` clean across default & `--no-default-features`, `release-lite` binary footprint **`968,320` bytes (`945.6 KB` / `0.92 MB`)** lite (strictly `< 1 MB`) and **`1,052,224` bytes (`1,027.6 KB` / `1.00 MB`)** full (`<= 1.05 MB`), cold start median `2.02 ms`, all 9 release gates passed.
+
+---
+
+## v6.5.0 — 5th Native Target: Interactive HTML5 Presentation (`-f html`), Parallel `mailmerge` & Installer Resilience
+- **Standalone Interactive HTML5 Presentation (`crates/kerndeck-core/src/html_deck.rs`, `kerndeck build -f html`):**
+  - Built zero-CDN single-file offline HTML5 deck player embedding every slide's lossless vector SVG (with runtime per-container `<defs>` ID scoping to prevent gradient/clip collisions across stage, preview, and overview thumbnails), speaker notes, and slide transition styles (`fade`, `push`, `wipe`, `none`).
+  - Ships keyboard (`ArrowLeft`/`ArrowRight`/`Space`/`Home`/`End`) & touch-swipe navigation, **Presenter Speaker-Notes Mode (`S`)** (current slide + next slide preview + bilingual notes + live Pause/Reset timer), **Slide Overview Grid (`G`)**, **Fullscreen (`F`)**, **Laser Pointer (`L`)**, `#slide=N` deep linking, and safe `</script>` / `<!--` JSON escaping.
+- **Parallel Data-Driven Mail-Merge (`crates/kerndeck-cli/src/mailmerge.rs`, `kerndeck mailmerge`):**
+  - Added `kerndeck mailmerge <template.kd|md> --data <rows.csv|rows.json> -o <out_dir> [-f pptx,pdf,html] [--name-col <col>] [--brand <file>] [--handout] [--native-charts] [--json]`.
+  - Parses RFC 4180 CSV and JSON row arrays (`[...]` or `{"rows": [...]}`), substitutes `{{column}}` and `{{column|Fallback}}` placeholders with context-aware `.kd` double-quote escaping & Markdown table sanitization, deduplicates cross-platform output slugs, and compiles N personalized decks in parallel via `std::thread::scope` sharing one `FontRegistry` with automatic `--autofix` zero-overflow protection.
+- **Installer Resilience (`install.sh`):**
+  - Hardened `install.sh` with `--retry 3 --retry-delay 1` on all `curl` downloads (`sh -n install.sh` verified).
+- **Flagship Mail-Merge Example & Visual Showcase:**
+  - Added `examples/data/enterprise_qbr_accounts.csv` (4 enterprise accounts incl. bilingual EN/ZH speaker notes) + `examples/11_qbr_mailmerge_template.kd` (0 defects standalone & 4/4 personalized QBR batch in `~101 ms` across 4 threads = `25.3 ms/deck` incl. 1080p PNGs).
+  - Rendered and visually verified `assets/showcase_mailmerge_html5_v65.png` (0 defects, 100/100).
+  - **Metrics:** 83 full / 82 lite workspace tests passing (`RUSTFLAGS="-D warnings"`), `clippy --all-targets -D warnings` clean across default & `--no-default-features`, `release-lite` binary footprint **`1,034,896` bytes (`1,010.6 KB` / `0.99 MB`)** lite (strictly `< 1 MB`) and **`1,085,392` bytes (`1,060.0 KB` / `1.04 MB`)** full (`<= 1.08 MB`), all 9 release gates passed across all 11 showcases (55 pages).

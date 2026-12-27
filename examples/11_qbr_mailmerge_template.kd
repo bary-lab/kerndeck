@@ -1,0 +1,46 @@
+doc {
+  kind: deck
+  theme: executive
+  size: 16:9
+  title: "{{account_name|Enterprise Account}} — Q4 Executive Business Review"
+  author: "{{csm_owner|Enterprise Success Team}}"
+  footer: "CONFIDENTIAL · {{account_name|ENTERPRISE QBR}} · 2026"
+  transition: push
+}
+
+slide cover {
+  kicker: "{{tier|STRATEGIC}} ACCOUNT QBR · {{region|GLOBAL}}"
+  title: "{{account_name|Enterprise Cloud Platform}}"
+  subtitle: "Q4 2026 Value Realization, SLA Telemetry & FY2027 Expansion Roadmap"
+  meta: "Lead: {{csm_owner|Enterprise Success}} · Renewal: {{renewal_qtr|Q4 2026}}"
+  transition: fade
+  notes: "Opening talking point: {{speaker_note|Review quarterly value realization, SLA metrics, and upcoming expansion milestones.}}"
+}
+
+slide "Quarterly Expansion & SLA Scorecard" {
+  kicker: "01 · {{account_name|ACCOUNT}} TELEMETRY"
+  subtitle: "Annualized run-rate reached {{arr|$14.8M}} ({{yoy|+92% YoY}}) at {{sla_uptime|99.99%}} uptime."
+  transition: wipe
+  notes: "Key discussion: {{speaker_note|Walk through Q1-Q4 ARR progression and confirm FY2027 executive sponsorship.}}"
+  grid cols=3 gap=12 {
+    kpi "{{arr|$14.8M}}" label="Annualized ARR" delta="{{yoy|+92% YoY}}" tone=positive
+    kpi "{{nrr|148%}}" label="Net Dollar Retention" delta="{{tier|Strategic}} Tier" tone=accent
+    kpi "{{p99_latency|10.8 ms}}" label="P99 Serving Latency" delta="SLA {{sla_uptime|99.99%}}" tone=positive
+  }
+  grid cols=2 weights=[1.15, 0.85] gap=14 grow=1 {
+    card title="Q4 Executive Value Delivered" tone=soft grow=1 {
+      bullets size=12 gap=7 {
+        - "{{highlight_1|Expanded production compute footprint with 3.4x throughput uplift}}"
+        - "{{highlight_2|Consolidated legacy reporting workflows onto deterministic pipeline}}"
+        - "{{highlight_3|Passed enterprise security and sovereign compliance milestones}}"
+      }
+    }
+    table title="Quarterly Run-Rate Trajectory" {
+      headers: ["Quarter", "Run-Rate", "Region", "Status"]
+      row: ["Q1 2026", "{{q1_arr|$8.2M}}", "{{region|Global}}", "On Track"]
+      row: ["Q2 2026", "{{q2_arr|$10.4M}}", "{{region|Global}}", "Expanded"]
+      row: ["Q3 2026", "{{q3_arr|$12.6M}}", "{{region|Global}}", "Expanded"]
+      row: ["Q4 2026", "{{q4_arr|$14.8M}}", "{{region|Global}}", "Exceeded"]
+    }
+  }
+}

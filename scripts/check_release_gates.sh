@@ -45,7 +45,7 @@ if med >= 20.0:
     sys.exit(1)
 EOF
 
-echo "=== 6. Zero-Defect Eval Gate Across All 10 Showcases (.kd + .md, 53 Pages) ==="
+echo "=== 6. Zero-Defect Eval Gate Across All 11 Showcases (.kd + .md, 55 Pages) ==="
 for src in examples/*.kd examples/*.md; do
   target/release-lite/kerndeck eval "$src"
 done
@@ -71,6 +71,12 @@ target/release-lite/kerndeck import-pptx "$TMP_GATE/nc/01_ai_infra_pitch_deck.pp
 target/release-lite/kerndeck eval "$TMP_GATE/reimported.md" --autofix >/dev/null
 target/release-lite/kerndeck build examples/01_ai_infra_pitch_deck.kd -o "$TMP_GATE/handout" -f pdf --handout >/dev/null
 target/release-lite/kerndeck inspect "$TMP_GATE/handout/01_ai_infra_pitch_deck_handout.pdf"
+target/release-lite/kerndeck build examples/10_dev_keynote_code.md -o "$TMP_GATE/html5" -f html >/dev/null
+test -s "$TMP_GATE/html5/10_dev_keynote_code.html"
+target/release-lite/kerndeck mailmerge examples/11_qbr_mailmerge_template.kd --data examples/data/enterprise_qbr_accounts.csv -o "$TMP_GATE/qbr" -f pptx,pdf,html --name-col account_name
+target/release-lite/kerndeck inspect "$TMP_GATE/qbr/apex_cloud_systems.pptx"
+target/release-lite/kerndeck inspect "$TMP_GATE/qbr/nova_semiconductor.pdf"
+test -s "$TMP_GATE/qbr/pacific_fintech.html"
 target/release-lite/kerndeck theme import "$TMP_GATE/nc/01_ai_infra_pitch_deck.pptx" -o "$TMP_GATE/corp.kdtheme" >/dev/null
 target/release-lite/kerndeck eval examples/08_markdown_pitch.md --brand "$TMP_GATE/corp.kdtheme"
 

@@ -54,8 +54,8 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 printf 'Downloading %s (%s)...\n' "$ARCHIVE" "$VERSION"
-curl -fsSL "${BASE_URL}/${ARCHIVE}" -o "${TMP_DIR}/${ARCHIVE}" || fail "failed to download ${BASE_URL}/${ARCHIVE}"
-curl -fsSL "${BASE_URL}/SHA256SUMS.txt" -o "${TMP_DIR}/SHA256SUMS.txt" || fail "failed to download SHA256SUMS.txt"
+curl -fsSL --retry 3 --retry-delay 1 "${BASE_URL}/${ARCHIVE}" -o "${TMP_DIR}/${ARCHIVE}" || fail "failed to download ${BASE_URL}/${ARCHIVE}"
+curl -fsSL --retry 3 --retry-delay 1 "${BASE_URL}/SHA256SUMS.txt" -o "${TMP_DIR}/SHA256SUMS.txt" || fail "failed to download SHA256SUMS.txt"
 
 EXPECTED_SHA="$(awk -v f="$ARCHIVE" '$2 == f || $2 == ("*" f) { print $1; exit }' "${TMP_DIR}/SHA256SUMS.txt")"
 [ -n "$EXPECTED_SHA" ] || fail "checksum entry for ${ARCHIVE} not found in SHA256SUMS.txt"

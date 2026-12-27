@@ -12,11 +12,12 @@
 
 > **彻底终结 AI 生成 PPT 的文字溢出、框体重叠，以及 400 MB+ Chromium / LibreOffice 笨重导出管线。**
 >
-> 直接写**标准 Markdown（`.md`）**（支持 GFM 表格、CSV 图表与 LaTeX 数学公式）或 `< 1,000 tokens` 声明式 `.kd`——并可直接**提取复用企业现有 `.pptx` 母版品牌配色与字体（`--brand corp.pptx`）**——单次编译原生无损输出四大目标：
-> 1. **原生可编辑 `.pptx`（ISO/IEC 29500 OOXML）** — 完美支持 PowerPoint、Keynote、WPS 二次编辑；`--native-charts` 输出带**真实内嵌 Excel `.xlsx` 工作簿**的 `<c:chartSpace>` 原生图表（PowerPoint 右键可直接进 Excel 改数），含原生表格、去重 PNG/JPEG 插图、动态 `theme1.xml` 母版与演讲者备注。
-> 2. **印刷级矢量 `.pdf`（PDF 1.7）** — 纯 Rust TrueType 字形子集化器（55 MB 中文字体压至 `< 30 KB`），支持可点击目录与超链接、透明通道 `/SMask`、矢量渐变与完整 `/Info` 元数据。
-> 3. **多核并行高清 `.png` 审稿图** — 12 页 1080p `.png` + `.pptx` + `.pdf` 三端齐发仅 **`160.7 ms`**（**比 Chrome 仅导出单个 `.pdf` 还快 3.5×**）。
-> 4. **无损矢量 `.svg` + 零依赖浏览器实时工作台 & 多语言 SDK** — 内置 `kerndeck serve` 分屏实时预览 IDE、`kerndeck-wasm` 纯内存 WASM 引擎，以及开箱即用的 **Python SDK** 与 **Node.js / TypeScript SDK**！
+> 直接写**标准 Markdown（`.md`）**（支持 GFM 表格、CSV 图表与 LaTeX 数学公式）或 `< 1,000 tokens` 声明式 `.kd`——并可直接**提取企业现有 `.pptx` 品牌母版（`--brand corp.pptx`）或逆向导入现有 `.pptx`（`import-pptx`）**——单次编译原生无损输出五大目标：
+> 1. **原生可编辑 `.pptx`（ISO/IEC 29500 OOXML）** — 完美支持 PowerPoint、Keynote、WPS 二次编辑；`--native-charts` 输出带**真实内嵌 Excel `.xlsx` 工作簿**的 `<c:chartSpace>` 原生图表，含原生可编辑 Mermaid 架构图形、表格、去重 PNG/JPEG 插图、动态 `theme1.xml` 母版、切页动效与演讲者备注。
+> 2. **印刷级矢量 `.pdf`（PDF 1.7 + 竖版 A4 `--handout` 讲义）** — 纯 Rust TrueType 字形子集化器（55 MB 中文字体压至 `< 30 KB`），支持 A4 Form XObject 演讲者备注讲义 PDF、可点击目录与超链接、透明通道 `/SMask`、矢量渐变与完整 `/Info` 元数据。
+> 3. **单文件交互式 HTML5 演示稿（`-f html`）** — 零外部 CDN 的纯离线矢量 SVG 演示播放器，支持键盘/触屏翻页、演讲者备注模式（`S` + 下一页预览 + 实时计时器）、全览网格（`G`）、激光笔（`L`）、全屏（`F`）与原生 CSS 切页动效。
+> 4. **多核并行高清 `.png` 审稿图** — 12 页 1080p `.png` + `.pptx` + `.pdf` 三端齐发仅 **`160.7 ms`**（**比 Chrome 仅导出单个 `.pdf` 还快 3.5×**）。
+> 5. **无损矢量 `.svg`、并行 `mailmerge` 批量生成与浏览器实时工作台** — 多核并行 CSV/JSON 批量定制演示稿（`kerndeck mailmerge`）、`kerndeck serve` 分屏 IDE、`kerndeck-wasm` 与 **Python / Node.js SDK**！
 
 ![KernDeck 7 套商业咨询、金融研报与发布会级内置主题](assets/themes_gallery.png)
 
@@ -60,9 +61,9 @@
 
 ---
 
-## 商业级实战大样本（10 份源码 · 53 页全覆盖 · 全部 0 缺陷人工审稿）
+## 商业级实战大样本（11 份源码 · 55 页全覆盖 · 全部 0 缺陷人工审稿）
 
-仓库 [`examples/`](examples/) 内置 10 份商业与开发者示范文件，全部通过 `kerndeck eval` **0 缺陷满分**、OOXML 严格结构校验（`inspect` / `inspect-pptx`）及 Poppler 中英文 PDF 文本抽取验证：
+仓库 [`examples/`](examples/) 内置 11 份商业与开发者示范文件，全部通过 `kerndeck eval` **0 缺陷满分**、OOXML 严格结构校验（`inspect` / `inspect-pptx`）及 Poppler 中英文 PDF 文本抽取验证：
 
 | 示范案例 | 源码文件 | 页数 | 核心特性覆盖 | 主题 |
 | :--- | :--- | :-: | :--- | :--- |
@@ -73,7 +74,8 @@
 | **5. 标准 Markdown 直出路演 Deck（零 DSL 门槛）** | [`examples/08_markdown_pitch.md`](examples/08_markdown_pitch.md) | 4 | 标准 `.md` Frontmatter、GFM 表格、CSV 柱状图、LaTeX 数学公式、GitHub 标注 | `executive` |
 | **6. 通用商业信息图、SVG 矢量与全屏摄影封面** | [`examples/09_infographics_svg_hero.kd`](examples/09_infographics_svg_hero.kd) | 4 | 全屏 `bg_image` 封面、漏斗图 `funnel`、6 轴雷达图 `radar`、甘特图 `gantt`、SVG 嵌入、18 矢量图标 | `executive` |
 | **7. 开发者 Keynote：原生可编辑 Mermaid、多栏与 8 语言代码** | [`examples/10_dev_keynote_code.md`](examples/10_dev_keynote_code.md) | 5 | 原生可编辑 ` ```mermaid ` 架构图（`<p:sp>`+连接器）、`::: columns`、8 语言代码高亮、OOXML 切页动效 | `keynote-dark` |
-| **8. 主题巡礼：`venture` / `ivory` / `swiss`** | [`04_theme_venture.kd`](examples/04_theme_venture.kd)、[`05_theme_ivory.kd`](examples/05_theme_ivory.kd)、[`07_theme_swiss.kd`](examples/07_theme_swiss.kd) | 2+2+2 | 7 套主题完整 WCAG 对比度与四端一致性覆盖 | `venture`, `ivory`, `swiss` |
+| **8. 企业大客户 QBR 并行 Mail-Merge 模板 + CSV 数据集** | [`examples/11_qbr_mailmerge_template.kd`](examples/11_qbr_mailmerge_template.kd) + [`enterprise_qbr_accounts.csv`](examples/data/enterprise_qbr_accounts.csv) | 2 | 多核并行 CSV/JSON `{{占位符}}` 批量生成个性化 `.pptx` + `.pdf` + 单文件交互式 `-f html` | `executive` |
+| **9. 主题巡礼：`venture` / `ivory` / `swiss`** | [`04_theme_venture.kd`](examples/04_theme_venture.kd)、[`05_theme_ivory.kd`](examples/05_theme_ivory.kd)、[`07_theme_swiss.kd`](examples/07_theme_swiss.kd) | 2+2+2 | 7 套主题完整 WCAG 对比度与五端一致性覆盖 | `venture`, `ivory`, `swiss` |
 
 <table>
   <tr>
@@ -93,6 +95,11 @@
     <td width="50%"><img src="assets/showcase_keynote_p02.png" alt="深色新品发布会主视觉" /><br/><sub><b>样本 3（第 2 页）：</b>径向光晕极简深色新品发布主视觉（<code>keynote-dark</code>）</sub></td>
   </tr>
 </table>
+
+<p align="center">
+  <img src="assets/showcase_mailmerge_html5_v65.png" alt="多核并行 Mail-Merge 批量定制与单文件交互式 HTML5 演示播放器" width="96%" /><br/>
+  <sub><b>v6.5.0 多核并行 Mail-Merge 与第 5 原生目标（<code>-f html</code>）：</b>从 CSV/JSON 并发生成个性化企业 QBR 演示稿（<code>4/4</code> 零缺陷，~100 ms），同步导出 <code>.pptx</code>、<code>.pdf</code> 与零外部 CDN 单文件交互式 HTML5 播放器（备注模式 <code>S</code> / 全览网格 <code>G</code> / 激光笔 <code>L</code> / 切页动效）。</sub>
+</p>
 
 <p align="center">
   <img src="assets/showcase_import_restyle_v64.png" alt="企业 .pptx 逆向导入、一键换肤与 A4 演讲者讲义 PDF" width="96%" /><br/>
@@ -123,10 +130,10 @@ irm https://raw.githubusercontent.com/bary-lab/kerndeck/main/install.ps1 | iex
 
 或使用 Cargo 从源码编译超轻量生产二进制：
 ```bash
-# 全功能档（1.00 MB / 1,028 KB）：PPTX + 原生图表 + Mermaid 架构图 + 语法高亮 + import-pptx 逆向导入 + A4 演讲讲义 PDF + 并行 PNG + SVG + 实时工作台 + MCP
+# 全功能档（1.04 MB / 1,060 KB）：五大原生目标（PPTX + PDF/讲义 + HTML5 + SVG + PNG）+ Mail-Merge + import-pptx + Mermaid + 实时工作台 + MCP
 cargo build --profile release-lite -p kerndeck-cli
 
-# 极简轻量档（0.92 MB / 946 KB）：PPTX + 原生图表 + Mermaid 架构图 + 语法高亮 + import-pptx 逆向导入 + A4 演讲讲义 PDF + SVG + MCP（裁剪 PNG）
+# 极简轻量档（0.99 MB / 1,011 KB）：PPTX + PDF/讲义 + HTML5 + SVG + Mail-Merge + import-pptx + Mermaid + MCP（裁剪 PNG）
 cargo build --profile release-lite -p kerndeck-cli --no-default-features
 ```
 
@@ -135,8 +142,12 @@ cargo build --profile release-lite -p kerndeck-cli --no-default-features
 # 一键初始化商业模板（deck | report | keynote | strategy）
 ./target/release-lite/kerndeck init strategy my_board_deck.kd
 
-# 直接编译标准 Markdown (.md) 或 .kd 到 PPTX + PDF + PNG + SVG 四端
-./target/release-lite/kerndeck build examples/08_markdown_pitch.md -o out/md_pitch -f pptx,pdf,png,svg
+# 直接编译标准 Markdown (.md) 或 .kd 到 PPTX + PDF + 交互式 HTML5 + PNG + SVG 五端
+./target/release-lite/kerndeck build examples/10_dev_keynote_code.md -o out/dev_keynote -f pptx,pdf,html,png,svg
+
+# 多核并行数据驱动 Mail-Merge 批量生成个性化客户演示稿（自动 --autofix 零溢出）
+./target/release-lite/kerndeck mailmerge examples/11_qbr_mailmerge_template.kd \
+  --data examples/data/enterprise_qbr_accounts.csv -o out/qbr -f pptx,pdf,html --name-col account_name
 
 # 逆向导入任意企业 .pptx 为可编辑 .kd 或 .md，一键换肤并零缺陷重编译！
 ./target/release-lite/kerndeck import-pptx company_deck.pptx -o restyled.kd --theme keynote-dark
@@ -195,7 +206,7 @@ KernDeck 内置零依赖 **MCP JSON-RPC 2.0 stdio 服务**，仅暴露 5 个高�
 ```bash
 ./scripts/check_release_gates.sh
 ```
-自动验证：工作区 79 项单元/企业 `.pptx` 逆向导入闭环/竖版 A4 演讲讲义 PDF/Mermaid 架构图/OOXML 切页动效/`inspect-pptx`/8 语言语法高亮/多栏 Markdown/OOXML/原生图表/Poppler PDF/40·100·200 页压测/对抗混沌/无系统字体可移植性/MCP E2E 测试（`-D warnings`）、`clippy --all-targets -D warnings`、轻量档 `<= 1.2 MB`、全功能档 `<= 2.5 MB`、冷启动 `< 20 ms`、`sh -n install.sh`、`init`/`fmt --check`/`import-pptx`/`--handout`、全部 10 份示例（53 页）0 缺陷满分以及 Python / Node.js SDK 端到端测试。
+自动验证：工作区 83 项单元/交互式 HTML5 演示稿/并行 CSV·JSON Mail-Merge/企业 `.pptx` 逆向导入闭环/竖版 A4 演讲讲义 PDF/Mermaid 架构图/OOXML 切页动效/`inspect-pptx`/8 语言语法高亮/多栏 Markdown/OOXML/原生图表/Poppler PDF/40·100·200 页压测/对抗混沌/无系统字体可移植性/MCP E2E 测试（`-D warnings`）、`clippy --all-targets -D warnings`、轻量档 `<= 1.2 MB`、全功能档 `<= 2.5 MB`、冷启动 `< 20 ms`、`sh -n install.sh`、`init`/`fmt --check`/`import-pptx`/`--handout`/`-f html`/`mailmerge`、全部 11 份示例（55 页）0 缺陷满分以及 Python / Node.js SDK 端到端测试。
 
 ---
 
@@ -212,5 +223,5 @@ KernDeck 内置零依赖 **MCP JSON-RPC 2.0 stdio 服务**，仅暴露 5 个高�
 | `kerndeck-pdf` | PDF 1.7 矢量编译器（子集化 `CIDFontType2`、`ToUnicode`、可点击 `/Link`、JPEG/PNG `/XObject`、`/Outlines`、`/Info`）与校验器 | 无 |
 | `kerndeck-png` | 纯 Rust `std::thread::scope` 多核并行 SDF + TTF 扫描线光栅化器与自适应 RGB8/RGBA8 PNG 编码器 | 无 |
 | `kerndeck-mcp` | 极简 5 工具 MCP JSON-RPC 2.0 stdio 服务器（支持 `native_charts`、`autofix` 与构图遥测） | 无 |
-| `kerndeck-cli` | 统一命令行入口（`build`/`eval`/`diff`/`inspect`/`inspect-pptx`/`import-pptx`/`init`/`fmt`/`watch`/`serve`/`spec`/`themes`/`theme import`/`mcp`）与 `full`/`lite` 档位 | 无 |
+| `kerndeck-cli` | 统一命令行入口（`build`/`mailmerge`/`eval`/`diff`/`inspect`/`inspect-pptx`/`import-pptx`/`init`/`fmt`/`watch`/`serve`/`spec`/`themes`/`theme import`/`mcp`）与 `full`/`lite` 档位 | 无 |
 | `kerndeck-wasm` | 零文件系统纯内存 SVG / Autofix / PPTX 编译库（面向浏览器与嵌入式 WASM 运行时） | 无 |

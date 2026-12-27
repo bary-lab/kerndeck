@@ -1,10 +1,11 @@
 //! `kerndeck` CLI — Ultra-lightweight pure-Rust commercial PPTX, vector PDF, PNG & SVG engine.
 
+mod mailmerge;
 #[cfg(feature = "png")]
 mod studio;
 
-use kerndeck_core::{BrandTheme, render_scene_svgs};
 use kerndeck_core::json::Json;
+use kerndeck_core::{BrandTheme, render_scene_html, render_scene_svgs};
 use kerndeck_dsl::{
     DSL_SPEC, parse_auto, parse_document, resolve_document_assets, serialize_document,
 };
@@ -49,6 +50,7 @@ fn main() -> ExitCode {
         "inspect" => cmd_inspect(&args[1..]),
         "inspect-pptx" => cmd_inspect_pptx(&args[1..]),
         "import-pptx" => cmd_import_pptx(&args[1..]),
+        "mailmerge" => mailmerge::cmd_mailmerge(&args[1..], load_brand_file),
         "init" => cmd_init(&args[1..]),
         "fmt" => cmd_fmt(&args[1..]),
         "convert" => cmd_convert(&args[1..]),
@@ -78,7 +80,8 @@ fn print_help() {
     println!(
         "KernDeck v{VERSION} [{tier}] — Zero-Overflow Pure-Rust PPTX & PDF Typesetting Engine\n\n\
 USAGE:\n\
-  kerndeck build   <in.kd|md> [OPTIONS] Compile .kd or Markdown to .pptx, .pdf, and/or .png\n\
+  kerndeck build   <in.kd|md> [OPTIONS] Compile .kd or Markdown to .pptx, .pdf, .html, .svg, .png\n\
+  kerndeck mailmerge <tpl> --data <csv|json> Batch-compile personalized decks in parallel\n\
   kerndeck eval    <in.kd|md> [OPTIONS] Audit layout (overflow/overlap/margin/font/WCAG)\n\
   kerndeck convert <in.md> [-o out.kd]  Convert Markdown deck/report into editable .kd source\n\
   kerndeck inspect <file.pptx|pdf>      Validate OOXML/PDF compliance and print stats\n\
@@ -95,7 +98,7 @@ USAGE:\n\
   kerndeck mcp                          Start slim 5-tool MCP stdio JSON-RPC 2.0 server\n\n\
 BUILD OPTIONS:\n\
   -o, --out-dir <DIR>       Output directory (default: current directory)\n\
-  -f, --formats <LIST>      Comma-separated formats: pptx,pdf,png,svg (default: pptx,pdf,png)\n\
+  -f, --formats <LIST>      Comma-separated formats: pptx,pdf,html,png,svg (default: pptx,pdf,png)\n\
   -s, --scale <FLOAT>       PNG raster scale (default: 2.0 -> 1920x1080 for 16:9)\n\
       --brand <FILE>        Apply corporate brand from any .pptx template or .kdtheme file\n\
       --autofix             Run zero-defect --autofix before compiling\n\
@@ -483,8 +486,17 @@ fn cmd_build(args: &[String]) -> ExitCode {
                     record_output(&mut json_outputs, "svg", &out_path, svg.len(), as_json);
                 }
             }
+            "html" => {
+                let html = render_scene_html(&scene);
+                let out_path = out_dir.join(format!("{stem}.html"));
+                if let Err(e) = std::fs::write(&out_path, html.as_bytes()) {
+                    eprintln!("Write failed: {e}");
+                    return ExitCode::FAILURE;
+                }
+                record_output(&mut json_outputs, "html", &out_path, html.len(), as_json);
+            }
             other => {
-                eprintln!("Unknown format '{other}' (expected pptx, pdf, png, or svg)");
+                eprintln!("Unknown format '{other}' (expected pptx, pdf, html, png, or svg)");
                 return ExitCode::FAILURE;
             }
         }
@@ -1540,7 +1552,7 @@ mod tests {
 
     #[test]
     fn cli_version_matches_cargo_package_version() {
-        assert_eq!(VERSION, "6.4.0");
+        assert_eq!(VERSION, "6.5.0");
     }
 
     #[test]
@@ -1664,6 +1676,166 @@ mod tests {
             cmd_import_pptx(&[corrupt_pptx.display().to_string()]),
             ExitCode::FAILURE
         );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn cli_html5_build_and_parallel_mailmerge_csv_and_json_e2e() {
+        let dir = std::env::temp_dir().join(format!(
+            "kerndeck_cli_v65_html_mm_test_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("create temp dir");
+
+        let tpl_path = dir.join("qbr_tpl.kd");
+        std::fs::write(
+            &tpl_path,
+            r##"doc {
+  kind: deck
+  theme: {{theme|executive}}
+  size: 16:9
+  title: "{{account}} — Q4 Business Review"
+  author: "Enterprise Success"
+  transition: push
+}
+slide cover {
+  kicker: "STRATEGIC QBR"
+  title: "{{account}}"
+  subtitle: "ARR {{arr}} · Net Retention {{nrr}}"
+  notes: "Open with {{account}} renewal roadmap and {{note}}."
+}
+slide "Quarterly Expansion & Metrics" transition=wipe {
+  kicker: "01 · PERFORMANCE"
+  notes: "Highlight {{arr}} annualized run-rate for {{account}}."
+  row gap=12 {
+    kpi "{{arr}}" label="Annualized ARR" delta="{{yoy}}" tone=positive
+    kpi "{{nrr}}" label="Net Retention" delta="Top Decile" tone=accent
+  }
+  chart bar title="Quarterly ARR ($M)" unit="M" height=190 {
+    labels: ["Q1", "Q2", "Q3", "Q4"]
+    series "ARR": [{{q1}}, {{q2}}, {{q3}}, {{q4}}]
+  }
+}
+"##,
+        )
+        .expect("write template");
+
+        // 1. CSV parallel mail-merge (with quoted account name containing quotes + CJK)
+        let csv_path = dir.join("accounts.csv");
+        std::fs::write(
+            &csv_path,
+            "account,theme,arr,nrr,yoy,q1,q2,q3,q4,note\n\
+             \"Apex \"\"Cloud\"\" Inc\",executive,$14.8M,148%,+92%,8.2,10.4,12.6,14.8,sovereign rollout\n\
+             Nova Semi,keynote-dark,$22.6M,161%,+118%,11.0,14.5,18.2,22.6,亚太扩张\n",
+        )
+        .expect("write csv");
+
+        let csv_out = dir.join("out_csv");
+        let csv_args = vec![
+            tpl_path.display().to_string(),
+            "--data".to_string(),
+            csv_path.display().to_string(),
+            "-o".to_string(),
+            csv_out.display().to_string(),
+            "-f".to_string(),
+            "pptx,pdf,html".to_string(),
+            "--name-col".to_string(),
+            "account".to_string(),
+            "--json".to_string(),
+        ];
+        assert_eq!(
+            mailmerge::cmd_mailmerge(&csv_args, load_brand_file),
+            ExitCode::SUCCESS
+        );
+
+        for slug in ["apex_cloud_inc", "nova_semi"] {
+            let pptx_bytes = std::fs::read(csv_out.join(format!("{slug}.pptx"))).expect("read pptx");
+            assert_eq!(verify_pptx_package(&pptx_bytes).expect("valid pptx").slide_count, 2);
+
+            let pdf_path = csv_out.join(format!("{slug}.pdf"));
+            let pdf_bytes = std::fs::read(&pdf_path).expect("read pdf");
+            assert_eq!(verify_pdf_structure(&pdf_bytes).expect("valid pdf").page_count, 2);
+
+            let html = std::fs::read_to_string(csv_out.join(format!("{slug}.html"))).expect("read html");
+            assert!(html.starts_with("<!DOCTYPE html>"));
+            assert!(html.contains(r#"data-kerndeck-slides="2""#));
+            assert!(html.contains(r#""transition":"wipe""#));
+            assert!(html.contains("toggleNotes"));
+            assert!(html.contains("toggleGrid"));
+            assert!(html.contains("toggleLaser"));
+        }
+
+        // Cross-check PDF text extraction with `-enc UTF-8` when Poppler is available
+        let nova_pdf = csv_out.join("nova_semi.pdf");
+        if let Ok(out) = std::process::Command::new("pdftotext")
+            .args(["-enc", "UTF-8"])
+            .arg(&nova_pdf)
+            .arg("-")
+            .output()
+            && out.status.success()
+        {
+            let txt = String::from_utf8_lossy(&out.stdout);
+            let fonts = FontRegistry::load_system();
+            if fonts.has_truetype(kerndeck_font::FontSlot::LatinSansRegular) {
+                assert!(txt.contains("Nova Semi"), "missing substituted account in pdf: {txt}");
+                assert!(txt.contains("$22.6M"), "missing substituted ARR in pdf: {txt}");
+            }
+        }
+
+        // 2. JSON parallel mail-merge + standalone `-f html` build
+        let json_path = dir.join("accounts.json");
+        std::fs::write(
+            &json_path,
+            r#"[
+              {"account":"Helios BioLabs","theme":"financial","arr":"$9.2M","nrr":"134%","yoy":"+68%","q1":5.4,"q2":6.6,"q3":7.9,"q4":9.2,"note":"FDA Q4 milestone"},
+              {"account":"Pacific FinTech","theme":"venture","arr":"$11.4M","nrr":"142%","yoy":"+85%","q1":6.1,"q2":7.8,"q3":9.5,"q4":11.4,"note":"low-latency settlement"}
+            ]"#,
+        )
+        .expect("write json");
+
+        let json_out = dir.join("out_json");
+        let json_args = vec![
+            tpl_path.display().to_string(),
+            "--data".to_string(),
+            json_path.display().to_string(),
+            "-o".to_string(),
+            json_out.display().to_string(),
+            "-f".to_string(),
+            "pptx,html".to_string(),
+            "--name-col".to_string(),
+            "account".to_string(),
+        ];
+        assert_eq!(
+            mailmerge::cmd_mailmerge(&json_args, load_brand_file),
+            ExitCode::SUCCESS
+        );
+        let helios_html = std::fs::read_to_string(json_out.join("helios_biolabs.html")).expect("helios html");
+        assert!(helios_html.contains("Helios BioLabs"));
+        assert!(helios_html.contains("FDA Q4 milestone"));
+
+        // Direct `kerndeck build ... -f html` test
+        let standalone_kd = dir.join("single.kd");
+        std::fs::write(
+            &standalone_kd,
+            "doc { kind: deck theme: executive size: 16:9 title: \"HTML5 Deck\" transition: fade }\nslide \"Intro\" { notes: \"Welcome presenter\" text \"Hello HTML5\" }\n",
+        )
+        .expect("write single kd");
+        let single_out = dir.join("single_out");
+        assert_eq!(
+            cmd_build(&[
+                standalone_kd.display().to_string(),
+                "-o".to_string(),
+                single_out.display().to_string(),
+                "-f".to_string(),
+                "html".to_string(),
+            ]),
+            ExitCode::SUCCESS
+        );
+        let single_html = std::fs::read_to_string(single_out.join("single.html")).expect("read single html");
+        assert!(single_html.contains("Welcome presenter"));
+        assert!(single_html.contains("Hello HTML5"));
 
         let _ = std::fs::remove_dir_all(&dir);
     }

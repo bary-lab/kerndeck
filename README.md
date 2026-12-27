@@ -12,11 +12,12 @@
 
 > **End AI slide text overflow, overlapping shapes, and 400 MB+ Chromium / LibreOffice export pipelines forever.**
 >
-> Write **standard Markdown (`.md`)** (with GFM tables, CSV charts & LaTeX math) **or** KernDeck's compact `< 1,000`-token `.kd` DSL — even inherit any existing **corporate `.pptx` brand template** (`--brand corp.pptx`) — and compile deterministically via **real TrueType glyph metrics** into **4 native targets**:
-> 1. **Native Editable `.pptx` (ISO/IEC 29500 OOXML)** — editable text runs (`<a:latin>` + `<a:ea>` CJK), native `<a:tbl>` tables, `--native-charts` DrawingML `<c:chartSpace>` backed by **real embedded Excel `.xlsx` workbooks** (`Edit Data in Excel`), deduplicated PNG/JPEG `<p:pic>` images, dynamically synced `theme1.xml`, hyperlinks & speaker notes.
-> 2. **Print-Grade Vector `.pdf` (PDF 1.7)** — pure-Rust subsetted TrueType `CIDFontType2` + `ToUnicode` CMap (`< 200 KB` bilingual CJK+Latin), native JPEG/PNG `/XObject` + `/SMask`, clickable `/Link` TOC & URLs, shadings, bookmarks & `/Info` metadata.
-> 3. **Multi-Core Parallel `.png` Review Renders** — work-stealing SDF + TTF rasterizer (12× 1080p slides + `.pptx` + `.pdf` in **161 ms** — **3.5× faster than Chrome Headless producing `.pdf` alone**).
-> 4. **Lossless Vector `.svg` & Interactive Browser Live Studio** — `kerndeck build -f svg` (9.5 ms) + zero-dependency `kerndeck serve` split-pane web IDE + WASM-ready `kerndeck-wasm` + **Python & Node.js/TypeScript SDKs**!
+> Write **standard Markdown (`.md`)** (with GFM tables, CSV charts & LaTeX math) **or** KernDeck's compact `< 1,000`-token `.kd` DSL — even inherit any existing **corporate `.pptx` brand template** (`--brand corp.pptx`) or reverse-import existing `.pptx` decks (`import-pptx`) — and compile deterministically via **real TrueType glyph metrics** into **5 native targets**:
+> 1. **Native Editable `.pptx` (ISO/IEC 29500 OOXML)** — editable text runs (`<a:latin>` + `<a:ea>` CJK), native `<a:tbl>` tables, `--native-charts` DrawingML `<c:chartSpace>` backed by **real embedded Excel `.xlsx` workbooks** (`Edit Data in Excel`), editable Mermaid flowchart shapes, deduplicated PNG/JPEG `<p:pic>` images, dynamically synced `theme1.xml`, hyperlinks, transitions & speaker notes.
+> 2. **Print-Grade Vector `.pdf` (PDF 1.7 + A4 `--handout`)** — pure-Rust subsetted TrueType `CIDFontType2` + `ToUnicode` CMap (`< 200 KB` bilingual CJK+Latin), portrait A4 Form XObject speaker-notes handout PDF, native JPEG/PNG `/XObject` + `/SMask`, clickable `/Link` TOC & URLs, shadings, bookmarks & `/Info` metadata.
+> 3. **Standalone Interactive HTML5 Deck (`-f html`)** — zero-CDN single-file offline Reveal-style vector SVG presentation with keyboard/touch nav, Presenter Speaker-Notes mode (`S` + live timer + next slide), Slide Overview Grid (`G`), Laser Pointer (`L`), Fullscreen (`F`) & CSS transitions.
+> 4. **Multi-Core Parallel `.png` Review Renders** — work-stealing SDF + TTF rasterizer (12× 1080p slides + `.pptx` + `.pdf` in **161 ms** — **3.5× faster than Chrome Headless producing `.pdf` alone**).
+> 5. **Lossless Vector `.svg`, Parallel `mailmerge` & Browser Live Studio** — `kerndeck build -f svg`, multi-core CSV/JSON `kerndeck mailmerge` batch automation, zero-dependency `kerndeck serve` web IDE, `kerndeck-wasm` & **Python / Node.js SDKs**!
 
 ![KernDeck 7 Built-In Consulting, Financial, and Keynote Themes](assets/themes_gallery.png)
 
@@ -60,7 +61,7 @@ Running `--autofix` iteratively repairs WCAG contrast, enforces font floors, com
 
 ---
 
-## Commercial Showcase Outputs (10 Files · 53 Pages · All 0 Defects)
+## Commercial Showcase Outputs (11 Files · 55 Pages · All 0 Defects)
 
 All commercial documents ship in [`examples/`](examples/) and pass `kerndeck eval` with **0 defects (100/100)**, strict OOXML OPC validation (`kerndeck inspect` / `kerndeck inspect-pptx`), and Poppler CJK+Latin PDF verification:
 
@@ -73,7 +74,8 @@ All commercial documents ship in [`examples/`](examples/) and pass `kerndeck eva
 | **5. Direct Markdown Pitch Deck (Zero DSL)** | [`examples/08_markdown_pitch.md`](examples/08_markdown_pitch.md) | 4 | Pure `.md` frontmatter, GFM table, CSV bar chart, LaTeX math (`$...$` / `$$...$$`), GitHub alerts | `executive` |
 | **6. Mainstream Infographics, SVG & Hero Cover** | [`examples/09_infographics_svg_hero.kd`](examples/09_infographics_svg_hero.kd) | 4 | Full-bleed `bg_image` cover, `funnel`, `radar`, `gantt`, inline `svg` vector diagram, 18-icon pack | `executive` |
 | **7. Developer Keynote: Mermaid Diagrams, Multi-Column & 8-Lang Code** | [`examples/10_dev_keynote_code.md`](examples/10_dev_keynote_code.md) | 5 | Native editable ` ```mermaid ` flowcharts (`<p:sp>` + connectors), `::: columns`, 8-lang code + focus bands, OOXML `<p:transition>` | `keynote-dark` |
-| **8. Theme Showcases — Venture, Ivory & Swiss Bauhaus** | [`04_theme_venture.kd`](examples/04_theme_venture.kd), [`05_theme_ivory.kd`](examples/05_theme_ivory.kd), [`07_theme_swiss.kd`](examples/07_theme_swiss.kd) | 2+2+2 | Full 7-theme WCAG verification across PPTX + PDF + PNG + SVG | `venture`, `ivory`, `swiss` |
+| **8. Enterprise QBR Parallel Mail-Merge Template + CSV Dataset** | [`examples/11_qbr_mailmerge_template.kd`](examples/11_qbr_mailmerge_template.kd) + [`enterprise_qbr_accounts.csv`](examples/data/enterprise_qbr_accounts.csv) | 2 | Parallel multi-account `{{placeholder}}` CSV/JSON mail-merge -> `.pptx` + `.pdf` + interactive `-f html` player | `executive` |
+| **9. Theme Showcases — Venture, Ivory & Swiss Bauhaus** | [`04_theme_venture.kd`](examples/04_theme_venture.kd), [`05_theme_ivory.kd`](examples/05_theme_ivory.kd), [`07_theme_swiss.kd`](examples/07_theme_swiss.kd) | 2+2+2 | Full 7-theme WCAG verification across PPTX + PDF + HTML5 + PNG + SVG | `venture`, `ivory`, `swiss` |
 
 <table>
   <tr>
@@ -93,6 +95,11 @@ All commercial documents ship in [`examples/`](examples/) and pass `kerndeck eva
     <td width="50%"><img src="assets/showcase_keynote_p02.png" alt="Dark Launch Keynote Hero" /><br/><sub><b>Showcase 3 (p2):</b> Radial-Glow Dark Keynote Hero (<code>keynote-dark</code>)</sub></td>
   </tr>
 </table>
+
+<p align="center">
+  <img src="assets/showcase_mailmerge_html5_v65.png" alt="Parallel Data-Driven Mail-Merge and Standalone Interactive HTML5 Presentation Player" width="96%" /><br/>
+  <sub><b>v6.5.0 Parallel Mail-Merge &amp; 5th Native Target (<code>-f html</code>):</b> Batch-compile personalized enterprise QBR decks from CSV/JSON across all CPU cores (<code>4/4</code> zero-defect in ~100 ms) into <code>.pptx</code>, <code>.pdf</code>, and zero-CDN offline interactive HTML5 decks with Presenter Notes (<code>S</code>), Overview Grid (<code>G</code>), Laser Pointer (<code>L</code>) &amp; CSS transitions.</sub>
+</p>
 
 <p align="center">
   <img src="assets/showcase_import_restyle_v64.png" alt="Corporate PPTX Reverse-Import, Theme Restyle, and A4 Speaker-Notes Handout PDF" width="96%" /><br/>
@@ -123,10 +130,10 @@ irm https://raw.githubusercontent.com/bary-lab/kerndeck/main/install.ps1 | iex
 
 Or build from source with Cargo:
 ```bash
-# Full tier (1.00 MB / 1,028 KB): PPTX + Native Charts + Mermaid Diagrams + Syntax Code + import-pptx + A4 Handout PDF + PNG + SVG + Studio + MCP
+# Full tier (1.04 MB / 1,060 KB): All 5 targets (PPTX + PDF/Handout + HTML5 + SVG + PNG) + Mail-Merge + import-pptx + Mermaid + Studio + MCP
 cargo build --profile release-lite -p kerndeck-cli
 
-# Lite tier (0.92 MB / 946 KB): PPTX + Native Charts + Mermaid Diagrams + Syntax Code + import-pptx + A4 Handout PDF + SVG + MCP (no PNG)
+# Lite tier (0.99 MB / 1,011 KB): PPTX + PDF/Handout + HTML5 + SVG + Mail-Merge + import-pptx + Mermaid + MCP (no PNG)
 cargo build --profile release-lite -p kerndeck-cli --no-default-features
 ```
 
@@ -135,8 +142,12 @@ cargo build --profile release-lite -p kerndeck-cli --no-default-features
 # Scaffold a production-ready starter deck (deck | report | keynote | strategy)
 ./target/release-lite/kerndeck init strategy my_board_deck.kd
 
-# Compile standard Markdown (.md) or .kd directly to PPTX + PDF + PNG + SVG
-./target/release-lite/kerndeck build examples/08_markdown_pitch.md -o out/md_pitch -f pptx,pdf,png,svg
+# Compile standard Markdown (.md) or .kd to all 5 native targets (PPTX + PDF + Interactive HTML5 + PNG + SVG)
+./target/release-lite/kerndeck build examples/10_dev_keynote_code.md -o out/dev_keynote -f pptx,pdf,html,png,svg
+
+# Parallel data-driven Mail-Merge from CSV or JSON (auto-autofix + 100% zero-defect across CPU cores)
+./target/release-lite/kerndeck mailmerge examples/11_qbr_mailmerge_template.kd \
+  --data examples/data/enterprise_qbr_accounts.csv -o out/qbr -f pptx,pdf,html --name-col account_name
 
 # Reverse-import ANY corporate .pptx into editable .kd or .md, restyle & re-export!
 ./target/release-lite/kerndeck import-pptx company_deck.pptx -o restyled.kd --theme keynote-dark
@@ -195,7 +206,7 @@ KernDeck ships a zero-dependency **MCP stdio JSON-RPC 2.0 server** exposing exac
 ```bash
 ./scripts/check_release_gates.sh
 ```
-Verifies: `RUSTFLAGS="-D warnings" cargo test --workspace` (79 unit, corporate `.pptx` reverse-import round-trip, portrait A4 Speaker-Notes Handout PDF, Mermaid diagram, OOXML transitions, `inspect-pptx`, 8-lang syntax highlighting, multi-column Markdown, OOXML, native-charts, Poppler PDF, 40/100/200-slide stress, adversarial chaos, headless fontless portability, and MCP E2E tests), `clippy --all-targets -D warnings`, LITE `<= 1.2 MB`, FULL `<= 2.5 MB`, cold start `< 20 ms`, `sh -n install.sh`, `init` + `fmt --check`, `import-pptx` + `--handout`, 0-defect `eval` across all 10 showcases (53 pages), plus Python and Node.js SDK E2E suites.
+Verifies: `RUSTFLAGS="-D warnings" cargo test --workspace` (83 unit, standalone interactive HTML5 deck, parallel CSV/JSON mail-merge, corporate `.pptx` reverse-import round-trip, portrait A4 Speaker-Notes Handout PDF, Mermaid diagram, OOXML transitions, `inspect-pptx`, 8-lang syntax highlighting, multi-column Markdown, OOXML, native-charts, Poppler PDF, 40/100/200-slide stress, adversarial chaos, headless fontless portability, and MCP E2E tests), `clippy --all-targets -D warnings`, LITE `<= 1.2 MB`, FULL `<= 2.5 MB`, cold start `< 20 ms`, `sh -n install.sh`, `init` + `fmt --check`, `import-pptx` + `--handout` + `-f html` + `mailmerge`, 0-defect `eval` across all 11 showcases (55 pages), plus Python and Node.js SDK E2E suites.
 
 ---
 
@@ -231,5 +242,5 @@ Verifies: `RUSTFLAGS="-D warnings" cargo test --workspace` (79 unit, corporate `
 | `kerndeck-pdf` | Vector PDF 1.7 compiler (subsetted `CIDFontType2`, `ToUnicode`, clickable `/Link` TOC/URI, JPEG/PNG `/XObject`, `/Outlines`, `/Info`) + verifier | — |
 | `kerndeck-png` | Multi-core `std::thread::scope` work-stealing SDF + TTF scanline rasterizer + adaptive RGB8/RGBA8 PNG encoder | — |
 | `kerndeck-mcp` | Slim 5-tool MCP JSON-RPC 2.0 stdio server (`native_charts`, `autofix`, composition telemetry) | — |
-| `kerndeck-cli` | Single binary (`build`, `eval`, `diff`, `inspect`, `inspect-pptx`, `import-pptx`, `init`, `fmt`, `watch`, `serve`, `spec`, `themes`, `theme import`, `mcp`) | — |
+| `kerndeck-cli` | Single binary (`build`, `mailmerge`, `eval`, `diff`, `inspect`, `inspect-pptx`, `import-pptx`, `init`, `fmt`, `watch`, `serve`, `spec`, `themes`, `theme import`, `mcp`) | — |
 | `kerndeck-wasm` | Zero-filesystem in-memory SVG/autofix/PPTX library crate targeting browser & embedded WASM runtimes | — |

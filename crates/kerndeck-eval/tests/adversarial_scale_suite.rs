@@ -2,7 +2,7 @@
 //! Headless Portability & 40-Slide Deterministic Multi-Target Scale Stress Suite.
 
 use kerndeck_core::xml::validate_xml_well_formed;
-use kerndeck_core::{BrandTheme, render_scene_svgs};
+use kerndeck_core::{BrandTheme, render_scene_html, render_scene_svgs};
 use kerndeck_dsl::{
     parse_auto, parse_document, parse_markdown, resolve_document_assets, serialize_document,
 };
@@ -475,6 +475,7 @@ fn cross_platform_headless_empty_fonts_all_nine_examples_compile_cleanly() {
         "examples/08_markdown_pitch.md",
         "examples/09_infographics_svg_hero.kd",
         "examples/10_dev_keynote_code.md",
+        "examples/11_qbr_mailmerge_template.kd",
     ];
 
     for rel in examples {
@@ -526,6 +527,7 @@ fn cross_platform_eval_without_system_fonts_zero_defects_across_all_nine_example
         "examples/08_markdown_pitch.md",
         "examples/09_infographics_svg_hero.kd",
         "examples/10_dev_keynote_code.md",
+        "examples/11_qbr_mailmerge_template.kd",
     ];
 
     // Pure headless synthetic metrics (zero OS fonts) must evaluate all 9 showcases cleanly.
@@ -639,6 +641,15 @@ fn syntax_highlighted_code_and_multicolumn_markdown_all_four_targets() {
     assert!(svgs[1].contains("<rect "), "expected code card & highlight band <rect> in SVG");
     assert!(svgs[1].contains("<tspan "), "expected syntax-colored <tspan> tokens in SVG");
     assert!(svgs[1].contains("compile_deck"), "expected Rust token text in SVG");
+
+    // 4. Standalone Interactive HTML5 Presentation verification
+    let html = render_scene_html(&scene);
+    assert!(html.starts_with("<!DOCTYPE html>"));
+    assert!(html.contains(r#"data-kerndeck-slides="5""#));
+    assert!(html.contains("toggleNotes"));
+    assert!(html.contains("toggleGrid"));
+    assert!(html.contains("toggleLaser"));
+    assert!(html.contains("compile_deck"));
 
     // 4. Autofix splitting a 32-line highlighted code block preserves start_line & partitions highlights cleanly
     let mut big_code = String::new();
