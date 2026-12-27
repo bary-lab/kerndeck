@@ -8,7 +8,7 @@
 //! 5. `render_document`  — Compiles `.kd` source into `.pptx`, `.pdf`, and/or per-page `.png` artifacts.
 
 use kerndeck_core::json::Json;
-use kerndeck_dsl::{DSL_SPEC, parse_document, serialize_document};
+use kerndeck_dsl::{DSL_SPEC, parse_auto, resolve_document_assets, serialize_document};
 use kerndeck_eval::{autofix_document, evaluate_scene};
 use kerndeck_font::FontRegistry;
 use kerndeck_layout::{ThemeCatalog, layout_document};
@@ -210,10 +210,11 @@ fn dispatch_tool(name: &str, args: Option<&Json>, fonts: &FontRegistry) -> Json 
             let Some(src) = args.and_then(|a| a.get("source")).and_then(Json::as_str) else {
                 return tool_text_result("missing required argument 'source'".to_string(), true);
             };
-            let doc = match parse_document(src) {
+            let mut doc = match parse_auto(src, None) {
                 Ok(d) => d,
                 Err(e) => return tool_text_result(e.to_string(), true),
             };
+            resolve_document_assets(&mut doc);
             let scene = layout_document(&doc, fonts);
             let report = evaluate_scene(&scene);
             tool_text_result(report.to_json().to_pretty_string(), false)
@@ -222,10 +223,11 @@ fn dispatch_tool(name: &str, args: Option<&Json>, fonts: &FontRegistry) -> Json 
             let Some(src) = args.and_then(|a| a.get("source")).and_then(Json::as_str) else {
                 return tool_text_result("missing required argument 'source'".to_string(), true);
             };
-            let doc = match parse_document(src) {
+            let mut doc = match parse_auto(src, None) {
                 Ok(d) => d,
                 Err(e) => return tool_text_result(e.to_string(), true),
             };
+            resolve_document_assets(&mut doc);
             let outcome = autofix_document(&doc, fonts);
             let fixed_dsl = serialize_document(&outcome.document);
             let payload = Json::obj(vec![
@@ -282,10 +284,11 @@ fn dispatch_tool(name: &str, args: Option<&Json>, fonts: &FontRegistry) -> Json 
                 .unwrap_or_else(|| vec!["pptx".to_string(), "pdf".to_string(), "png".to_string()]);
 
             let t0 = Instant::now();
-            let parsed = match parse_document(src) {
+            let mut parsed = match parse_auto(src, None) {
                 Ok(d) => d,
                 Err(e) => return tool_text_result(e.to_string(), true),
             };
+            resolve_document_assets(&mut parsed);
             let doc = if do_autofix {
                 autofix_document(&parsed, fonts).document
             } else {

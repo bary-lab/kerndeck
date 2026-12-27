@@ -2,7 +2,9 @@
 
 use kerndeck_core::BrandTheme;
 use kerndeck_core::json::Json;
-use kerndeck_dsl::{DSL_SPEC, parse_document, serialize_document};
+use kerndeck_dsl::{
+    DSL_SPEC, parse_auto, parse_document, resolve_document_assets, serialize_document,
+};
 use kerndeck_eval::{autofix_document, evaluate_scene};
 use kerndeck_font::FontRegistry;
 use kerndeck_layout::{ThemeCatalog, layout_document};
@@ -43,6 +45,7 @@ fn main() -> ExitCode {
         "inspect" => cmd_inspect(&args[1..]),
         "init" => cmd_init(&args[1..]),
         "fmt" => cmd_fmt(&args[1..]),
+        "convert" => cmd_convert(&args[1..]),
         "diff" => cmd_diff(&args[1..]),
         "watch" => cmd_watch(&args[1..]),
         "mcp" => {
@@ -68,8 +71,9 @@ fn print_help() {
     println!(
         "KernDeck v{VERSION} [{tier}] — Zero-Overflow Pure-Rust PPTX & PDF Typesetting Engine\n\n\
 USAGE:\n\
-  kerndeck build   <input.kd> [OPTIONS] Compile to native .pptx, vector .pdf, and/or .png\n\
-  kerndeck eval    <input.kd> [OPTIONS] Audit layout (overflow/overlap/margin/font/WCAG)\n\
+  kerndeck build   <in.kd|md> [OPTIONS] Compile .kd or Markdown to .pptx, .pdf, and/or .png\n\
+  kerndeck eval    <in.kd|md> [OPTIONS] Audit layout (overflow/overlap/margin/font/WCAG)\n\
+  kerndeck convert <in.md> [-o out.kd]  Convert Markdown deck/report into editable .kd source\n\
   kerndeck inspect <file.pptx|pdf>      Validate OOXML/PDF compliance and print stats\n\
   kerndeck init    <template> [out.kd]  Scaffold starter deck/report/keynote/strategy\n\
   kerndeck fmt     <input.kd> [OPTIONS] Deterministically format .kd source (--write|--check)\n\
@@ -167,7 +171,7 @@ fn cmd_eval(args: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let mut doc = match parse_document(&src) {
+    let mut doc = match parse_auto(&src, path.to_str()) {
         Ok(d) => d,
         Err(e) => {
             eprintln!("{e}");
@@ -175,6 +179,7 @@ fn cmd_eval(args: &[String]) -> ExitCode {
         }
     };
     doc.base_dir = path.parent().map(|p| p.display().to_string());
+    resolve_document_assets(&mut doc);
     if let Some(bp) = &brand_path {
         match load_brand_file(bp) {
             Ok(bt) => doc.brand_override = Some(bt),
@@ -323,7 +328,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let mut parsed = match parse_document(&src) {
+    let mut parsed = match parse_auto(&src, path.to_str()) {
         Ok(d) => d,
         Err(e) => {
             eprintln!("{e}");
@@ -331,6 +336,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
         }
     };
     parsed.base_dir = path.parent().map(|p| p.display().to_string());
+    resolve_document_assets(&mut parsed);
     if let Some(bp) = &brand_path {
         match load_brand_file(bp) {
             Ok(bt) => parsed.brand_override = Some(bt),
@@ -873,8 +879,9 @@ fn cmd_diff(args: &[String]) -> ExitCode {
     let load_scene = |p: &Path, fonts: &FontRegistry| -> Result<kerndeck_core::Scene, String> {
         let src = std::fs::read_to_string(p)
             .map_err(|e| format!("Failed to read {}: {e}", p.display()))?;
-        let mut doc = parse_document(&src).map_err(|e| e.to_string())?;
+        let mut doc = parse_auto(&src, p.to_str()).map_err(|e| e.to_string())?;
         doc.base_dir = p.parent().map(|d| d.display().to_string());
+        resolve_document_assets(&mut doc);
         Ok(layout_document(&doc, fonts))
     };
 
@@ -1134,6 +1141,59 @@ fn cmd_theme(args: &[String]) -> ExitCode {
             },
             op.display()
         );
+    }
+    ExitCode::SUCCESS
+}
+
+fn cmd_convert(args: &[String]) -> ExitCode {
+    let mut input: Option<PathBuf> = None;
+    let mut out_path: Option<PathBuf> = None;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "-o" | "--out" => {
+                i += 1;
+                if let Some(p) = args.get(i) {
+                    out_path = Some(PathBuf::from(p));
+                }
+            }
+            a if !a.starts_with('-') && input.is_none() => input = Some(PathBuf::from(a)),
+            other => {
+                eprintln!("Unknown convert option: {other}");
+                return ExitCode::FAILURE;
+            }
+        }
+        i += 1;
+    }
+    let Some(path) = input else {
+        eprintln!("Usage: kerndeck convert <input.md> [-o output.kd]");
+        return ExitCode::FAILURE;
+    };
+    let src = match std::fs::read_to_string(&path) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("Failed to read {}: {e}", path.display());
+            return ExitCode::FAILURE;
+        }
+    };
+    let mut doc = match parse_auto(&src, path.to_str()) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    doc.base_dir = path.parent().map(|p| p.display().to_string());
+    resolve_document_assets(&mut doc);
+    let kd = serialize_document(&doc);
+    if let Some(op) = &out_path {
+        if let Err(e) = std::fs::write(op, &kd) {
+            eprintln!("Failed to write {}: {e}", op.display());
+            return ExitCode::FAILURE;
+        }
+        println!("Converted {} -> {}", path.display(), op.display());
+    } else {
+        print!("{kd}");
     }
     ExitCode::SUCCESS
 }

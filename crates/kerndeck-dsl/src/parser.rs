@@ -1033,10 +1033,17 @@ impl Parser {
             legend: attrs.get("legend").and_then(AttrVal::as_bool).unwrap_or(true),
             height: attrs.get("height").and_then(AttrVal::as_f32),
             grow: attrs.get("grow").and_then(AttrVal::as_f32).unwrap_or(1.0),
+            data_path: attrs.get("data").and_then(AttrVal::as_str),
             labels: Vec::new(),
             series: Vec::new(),
         };
 
+        if !matches!(self.peek().kind, TokKind::LBrace) {
+            if chart.data_path.is_some() {
+                return Ok(Node::Chart(chart));
+            }
+            return Err(self.err("expected '{' or `data=\"file.csv\"` on `chart`"));
+        }
         self.expect_lbrace()?;
         while !matches!(self.peek().kind, TokKind::RBrace | TokKind::Eof) {
             let kw = match &self.peek().kind {
@@ -1094,7 +1101,14 @@ impl Parser {
             highlight_col: attrs.get("highlight_col").and_then(AttrVal::as_usize),
             compact: attrs.get("compact").and_then(AttrVal::as_bool).unwrap_or(false),
             grow: attrs.get("grow").and_then(AttrVal::as_f32).unwrap_or(1.0),
+            data_path: attrs.get("data").and_then(AttrVal::as_str),
         };
+        if !matches!(self.peek().kind, TokKind::LBrace) {
+            if table.data_path.is_some() {
+                return Ok(Node::Table(table));
+            }
+            return Err(self.err("expected '{' or `data=\"file.csv\"` on table"));
+        }
         self.expect_lbrace()?;
         while !matches!(self.peek().kind, TokKind::RBrace | TokKind::Eof) {
             let kw = match &self.peek().kind {

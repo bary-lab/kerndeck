@@ -244,8 +244,26 @@ pub struct ChartNode {
     pub legend: bool,
     pub height: Option<f32>,
     pub grow: f32,
+    pub data_path: Option<String>,
     pub labels: Vec<String>,
     pub series: Vec<ChartSeries>,
+}
+
+impl Default for ChartNode {
+    fn default() -> Self {
+        Self {
+            kind: ChartKind::Bar,
+            title: String::new(),
+            subtitle: String::new(),
+            unit: String::new(),
+            legend: true,
+            height: None,
+            grow: 1.0,
+            data_path: None,
+            labels: Vec::new(),
+            series: Vec::new(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -268,6 +286,22 @@ pub struct TableNode {
     pub highlight_col: Option<usize>,
     pub compact: bool,
     pub grow: f32,
+    pub data_path: Option<String>,
+}
+
+impl Default for TableNode {
+    fn default() -> Self {
+        Self {
+            title: String::new(),
+            headers: Vec::new(),
+            rows: Vec::new(),
+            is_matrix: false,
+            highlight_col: None,
+            compact: false,
+            grow: 1.0,
+            data_path: None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -351,6 +385,23 @@ pub struct TextNode {
     pub grow: f32,
 }
 
+impl Default for TextNode {
+    fn default() -> Self {
+        Self {
+            text: String::new(),
+            heading_level: 0,
+            size: None,
+            color: None,
+            bold: false,
+            italic: false,
+            muted: false,
+            align: TextAlign::Left,
+            link: None,
+            grow: 0.0,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct BulletsNode {
     pub items: Vec<String>,
@@ -359,6 +410,19 @@ pub struct BulletsNode {
     pub gap: Option<f32>,
     pub color: Option<String>,
     pub grow: f32,
+}
+
+impl Default for BulletsNode {
+    fn default() -> Self {
+        Self {
+            items: Vec::new(),
+            ordered: false,
+            size: None,
+            gap: None,
+            color: None,
+            grow: 0.0,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -404,6 +468,17 @@ pub struct CalloutNode {
     pub text: String,
     pub tone: Tone,
     pub grow: f32,
+}
+
+impl Default for CalloutNode {
+    fn default() -> Self {
+        Self {
+            title: String::new(),
+            text: String::new(),
+            tone: Tone::Accent,
+            grow: 0.0,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
